@@ -56,7 +56,6 @@ const fakeAuth: AuthProvider = {
 };
 const AS = { "x-test-user": "user_alice" };
 
-// Postgres tests need a throwaway database; they are skipped if TEST_DATABASE_URL is empty.
 const pgUrl = process.env.TEST_DATABASE_URL ?? "";
 const pg = pgUrl ? createDb(pgUrl) : null;
 
