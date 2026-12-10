@@ -13,6 +13,7 @@ import { loadDashboardData } from "./data";
 import { ScoreChart } from "./score-chart";
 import { SessionTable } from "./session-table";
 import { StartButton } from "./start-button";
+import { LevelCard } from "./level-card";
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -48,7 +49,7 @@ function Kpi({ icon: Icon, label, value, unit, foot }: { icon: React.ElementType
 }
 
 export default async function OverviewPage() {
-  const [user, { scenarios, sessions, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, profile, error }] = await Promise.all([currentUser(), loadDashboardData()]);
   const s = dashboardStats(sessions);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
   const suggested = scenarios.find((sc) => s.weakest && sc.focusSkills.includes(s.weakest.key)) ?? scenarios[0];
@@ -76,6 +77,8 @@ export default async function OverviewPage() {
         </div>
 
         <ApiError message={error} />
+
+        <LevelCard profile={profile} />
 
         {/* KPI tiles */}
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" data-name="kpis">
@@ -162,7 +165,6 @@ export default async function OverviewPage() {
                   <Progress value={k.avg ?? 0} aria-label={`${k.label} ${k.avg ?? "no score"} out of 100`} />
                 </div>
               ))}
-              <p className="text-xs text-muted-foreground">Grammar and structure scores are coming soon.</p>
             </CardContent>
           </Card>
         </section>
@@ -256,7 +258,7 @@ export default async function OverviewPage() {
           </CardHeader>
           <CardContent className="px-0">
             {recent.length ? (
-              <SessionTable sessions={recent} scenarios={scenarios} />
+              <SessionTable sessions={recent} scenarios={allScenarios} />
             ) : (
               <p className="px-4 pb-6 text-sm text-muted-foreground">Your calls will be listed here.</p>
             )}

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { bigserial, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { Report, Word } from "../modules/analysis/types.js";
+import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
 export const sessions = pgTable(
   "sessions",
@@ -10,6 +11,9 @@ export const sessions = pgTable(
     scenarioId: text("scenario_id").notNull(),
     targetRole: text("target_role").notNull(),
     level: text("level").notNull(),
+    /** The learner's English level when the call started; the coach adapts its speech to it. */
+    englishLevel: text("english_level").$type<EnglishLevel>(),
+    hintsUsed: integer("hints_used").notNull().default(0),
     status: text("status", { enum: ["created", "in_progress", "completed"] }).notNull().default("created"),
     roomName: text("room_name").notNull(),
     transcriptCount: integer("transcript_count").notNull().default(0),
@@ -35,3 +39,12 @@ export const transcriptSegments = pgTable(
   },
   (t) => [index("transcript_segments_session_idx").on(t.sessionId, t.id)],
 );
+
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey(),
+  englishLevel: text("english_level").$type<EnglishLevel>(),
+  levelSource: text("level_source", { enum: ["placement", "call", "self"] }),
+  levelUpdatedAt: timestamp("level_updated_at", { withTimezone: true, mode: "date" }),
+  explainIn: text("explain_in").$type<ExplainLanguage>().notNull().default("en"),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});

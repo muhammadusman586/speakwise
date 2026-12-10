@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LlmLanguageCoach, buildMessages, formatTranscript } from "../src/modules/coach/language.js";
+import { LlmLanguageCoach, buildMessages, explainRule, formatTranscript } from "../src/modules/coach/language.js";
+import { LlmHintCoach, buildHintMessages } from "../src/modules/coach/hint.js";
+import { toEnglishLevel, voiceStyle } from "../src/modules/profile/levels.js";
 import type { JsonLlm } from "../src/modules/coach/llm.js";
 import { findPronunciationIssues } from "../src/modules/analysis/metrics.js";
 import type { TranscriptSegment } from "../src/modules/analysis/types.js";
@@ -90,5 +92,53 @@ describe("pronunciation", () => {
     expect(items.map((i) => i.word)).toEqual(["architecture", "payment"]);
     expect(items[0]!.confidence).toBe(0.42);
     expect(items[0]!.context).toContain("architecture of a payment");
+  });
+});
+
+describe("explanations in Urdu", () => {
+  it("asks for Roman Urdu explanations but English corrections", () => {
+    const [system] = buildMessages(transcript, { ...ctx, explainIn: "roman-ur" });
+    expect(system!.content).toContain("Roman Urdu");
+    expect(system!.content).toContain('"corrected"');
+  });
+
+  it("adds nothing for English", () => {
+    expect(explainRule("en")).toBe("");
+    expect(buildMessages(transcript, ctx)[0]!.content).not.toContain("LANGUAGE OF EXPLANATIONS");
+  });
+});
+
+describe("hints", () => {
+  const req = {
+    question: "Tell me about a challenge you faced.",
+    scenarioTitle: "Job interview",
+    aiRole: "Hiring manager",
+    targetRole: "QA Engineer",
+    englishLevel: "A2" as const,
+    explainIn: "ur" as const,
+  };
+  const good = { starter: "One challenge I faced was...", ideas: ["What happened", "What you did"], phrases: ["I managed to"], tip: "پہلے صورتحال بتائیں۔" };
+
+  it("pitches the hint at the learner's level and language", () => {
+    const [system, user] = buildHintMessages({ ...req, said: "Last year I" });
+    expect(system!.content).toContain("CEFR A2");
+    expect(system!.content).toContain("Urdu");
+    expect(user!.content).toContain("Last year I");
+  });
+
+  it("parses a hint and retries once on a bad answer", async () => {
+    let n = 0;
+    const llm: JsonLlm = { completeJson: async () => (n++ === 0 ? '{"starter":""}' : JSON.stringify(good)) };
+    const hint = await new LlmHintCoach(llm).hint(req);
+    expect(hint.starter).toBe(good.starter);
+    expect(n).toBe(2);
+  });
+
+  it("speaks to a beginner more slowly than to an advanced learner", () => {
+    expect(voiceStyle("A2").speechSpeed).toBeLessThan(voiceStyle("C1").speechSpeed);
+    expect(voiceStyle("A2").minEndpointingDelayMs).toBeGreaterThan(voiceStyle("B2").minEndpointingDelayMs);
+    expect(voiceStyle(null)).toEqual(voiceStyle("B1"));
+    expect(toEnglishLevel("A1")).toBe("A2");
+    expect(toEnglishLevel("C2")).toBe("C1");
   });
 });

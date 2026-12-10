@@ -8,6 +8,27 @@ import { InMemorySessionStore, PostgresSessionStore, type SessionStore } from ".
 import { BackgroundJobs } from "../src/lib/jobs.js";
 import type { LanguageCoach } from "../src/modules/coach/language.js";
 import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
+import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
+import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
+import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
+
+/** Never calls a real model: hints and coach are off unless a test passes fakes. */
+const makeApp = (deps: Parameters<typeof createApp>[0] = {}) => createApp({ hints: null, coach: null, ...deps });
+
+const sampleHint: Hint = {
+  starter: "In my current role, I mainly work on...",
+  ideas: ["Your main project", "One result you are proud of"],
+  phrases: ["I'm responsible for"],
+  tip: "Pehle seedha jawab dein, phir ek example.",
+};
+
+function fakeHints() {
+  const h = { calls: [] as Parameters<HintCoach["hint"]>[0][], hint: async (req: Parameters<HintCoach["hint"]>[0]) => {
+    h.calls.push(req);
+    return sampleHint;
+  } };
+  return h;
+}
 
 const sampleAnalysis: LanguageAnalysis = {
   level: "B1",
@@ -22,12 +43,13 @@ const sampleAnalysis: LanguageAnalysis = {
 
 /** A language coach whose answer the test controls. */
 function fakeCoach() {
-  const coach = { calls: 0, fail: false, analyse: async () => {
+  const coach = { calls: 0, fail: false, lastCtx: undefined as unknown, analyse: async (_s: unknown, ctx: unknown) => {
     coach.calls++;
+    coach.lastCtx = ctx;
     if (coach.fail) throw new Error("model down");
     return sampleAnalysis;
   } };
-  return coach as LanguageCoach & { calls: number; fail: boolean };
+  return coach as LanguageCoach & { calls: number; fail: boolean; lastCtx: unknown };
 }
 
 // Stand-in for Clerk: the "x-test-user" header says who is signed in.
@@ -44,18 +66,18 @@ const pg = pgUrl ? createDb(pgUrl) : null;
 beforeAll(async () => {
   if (!pg) return;
   await runMigrations(pg.db);
-  await pg.db.execute(sql`TRUNCATE sessions CASCADE`);
+  await pg.db.execute(sql`TRUNCATE sessions, user_profiles CASCADE`);
 });
 afterAll(async () => {
   await pg?.pool.end();
 });
 
-const stores: [string, () => SessionStore][] = [["memory", () => new InMemorySessionStore()]];
-if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db)]);
+const stores: [string, () => SessionStore, () => ProfileStore][] = [["memory", () => new InMemorySessionStore(), () => new InMemoryProfileStore()]];
+if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db), () => new PostgresProfileStore(pg.db)]);
 
-describe.each(stores)("API (%s store)", (_name, makeStore) => {
+describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const store = makeStore();
-  const app = createApp({ auth: fakeAuth, store, coach: null });
+  const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles() });
 
   it("health check", async () => {
     const res = await request(app).get("/health");
@@ -65,7 +87,8 @@ describe.each(stores)("API (%s store)", (_name, makeStore) => {
 
   it("lists scenarios without the internal agent prompt", async () => {
     const res = await request(app).get("/api/scenarios");
-    expect(res.body.scenarios).toHaveLength(3);
+    expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(3);
+    expect(res.body.scenarios.find((s: { id: string }) => s.id === "placement").kind).toBe("placement");
     expect(res.body.scenarios[0].agentPrompt).toBeUndefined();
   });
 
@@ -173,26 +196,26 @@ describe.each(stores)("API (%s store)", (_name, makeStore) => {
   });
 });
 
-describe.each(stores)("Language coach (%s store)", (_name, makeStore) => {
+describe.each(stores)("Language coach (%s store)", (_name, makeStore, makeProfiles) => {
   const LONG_ANSWER = "Um, I am working here since 2 years as a frontend developer and I am doing very good work with the React team every day.";
 
-  async function finishedCall(app: ReturnType<typeof createApp>, answer = LONG_ANSWER) {
-    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
+  async function finishedCall(app: ReturnType<typeof createApp>, answer = LONG_ANSWER, scenarioId = "job-interview", as = AS) {
+    const { body } = await request(app).post("/api/sessions").set(as).send({ scenarioId });
     const id = body.session.id as string;
-    await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({
+    await request(app).post(`/api/sessions/${id}/transcript`).set(as).send({
       segments: [
         { speaker: "agent", text: "Tell me about yourself.", start: 0, end: 2 },
         { speaker: "user", text: answer, start: 2.5, end: 12 },
       ],
     });
-    const done = await request(app).post(`/api/sessions/${id}/complete`).set(AS);
+    const done = await request(app).post(`/api/sessions/${id}/complete`).set(as);
     return { id, done };
   }
 
   it("returns the speech report at once, then adds grammar feedback in the background", async () => {
     const coach = fakeCoach();
     const jobs = new BackgroundJobs();
-    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs });
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), coach, jobs });
     const { id, done } = await finishedCall(app);
     expect(done.body.report.language.status).toBe("pending");
     const speechOnlyOverall = done.body.report.scores.overall;
@@ -213,7 +236,7 @@ describe.each(stores)("Language coach (%s store)", (_name, makeStore) => {
     const coach = fakeCoach();
     coach.fail = true;
     const jobs = new BackgroundJobs();
-    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs });
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), coach, jobs });
     const { id } = await finishedCall(app);
     await jobs.idle();
     expect((await request(app).get(`/api/sessions/${id}/report`).set(AS)).body.report.language.status).toBe("failed");
@@ -232,25 +255,156 @@ describe.each(stores)("Language coach (%s store)", (_name, makeStore) => {
 
   it("skips the analysis when the learner said too little", async () => {
     const coach = fakeCoach();
-    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs: new BackgroundJobs() });
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), coach, jobs: new BackgroundJobs() });
     const { done } = await finishedCall(app, "Yes, sure.");
     expect(done.body.report.language.status).toBe("skipped");
     expect(coach.calls).toBe(0);
   });
 
   it("has no language section when no coach is configured", async () => {
-    const app = createApp({ auth: fakeAuth, store: makeStore(), coach: null });
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles() });
     const { done } = await finishedCall(app);
     expect(done.body.report.language).toBeNull();
     expect(done.body.report.scores.grammar).toBeNull();
   });
 });
 
+describe.each(stores)("Level and explanation language (%s store)", (_name, makeStore, makeProfiles) => {
+  const LONG_ANSWER = "I am from Lahore and I am working as a developer. Daily I go to office and write the code for our mobile app with my team.";
+  const as = (id: string) => ({ "x-test-user": id });
+
+  async function callWithAnalysis(app: ReturnType<typeof createApp>, user: Record<string, string>, scenarioId: string) {
+    const { body } = await request(app).post("/api/sessions").set(user).send({ scenarioId });
+    const id = body.session.id as string;
+    await request(app).post(`/api/sessions/${id}/transcript`).set(user).send({
+      segments: [
+        { speaker: "agent", text: "Where are you from?", start: 0, end: 2 },
+        { speaker: "user", text: LONG_ANSWER, start: 2.5, end: 12 },
+      ],
+    });
+    await request(app).post(`/api/sessions/${id}/complete`).set(user);
+    return id;
+  }
+
+  it("starts with no level and English explanations, and saves settings", async () => {
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles() });
+    const u = as("user_dana");
+    const first = await request(app).get("/api/me/profile").set(u);
+    expect(first.body.profile).toMatchObject({ englishLevel: null, explainIn: "en" });
+
+    const saved = await request(app).patch("/api/me/profile").set(u).send({ explainIn: "roman-ur", englishLevel: "A2" });
+    expect(saved.body.profile).toMatchObject({ explainIn: "roman-ur", englishLevel: "A2", levelSource: "self" });
+    expect((await request(app).patch("/api/me/profile").set(u).send({ explainIn: "french" })).status).toBe(400);
+    expect((await request(app).get("/api/me/profile")).status).toBe(401);
+  });
+
+  it("sets the level from the placement call and adapts the next call to it", async () => {
+    const coach = fakeCoach();
+    const jobs = new BackgroundJobs();
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), coach, jobs });
+    const u = as("user_eve");
+    await request(app).patch("/api/me/profile").set(u).send({ explainIn: "ur" });
+
+    await callWithAnalysis(app, u, "placement");
+    await jobs.idle();
+    const { body } = await request(app).get("/api/me/profile").set(u);
+    expect(body.profile).toMatchObject({ englishLevel: "B1", levelSource: "placement" });
+    expect(coach.lastCtx).toMatchObject({ explainIn: "ur" });
+
+    // The coach was asked to explain in Urdu.
+    const next = await request(app).post("/api/sessions").set(u).send({ scenarioId: "job-interview" });
+    expect(next.body.session.englishLevel).toBe("B1");
+    const brief = await request(app).get(`/api/agent/sessions/${next.body.session.id}`).set("x-agent-key", "test-agent-key");
+    expect(brief.body.instructions).toContain("CEFR B1");
+    expect(brief.body.voice.speechSpeed).toBeLessThan(1);
+    expect(brief.body.englishLevel).toBe("B1");
+  });
+
+  it("keeps a level the learner chose until they retake the level check", async () => {
+    const jobs = new BackgroundJobs();
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), coach: fakeCoach(), jobs });
+    const u = as("user_hira");
+    await request(app).patch("/api/me/profile").set(u).send({ englishLevel: "C1" });
+
+    await callWithAnalysis(app, u, "job-interview");
+    await jobs.idle();
+    expect((await request(app).get("/api/me/profile").set(u)).body.profile).toMatchObject({ englishLevel: "C1", levelSource: "self" });
+
+    await callWithAnalysis(app, u, "placement");
+    await jobs.idle();
+    expect((await request(app).get("/api/me/profile").set(u)).body.profile).toMatchObject({ englishLevel: "B1", levelSource: "placement" });
+  });
+
+  it("speaks the same way to everyone in the level check", async () => {
+    const profiles = makeProfiles();
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles });
+    const u = as("user_finn");
+    await request(app).patch("/api/me/profile").set(u).send({ englishLevel: "A2" });
+    const s = await request(app).post("/api/sessions").set(u).send({ scenarioId: "placement" });
+    const brief = await request(app).get(`/api/agent/sessions/${s.body.session.id}`).set("x-agent-key", "test-agent-key");
+    expect(brief.body.instructions).not.toContain("beginner");
+    expect(brief.body.voice.speechSpeed).toBe(0.95);
+  });
+
+  it("gives beginners a slower, more patient coach", async () => {
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles() });
+    const u = as("user_gul");
+    await request(app).patch("/api/me/profile").set(u).send({ englishLevel: "A2" });
+    const s = await request(app).post("/api/sessions").set(u).send({ scenarioId: "client-call" });
+    const brief = await request(app).get(`/api/agent/sessions/${s.body.session.id}`).set("x-agent-key", "test-agent-key");
+    expect(brief.body.instructions).toContain("beginner");
+    expect(brief.body.voice).toMatchObject({ speechSpeed: 0.85, minEndpointingDelayMs: 1200 });
+  });
+});
+
+describe.each(stores)("I'm stuck hints (%s store)", (_name, makeStore, makeProfiles) => {
+  it("returns a hint in the learner's language and counts it", async () => {
+    const hints = fakeHints();
+    const profiles = makeProfiles();
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles, hints });
+    const u = { "x-test-user": "user_hana" };
+    await request(app).patch("/api/me/profile").set(u).send({ explainIn: "roman-ur", englishLevel: "A2" });
+    const { body } = await request(app).post("/api/sessions").set(u).send({ scenarioId: "job-interview", targetRole: "QA Engineer" });
+    const id = body.session.id;
+
+    const res = await request(app).post(`/api/sessions/${id}/hint`).set(u).send({ question: "Tell me about yourself." });
+    expect(res.status).toBe(200);
+    expect(res.body.hint.starter).toBe(sampleHint.starter);
+    expect(res.body).toMatchObject({ hintsUsed: 1, hintsLeft: MAX_HINTS_PER_SESSION - 1 });
+    expect(hints.calls[0]).toMatchObject({ question: "Tell me about yourself.", explainIn: "roman-ur", englishLevel: "A2", targetRole: "QA Engineer" });
+    expect((await request(app).get(`/api/sessions/${id}`).set(u)).body.session.hintsUsed).toBe(1);
+
+    expect((await request(app).post(`/api/sessions/${id}/hint`).set(u).send({ question: "" })).status).toBe(400);
+    expect((await request(app).post(`/api/sessions/${id}/hint`).set({ "x-test-user": "user_other" }).send({ question: "Hi?" })).status).toBe(404);
+  });
+
+  it("stops after the hint limit and after the call ends", async () => {
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), hints: fakeHints() });
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
+    const id = body.session.id;
+    for (let i = 0; i < MAX_HINTS_PER_SESSION; i++) {
+      expect((await request(app).post(`/api/sessions/${id}/hint`).set(AS).send({ question: "Why?" })).status).toBe(200);
+    }
+    expect((await request(app).post(`/api/sessions/${id}/hint`).set(AS).send({ question: "Why?" })).status).toBe(429);
+
+    const other = (await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" })).body.session.id;
+    await request(app).post(`/api/sessions/${other}/transcript`).set(AS).send({ segments: [{ speaker: "user", text: "Hello there.", start: 0, end: 1 }] });
+    await request(app).post(`/api/sessions/${other}/complete`).set(AS);
+    expect((await request(app).post(`/api/sessions/${other}/hint`).set(AS).send({ question: "Why?" })).status).toBe(409);
+  });
+
+  it("returns 503 when hints are not configured", async () => {
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles() });
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
+    expect((await request(app).post(`/api/sessions/${body.session.id}/hint`).set(AS).send({ question: "Why?" })).status).toBe(503);
+  });
+});
+
 describe.runIf(pg)("Postgres persistence", () => {
   it("keeps sessions after the app restarts", async () => {
-    const first = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db), coach: null });
+    const first = makeApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db) });
     const { body } = await request(first).post("/api/sessions").set({ "x-test-user": "user_carol" }).send({ scenarioId: "viva" });
-    const second = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db), coach: null });
+    const second = makeApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db) });
     const res = await request(second).get(`/api/sessions/${body.session.id}`).set({ "x-test-user": "user_carol" });
     expect(res.status).toBe(200);
     expect(res.body.session.scenarioId).toBe("viva");

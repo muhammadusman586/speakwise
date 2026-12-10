@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Response } from "express";
-import { appendTranscriptBody, createSessionBody, tokenBody } from "./schema.js";
+import { appendTranscriptBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
 import type { SessionStore } from "./store.js";
 import { getScenario } from "../scenarios/data.js";
 import { applyLanguage, buildReport } from "../analysis/metrics.js";
 import type { Report } from "../analysis/types.js";
 import { MIN_WORDS_FOR_ANALYSIS, learnerWordCount, type LanguageCoach } from "../coach/language.js";
 import type { BackgroundJobs } from "../../lib/jobs.js";
+import type { HintCoach } from "../coach/hint.js";
+import type { ProfileStore } from "../profile/store.js";
+import { toEnglishLevel } from "../profile/levels.js";
 import { logger } from "../../lib/logger.js";
 import { HttpError, notFound } from "../../lib/errors.js";
 import { config } from "../../config.js";
@@ -16,12 +19,19 @@ import { requireUser, requireUserOrAgent, type AuthProvider, type Caller } from 
 const callerOf = (res: Response) => res.locals.caller as Caller;
 const userIdOf = (res: Response) => (callerOf(res) as Extract<Caller, { kind: "user" }>).userId;
 
+/** "I'm stuck" hints allowed per call, so one call can't run up model costs. */
+export const MAX_HINTS_PER_SESSION = 10;
+
 /** A pending analysis older than this is treated as lost (e.g. the API restarted) and may be retried. */
 const STALE_ANALYSIS_MS = 3 * 60_000;
 
-export function sessionsRouter(store: SessionStore, auth: AuthProvider, deps: { coach: LanguageCoach | null; jobs: BackgroundJobs }) {
+export function sessionsRouter(
+  store: SessionStore,
+  auth: AuthProvider,
+  deps: { coach: LanguageCoach | null; hints: HintCoach | null; jobs: BackgroundJobs; profiles: ProfileStore },
+) {
   const router = Router();
-  const { coach, jobs } = deps;
+  const { coach, hints, jobs, profiles } = deps;
 
   /** Marks the report as pending and runs the language analysis after the response is sent. */
   const startLanguageAnalysis = async (sessionId: string, report: Report): Promise<Report> => {
@@ -37,6 +47,7 @@ export function sessionsRouter(store: SessionStore, auth: AuthProvider, deps: { 
     jobs.run(`language:${sessionId}`, async () => {
       const session = (await store.get(sessionId))!;
       const scenario = getScenario(session.scenarioId)!;
+      const profile = await profiles.get(session.userId);
       let next: Report;
       try {
         const analysis = await coach.analyse(transcript, {
@@ -44,8 +55,18 @@ export function sessionsRouter(store: SessionStore, auth: AuthProvider, deps: { 
           aiRole: scenario.aiRole,
           targetRole: session.targetRole,
           level: session.level,
+          explainIn: profile.explainIn,
         });
         next = applyLanguage(session.report ?? pending, analysis);
+        // The latest measured level drives how the coach speaks in the next call,
+        // except that a level the learner picked themselves stays until they retake the level check.
+        const isPlacement = scenario.kind === "placement";
+        if (isPlacement || profile.levelSource !== "self") {
+          await profiles.update(session.userId, {
+            englishLevel: toEnglishLevel(analysis.level),
+            levelSource: isPlacement ? "placement" : "call",
+          });
+        }
       } catch (err) {
         logger.warn({ err, sessionId }, "language analysis failed");
         next = { ...(session.report ?? pending), language: { status: "failed", error: "The language coach could not finish. Try again.", failedAt: new Date().toISOString() } };
@@ -67,7 +88,9 @@ export function sessionsRouter(store: SessionStore, auth: AuthProvider, deps: { 
 
   router.post("/", user, async (req, res) => {
     const body = createSessionBody.parse(req.body);
-    const session = await store.create({ ...body, userId: userIdOf(res) });
+    const userId = userIdOf(res);
+    const { englishLevel } = await profiles.get(userId);
+    const session = await store.create({ ...body, userId, englishLevel });
     res.status(201).json({ session });
   });
 
@@ -101,6 +124,33 @@ export function sessionsRouter(store: SessionStore, auth: AuthProvider, deps: { 
       agentMetadata: { sessionId: session.id },
     });
     res.json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token });
+  });
+
+  // "I'm stuck": a sentence starter and ideas for the question the coach just asked.
+  router.post("/:id/hint", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
+    const { question, said } = hintBody.parse(req.body);
+    const used = await store.useHint(session.id, MAX_HINTS_PER_SESSION);
+    if (used === undefined) throw new HttpError(429, "hint_limit", `You can use up to ${MAX_HINTS_PER_SESSION} hints in one call`);
+    const scenario = getScenario(session.scenarioId)!;
+    const { explainIn } = await profiles.get(session.userId);
+    try {
+      const hint = await hints.hint({
+        question,
+        said,
+        scenarioTitle: scenario.title,
+        aiRole: scenario.aiRole,
+        targetRole: session.targetRole,
+        englishLevel: session.englishLevel,
+        explainIn,
+      });
+      res.json({ hint, hintsUsed: used, hintsLeft: MAX_HINTS_PER_SESSION - used });
+    } catch (err) {
+      logger.warn({ err, sessionId: session.id }, "hint failed");
+      throw new HttpError(502, "hint_failed", "Could not get a hint. Try again.");
+    }
   });
 
   // The voice agent streams finished transcript segments here during the call.

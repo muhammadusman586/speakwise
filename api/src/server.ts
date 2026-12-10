@@ -3,23 +3,27 @@ import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { createDb, runMigrations } from "./db/client.js";
 import { InMemorySessionStore, PostgresSessionStore, type SessionStore } from "./modules/sessions/store.js";
+import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "./modules/profile/store.js";
 
 async function main() {
   let store: SessionStore;
+  let profiles: ProfileStore;
   let close = async () => {};
   if (config.DATABASE_URL) {
     const { db, pool } = createDb(config.DATABASE_URL);
     await runMigrations(db);
     store = new PostgresSessionStore(db);
+    profiles = new PostgresProfileStore(db);
     close = () => pool.end();
     logger.info("Storage: Postgres (migrations applied)");
   } else {
     if (config.NODE_ENV === "production") throw new Error("DATABASE_URL is required in production");
     store = new InMemorySessionStore();
+    profiles = new InMemoryProfileStore();
     logger.warn("Storage: in memory. Set DATABASE_URL to keep sessions across restarts.");
   }
 
-  const server = createApp({ store }).listen(config.PORT, () => {
+  const server = createApp({ store, profiles }).listen(config.PORT, () => {
     logger.info(`Speakwise API listening on http://localhost:${config.PORT}`);
   });
 

@@ -65,7 +65,7 @@ export function GrammarFixes({ corrections }: { corrections: Correction[] }) {
               <span>{c.corrected}</span>
             </p>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{c.explanation}</p>
+          <p dir="auto" className="mt-2 text-sm text-muted-foreground">{c.explanation}</p>
         </li>
       ))}
     </ol>
@@ -129,7 +129,7 @@ function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: 
           </p>
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{answer.why}</p>
+      <p dir="auto" className="mt-2 text-xs text-muted-foreground">{answer.why}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <ListenButton id={`${id}-play`} text={answer.improved} speech={speech} rate={0.85} />

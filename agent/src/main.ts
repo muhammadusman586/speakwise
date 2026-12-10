@@ -47,13 +47,23 @@ export default defineAgent({
     }
 
     const brief = await speakwiseApi.brief(sessionId);
-    logger.info({ sessionId, scenario: brief.scenario.id }, "starting practice call");
+    const style = brief.voice ?? { speechSpeed: 1, minEndpointingDelayMs: 500, maxEndpointingDelayMs: 3000 };
+    logger.info({ sessionId, scenario: brief.scenario.id, englishLevel: brief.englishLevel, style }, "starting practice call");
 
     const session = new voice.AgentSession({
       stt: new inference.STT({ model: "assemblyai/assemblyai-stt-3-7-realtime-agent", language: "en" }),
       llm: new inference.LLM({ model: "openai/gpt-4.1-mini" }),
-      tts: new inference.TTS({ model: "cartesia/sonic-3", voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc" }),
-      turnHandling: { turnDetection: new inference.TurnDetector() },
+      tts: new inference.TTS({
+        model: "cartesia/sonic-3",
+        voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
+        // Beginners hear a slower voice.
+        modelOptions: style.speechSpeed === 1 ? {} : { speed: style.speechSpeed },
+      }),
+      turnHandling: {
+        turnDetection: new inference.TurnDetector(),
+        // Beginners get longer to think mid-sentence before the coach replies.
+        endpointing: { minDelay: style.minEndpointingDelayMs, maxDelay: style.maxEndpointingDelayMs },
+      },
     });
 
     const callStartMs = Date.now();

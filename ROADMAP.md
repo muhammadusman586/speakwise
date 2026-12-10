@@ -17,10 +17,10 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 - [x] Structure score (is the answer clear and well organised?)
 
 ## Step 2 — Help during the call
-- [ ] **"I'm stuck" button:** gives a sentence starter mid-call
-- [ ] **Placement call:** estimates the learner's level on the A2–C1 scale
-- [ ] **Level-adaptive coach:** slower, simpler questions and speech for beginners
-- [ ] **Urdu or Roman Urdu explanations:** grammar tips in the learner's own language (optional setting)
+- [x] **"I'm stuck" button:** gives a sentence starter mid-call
+- [x] **Placement call:** estimates the learner's level on the A2–C1 scale
+- [x] **Level-adaptive coach:** slower, simpler questions and speech for beginners
+- [x] **Urdu or Roman Urdu explanations:** grammar tips in the learner's own language (optional setting)
 
 ## Step 3 — Practice beyond the call
 - [ ] **Mistake notebook:** repeated errors collected in one place

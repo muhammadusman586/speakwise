@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
-import { AudioLines, Flame, History, LayoutDashboard, Mic } from "lucide-react";
+import { AudioLines, Flame, History, LayoutDashboard, Mic, Settings2 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -23,6 +23,7 @@ const nav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/practice", label: "Practice", icon: Mic },
   { href: "/dashboard/history", label: "History", icon: History },
+  { href: "/dashboard/settings", label: "Level & language", icon: Settings2 },
 ];
 
 export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCount: number }) {

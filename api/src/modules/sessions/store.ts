@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
 import type { Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
+import type { EnglishLevel } from "../profile/levels.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
@@ -13,6 +14,8 @@ export interface Session {
   scenarioId: ScenarioId;
   targetRole: string;
   level: string;
+  englishLevel: EnglishLevel | null;
+  hintsUsed: number;
   status: SessionStatus;
   roomName: string;
   createdAt: string;
@@ -21,7 +24,7 @@ export interface Session {
   report: Report | null;
 }
 
-export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level">;
+export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel">;
 
 /** Storage interface. Routes only talk to this, so Postgres and the in-memory test store are interchangeable. */
 export interface SessionStore {
@@ -35,6 +38,8 @@ export interface SessionStore {
   complete(id: string, report: Report): Promise<boolean>;
   /** Replaces the report of a completed session (used when background analysis finishes). */
   saveReport(id: string, report: Report): Promise<void>;
+  /** Counts one more "I'm stuck" hint, unless the session is completed or already used `max`. Returns the new count, or undefined. */
+  useHint(id: string, max: number): Promise<number | undefined>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,6 +54,8 @@ export class PostgresSessionStore implements SessionStore {
       scenarioId: row.scenarioId as ScenarioId,
       targetRole: row.targetRole,
       level: row.level,
+      englishLevel: row.englishLevel ?? null,
+      hintsUsed: row.hintsUsed,
       status: row.status,
       roomName: row.roomName,
       createdAt: row.createdAt.toISOString(),
@@ -119,6 +126,16 @@ export class PostgresSessionStore implements SessionStore {
   async saveReport(id: string, report: Report) {
     await this.db.update(sessions).set({ report }).where(eq(sessions.id, id));
   }
+
+  async useHint(id: string, max: number) {
+    if (!UUID.test(id)) return undefined;
+    const [row] = await this.db
+      .update(sessions)
+      .set({ hintsUsed: sql`${sessions.hintsUsed} + 1` })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed"), lt(sessions.hintsUsed, max)))
+      .returning({ count: sessions.hintsUsed });
+    return row?.count;
+  }
 }
 
 /** Used by unit tests and when no DATABASE_URL is set. Data is lost on restart. */
@@ -136,6 +153,7 @@ export class InMemorySessionStore implements SessionStore {
       createdAt: new Date().toISOString(),
       completedAt: null,
       transcriptSegments: 0,
+      hintsUsed: 0,
       report: null,
     };
     this.sessions.set(id, session);
@@ -179,5 +197,11 @@ export class InMemorySessionStore implements SessionStore {
   async saveReport(id: string, report: Report) {
     const s = this.sessions.get(id);
     if (s) s.report = report;
+  }
+
+  async useHint(id: string, max: number) {
+    const s = this.sessions.get(id);
+    if (!s || s.status === "completed" || s.hintsUsed >= max) return undefined;
+    return ++s.hintsUsed;
   }
 }

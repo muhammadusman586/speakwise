@@ -2,6 +2,8 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000
 
 export interface Scenario {
   id: string;
+  /** "placement" is the level check, not a practice scenario. */
+  kind: "practice" | "placement";
   title: string;
   aiRole: string;
   description: string;
@@ -14,6 +16,8 @@ export interface PracticeSession {
   scenarioId: string;
   targetRole: string;
   level: string;
+  englishLevel: EnglishLevel | null;
+  hintsUsed?: number;
   status: "created" | "in_progress" | "completed";
   createdAt: string;
   completedAt?: string;
@@ -61,6 +65,22 @@ export interface PronunciationItem {
 }
 
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+export type EnglishLevel = "A2" | "B1" | "B2" | "C1";
+export type ExplainLanguage = "en" | "ur" | "roman-ur";
+
+export interface Profile {
+  englishLevel: EnglishLevel | null;
+  levelSource: "placement" | "call" | "self" | null;
+  levelUpdatedAt: string | null;
+  explainIn: ExplainLanguage;
+}
+
+export interface Hint {
+  starter: string;
+  ideas: string[];
+  phrases: string[];
+  tip: string;
+}
 
 export interface Correction {
   original: string;

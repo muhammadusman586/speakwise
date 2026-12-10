@@ -6,7 +6,7 @@ import { loadDashboardData } from "../data";
 import { SessionTable } from "../session-table";
 
 export default async function HistoryPage() {
-  const { scenarios, sessions, error } = await loadDashboardData();
+  const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
   const s = dashboardStats(sessions);
   const all = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 

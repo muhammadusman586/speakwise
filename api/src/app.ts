@@ -13,6 +13,9 @@ import { clerkAuth, type AuthProvider } from "./lib/auth.js";
 import { BackgroundJobs } from "./lib/jobs.js";
 import { LlmLanguageCoach, type LanguageCoach } from "./modules/coach/language.js";
 import { LiveKitInferenceLlm } from "./modules/coach/llm.js";
+import { LlmHintCoach, type HintCoach } from "./modules/coach/hint.js";
+import { InMemoryProfileStore, type ProfileStore } from "./modules/profile/store.js";
+import { profileRouter } from "./modules/profile/routes.js";
 
 /** The real language coach, when LiveKit keys are set. */
 export function defaultCoach(): LanguageCoach | null {
@@ -22,8 +25,27 @@ export function defaultCoach(): LanguageCoach | null {
   );
 }
 
-export function createApp(deps: { store?: SessionStore; auth?: AuthProvider; coach?: LanguageCoach | null; jobs?: BackgroundJobs } = {}) {
+/** The real "I'm stuck" hint coach, when LiveKit keys are set. */
+export function defaultHints(): HintCoach | null {
+  if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return null;
+  return new LlmHintCoach(
+    new LiveKitInferenceLlm({ apiKey: config.LIVEKIT_API_KEY, apiSecret: config.LIVEKIT_API_SECRET, model: config.HINT_LLM_MODEL }),
+  );
+}
+
+export function createApp(
+  deps: {
+    store?: SessionStore;
+    profiles?: ProfileStore;
+    auth?: AuthProvider;
+    coach?: LanguageCoach | null;
+    hints?: HintCoach | null;
+    jobs?: BackgroundJobs;
+  } = {},
+) {
   const store = deps.store ?? new InMemorySessionStore();
+  const profiles = deps.profiles ?? new InMemoryProfileStore();
+  const hints = deps.hints === undefined ? defaultHints() : deps.hints;
   const auth = deps.auth ?? clerkAuth();
   const coach = deps.coach === undefined ? defaultCoach() : deps.coach;
   const jobs = deps.jobs ?? new BackgroundJobs();
@@ -47,7 +69,8 @@ export function createApp(deps: { store?: SessionStore; auth?: AuthProvider; coa
   });
 
   app.use("/api/scenarios", scenariosRouter);
-  app.use("/api/sessions", sessionsRouter(store, auth, { coach, jobs }));
+  app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles }));
+  app.use("/api/me/profile", profileRouter(profiles, auth));
   app.use("/api/agent", agentRouter(store));
 
   app.use(notFoundHandler);

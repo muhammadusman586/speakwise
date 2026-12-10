@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowLeft, GraduationCap, Lightbulb, RotateCcw } from "lucide-react";
+import { ArrowLeft, Gauge, GraduationCap, LifeBuoy, Lightbulb, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,8 @@ import { Logo } from "@/components/landing/logo";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BetterAnswers, GrammarFixes, Pronunciation, WordUpgrades } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
-import { api, type CefrLevel, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
+import { api, type LanguageFeedback, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
+import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { ReportPending } from "./report-pending";
 
@@ -52,7 +53,10 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         {session.status !== "completed" || !session.report ? (
           <ReportPending sessionId={session.id} />
         ) : (
-          <ReportView sessionId={session.id} report={session.report} transcript={transcript} />
+          <>
+            {scenario?.kind === "placement" && <PlacementResult language={session.report.language} />}
+            <ReportView sessionId={session.id} report={session.report} transcript={transcript} hintsUsed={session.hintsUsed ?? 0} />
+          </>
         )}
 
         {session.report && (
@@ -77,19 +81,66 @@ const skillRows: { key: keyof Report["scores"]; label: string; hint: string; lan
   { key: "structure", label: "Structure", hint: "Clear, organised answers", language: true },
 ];
 
-const CEFR: Record<CefrLevel, string> = {
-  A1: "Beginner",
-  A2: "Elementary",
-  B1: "Intermediate",
-  B2: "Upper intermediate",
-  C1: "Advanced",
-  C2: "Proficient",
-};
+/** The level check's result, shown above the normal report. */
+function PlacementResult({ language }: { language: LanguageFeedback | null | undefined }) {
+  if (language?.status !== "ready") {
+    return (
+      <Card className="mt-8 bg-primary/5 ring-primary/20">
+        <CardHeader>
+          <CardDescription className="flex items-center gap-2 text-primary"><Gauge className="size-4" /> Level check</CardDescription>
+          <CardTitle>
+            {language?.status === "skipped"
+              ? "We need a bit more speech to estimate your level"
+              : language?.status === "failed"
+                ? "We could not estimate your level this time"
+                : "Working out your level…"}
+          </CardTitle>
+          {language?.status === "skipped" && (
+            <CardDescription>Try the level check again and answer each question in two or three full sentences.</CardDescription>
+          )}
+        </CardHeader>
+      </Card>
+    );
+  }
+  // A1 and C2 are coached as A2 and C1.
+  const coached = language.level === "A1" ? "A2" : language.level === "C2" ? "C1" : language.level;
+  const info = LEVELS.find((l) => l.id === coached)!;
+  return (
+    <Card className="mt-8 bg-primary/5 ring-primary/20">
+      <CardHeader>
+        <CardDescription className="flex items-center gap-2 text-primary"><Gauge className="size-4" /> Your English level</CardDescription>
+        <CardTitle className="flex flex-wrap items-center gap-3 text-3xl">
+          <Badge className="h-auto px-3 py-1 text-xl">{language.level}</Badge> {CEFR[language.level]}
+        </CardTitle>
+        <CardDescription className="text-base text-foreground">{info.canDo}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 text-sm">
+        <p className="text-muted-foreground">
+          From now on your coach {info.coach.charAt(0).toLowerCase() + info.coach.slice(1)} You can change your level any time.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/practice" className={buttonVariants()}>Start practising at {coached}</Link>
+          <Link href="/dashboard/settings" className={buttonVariants({ variant: "outline" })}>Level &amp; language settings</Link>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 const tone = (n: number) => (n >= 80 ? "text-emerald-600" : n >= 60 ? "text-amber-600" : "text-destructive");
 const fmt = (sec: number) => `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
 
-function ReportView({ sessionId, report, transcript }: { sessionId: string; report: Report; transcript: TranscriptSegment[] }) {
+function ReportView({
+  sessionId,
+  report,
+  transcript,
+  hintsUsed,
+}: {
+  sessionId: string;
+  report: Report;
+  transcript: TranscriptSegment[];
+  hintsUsed: number;
+}) {
   const { scores, metrics: m } = report;
   const fillers = Object.entries(m.fillers.breakdown).sort((a, b) => b[1] - a[1]);
   const hedges = Object.entries(m.hedges.breakdown).sort((a, b) => b[1] - a[1]);
@@ -129,6 +180,11 @@ function ReportView({ sessionId, report, transcript }: { sessionId: string; repo
           <Stat label="Long pauses" value={m.pauses.longPauses} />
           <Stat label="Hedges" value={m.hedges.total} />
           <Stat label="Avg. reply delay" value={m.pauses.avgResponseDelaySec === null ? "–" : `${m.pauses.avgResponseDelaySec}s`} />
+          {hintsUsed > 0 && (
+            <p className="col-span-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <LifeBuoy className="size-3.5" /> You used {hintsUsed} hint{hintsUsed === 1 ? "" : "s"}. Aim for fewer next time.
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -170,9 +226,9 @@ function ReportView({ sessionId, report, transcript }: { sessionId: string; repo
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 text-sm">
-              <p>{ready.summary}</p>
+              <p dir="auto">{ready.summary}</p>
               <p className="text-muted-foreground">
-                <strong className="text-foreground">Structure tip:</strong> {ready.structureFeedback}
+                <strong className="text-foreground">Structure tip:</strong> <span dir="auto">{ready.structureFeedback}</span>
               </p>
             </CardContent>
           </Card>

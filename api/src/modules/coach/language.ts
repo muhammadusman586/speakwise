@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type { LanguageAnalysis, TranscriptSegment } from "../analysis/types.js";
 import type { ChatMessage, JsonLlm } from "./llm.js";
+import { explainLanguageName, type ExplainLanguage } from "../profile/levels.js";
 
 export interface CallContext {
   scenarioTitle: string;
   aiRole: string;
   targetRole: string;
   level: string;
+  /** Language for explanations. Defaults to English. */
+  explainIn?: ExplainLanguage;
 }
 
 /** Fewer user words than this and there is not enough English to judge. */
@@ -58,9 +61,20 @@ export function learnerWordCount(segments: TranscriptSegment[]) {
   return segments.filter((s) => s.speaker === "user").reduce((n, s) => n + (s.text.match(/[A-Za-z']+/g)?.length ?? 0), 0);
 }
 
+/** Extra rule when the learner wants explanations in Urdu or Roman Urdu. */
+export function explainRule(lang: ExplainLanguage = "en") {
+  if (lang === "en") return "";
+  return (
+    `\n\nLANGUAGE OF EXPLANATIONS: the learner asked for explanations in ${explainLanguageName(lang)}. ` +
+    `Write "summary", "structureFeedback", every correction "explanation" and every betterAnswers "why" in ${explainLanguageName(lang)}. ` +
+    `Keep English words, example phrases and grammar terms in English inside those sentences (e.g. 'since' ki jagah 'for' use karein). ` +
+    `Everything else ("original", "corrected", "question", "improved", "better", "example") stays in English.`
+  );
+}
+
 export function buildMessages(segments: TranscriptSegment[], ctx: CallContext): ChatMessage[] {
   return [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: SYSTEM_PROMPT + explainRule(ctx.explainIn) },
     {
       role: "user",
       content:

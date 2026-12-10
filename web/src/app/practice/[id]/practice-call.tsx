@@ -16,12 +16,12 @@ import {
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { ConnectionState, Track } from "livekit-client";
-import { ArrowLeft, Mic, PhoneOff } from "lucide-react";
+import { ArrowLeft, LifeBuoy, Lightbulb, Mic, PhoneOff, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
-import { api, type Scenario } from "@/lib/api";
+import { api, type Hint, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Conn = { serverUrl: string; token: string };
@@ -77,9 +77,19 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Role: {targetRole}. About {scenario.defaultDurationMin} minutes.</li>
-                <li>Use headphones in a quiet room for the most accurate feedback.</li>
-                <li>Answer out loud like a real conversation. End the call whenever you&apos;re done.</li>
+                {scenario.kind === "placement" ? (
+                  <>
+                    <li>About {scenario.defaultDurationMin} minutes, 6 questions that get a little harder each time.</li>
+                    <li>Answer in full sentences and say as much as you can. There are no wrong answers.</li>
+                    <li>Use headphones in a quiet room. Your level appears on the report.</li>
+                  </>
+                ) : (
+                  <>
+                    <li>Role: {targetRole}. About {scenario.defaultDurationMin} minutes.</li>
+                    <li>Use headphones in a quiet room for the most accurate feedback.</li>
+                    <li>Answer out loud like a real conversation. Press &ldquo;I&apos;m stuck&rdquo; if you don&apos;t know what to say.</li>
+                  </>
+                )}
               </ul>
               <Button size="lg" onClick={join} disabled={joining}>
                 <Mic data-icon="inline-start" /> {joining ? "Connecting…" : "Start the call"}
@@ -98,7 +108,7 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
             onError={(e) => setError(e.message)}
             className="flex flex-1 flex-col"
           >
-            <CallView scenario={scenario} onEnd={finish} />
+            <CallView sessionId={sessionId} scenario={scenario} onEnd={finish} />
             <RoomAudioRenderer />
             <StartAudio label="Click to enable audio" className={cn(buttonVariants(), "fixed bottom-6 left-1/2 -translate-x-1/2")} />
             {error && <p className="mt-4 text-center text-sm text-destructive">{error}</p>}
@@ -129,7 +139,7 @@ function useElapsed(running: boolean) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-function CallView({ scenario, onEnd }: { scenario: Scenario; onEnd: () => void }) {
+function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario: Scenario; onEnd: () => void }) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const { state, audioTrack, agent } = useVoiceAssistant();
@@ -148,6 +158,11 @@ function CallView({ scenario, onEnd }: { scenario: Scenario; onEnd: () => void }
         })),
     [transcriptions, room.localParticipant.identity],
   );
+
+  // The coach's latest question, and anything the learner has said since.
+  const lastQuestionIdx = lines.findLastIndex((l) => !l.you);
+  const question = lastQuestionIdx >= 0 ? lines[lastQuestionIdx].text : null;
+  const saidSince = lines.slice(lastQuestionIdx + 1).filter((l) => l.you).map((l) => l.text).join(" ");
 
   useEffect(() => {
     // Braces matter: newer browsers return a Promise from scrollIntoView, which React would treat as a cleanup.
@@ -182,6 +197,7 @@ function CallView({ scenario, onEnd }: { scenario: Scenario; onEnd: () => void }
               <PhoneOff data-icon="inline-start" /> End call &amp; get feedback
             </Button>
           </div>
+          {scenario.kind !== "placement" && <StuckHelper sessionId={sessionId} question={question} said={saidSince} />}
         </CardContent>
       </Card>
 
@@ -204,6 +220,88 @@ function CallView({ scenario, onEnd }: { scenario: Scenario; onEnd: () => void }
           <div ref={bottomRef} />
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+type HintState = { question: string; hint: Hint; hintsLeft: number };
+
+/** "I'm stuck": asks for a sentence starter and ideas for the coach's latest question. */
+function StuckHelper({ sessionId, question, said }: { sessionId: string; question: string | null; said: string }) {
+  const { getToken } = useAuth();
+  const [state, setState] = useState<HintState | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // A hint is for one question; hide it once the coach asks the next one.
+  const current = state && state.question === question ? state : null;
+
+  async function askForHint() {
+    if (!question) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api<{ hint: Hint; hintsLeft: number }>(`/api/sessions/${sessionId}/hint`, {
+        method: "POST",
+        token: await getToken(),
+        body: { question, said: said || undefined },
+      });
+      setState({ question, ...res });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not get a hint");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (!current) {
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <Button variant="secondary" onClick={askForHint} disabled={!question || loading}>
+          <LifeBuoy data-icon="inline-start" /> {loading ? "Thinking of a start…" : "I'm stuck"}
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          {question ? "Get a sentence to start your answer. The coach will wait." : "Available once the coach asks a question."}
+        </p>
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+    );
+  }
+
+  const { hint, hintsLeft } = current;
+  return (
+    <div className="w-full max-w-xl rounded-2xl border border-primary/20 bg-primary/5 p-4" aria-live="polite">
+      <div className="flex items-start justify-between gap-3">
+        <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-primary uppercase">
+          <Lightbulb className="size-4" /> Try starting with
+        </p>
+        <button type="button" onClick={() => setState(null)} aria-label="Hide hint" className="text-muted-foreground hover:text-foreground">
+          <X className="size-4" />
+        </button>
+      </div>
+      <p className="mt-2 text-lg leading-snug font-medium">&ldquo;{hint.starter}&rdquo;</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">You could talk about</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm">
+            {hint.ideas.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        </div>
+        {hint.phrases.length > 0 && (
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Useful phrases</p>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {hint.phrases.map((p) => (
+                <Badge key={p} variant="outline" className="bg-background">{p}</Badge>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <p dir="auto" className="mt-3 text-sm text-muted-foreground">{hint.tip}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{hintsLeft} hint{hintsLeft === 1 ? "" : "s"} left in this call</p>
     </div>
   );
 }
