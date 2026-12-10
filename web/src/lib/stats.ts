@@ -15,9 +15,8 @@ export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
 export type ScoredSession = PracticeSession & { report: Report };
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const dayKey = (d: Date) => d.toLocaleDateString("en-CA"); // YYYY-MM-DD in the server's time zone
+const dayKey = (d: Date) => d.toLocaleDateString("en-CA");
 
-/** Everything the dashboard shows, worked out from the user's sessions. Pure, so it is easy to test. */
 export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   const scored = sessions
     .filter((s): s is ScoredSession => s.status === "completed" && !!s.report)

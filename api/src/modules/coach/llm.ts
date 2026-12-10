@@ -5,7 +5,6 @@ export interface ChatMessage {
   content: string;
 }
 
-/** Anything that can turn chat messages into a JSON string. Swapped for a fake in tests. */
 export interface JsonLlm {
   completeJson(messages: ChatMessage[], opts?: { temperature?: number; timeoutMs?: number }): Promise<string>;
 }

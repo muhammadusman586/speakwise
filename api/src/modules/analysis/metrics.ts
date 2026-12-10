@@ -32,7 +32,6 @@ function countPhrases(texts: string[], phrases: string[]) {
   return breakdown;
 }
 
-/** Counts filler "like": set off by a comma or pause ("it was, like, hard" / "like, I said"). */
 function countFillerLike(texts: string[]) {
   let n = 0;
   for (const raw of texts) {
@@ -61,7 +60,6 @@ export function computeMetrics(segments: TranscriptSegment[]): SpeechMetrics {
   const fillerTotal = sum(fillerBreakdown);
   const hedgeBreakdown = countPhrases(texts, HEDGE_PHRASES);
 
-  // Pauses inside a user's turn (needs word timings) and between back-to-back user segments.
   let longPauses = 0;
   let longestPauseSec = 0;
   const notePause = (gap: number) => {
@@ -73,7 +71,6 @@ export function computeMetrics(segments: TranscriptSegment[]): SpeechMetrics {
     for (let i = 1; i < words.length; i++) notePause(words[i]!.start - words[i - 1]!.end);
   }
 
-  // Response delay: time from the end of the agent's turn to the start of the user's answer.
   const delays: number[] = [];
   for (let i = 1; i < sorted.length; i++) {
     const prev = sorted[i - 1]!;
@@ -137,7 +134,6 @@ export function practiseNext(m: SpeechMetrics, s: SkillScores): string[] {
 const PRONUNCIATION_CONFIDENCE = 0.75;
 const SKIP_WORDS = new Set([...FILLER_PHRASES, "like", "yeah", "okay", "ok", "the", "and", "a", "an"]);
 
-/** Words the speech-to-text engine heard least clearly, lowest confidence first, one entry per word. */
 export function findPronunciationIssues(segments: TranscriptSegment[], limit = 8): PronunciationItem[] {
   const best = new Map<string, PronunciationItem>();
   for (const s of segments) {
@@ -155,7 +151,6 @@ export function findPronunciationIssues(segments: TranscriptSegment[], limit = 8
   return [...best.values()].sort((a, b) => a.confidence - b.confidence).slice(0, limit);
 }
 
-/** Overall score: the average of every skill that was measured. */
 export function overallOf(s: Omit<SkillScores, "overall">) {
   const measured = [s.fluency, s.pace, s.pauses, s.confidence, s.clarity, s.grammar, s.structure].filter((n): n is number => n !== null);
   return Math.round(measured.reduce((a, b) => a + b, 0) / measured.length);
@@ -174,7 +169,6 @@ export function buildReport(segments: TranscriptSegment[]): Report {
   };
 }
 
-/** Adds the language model's results to a report: fills the grammar and structure scores and recomputes the overall score. */
 export function applyLanguage(report: Report, analysis: LanguageAnalysis): Report {
   const grammar = Math.round(clamp(analysis.grammarScore));
   const structure = Math.round(clamp(analysis.structureScore));

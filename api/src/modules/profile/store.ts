@@ -5,7 +5,6 @@ import type { EnglishLevel, ExplainLanguage } from "./levels.js";
 
 export interface Profile {
   userId: string;
-  /** Null until the learner does a placement call or a practice call is analysed. */
   englishLevel: EnglishLevel | null;
   levelSource: "placement" | "call" | "self" | null;
   levelUpdatedAt: string | null;
@@ -15,7 +14,6 @@ export interface Profile {
 export type ProfileUpdate = Partial<Pick<Profile, "englishLevel" | "levelSource" | "explainIn">>;
 
 export interface ProfileStore {
-  /** Returns the profile, or defaults when the user has none yet. */
   get(userId: string): Promise<Profile>;
   update(userId: string, patch: ProfileUpdate): Promise<Profile>;
 }

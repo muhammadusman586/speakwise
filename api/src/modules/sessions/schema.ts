@@ -26,9 +26,7 @@ export const segment = z
 export const appendTranscriptBody = z.object({ segments: z.array(segment).min(1).max(500) });
 
 export const hintBody = z.object({
-  /** What the coach last asked, as shown in the live transcript. */
   question: z.string().trim().min(1).max(1000),
-  /** Anything the learner already started saying, so the hint can continue it. */
   said: z.string().trim().max(1000).optional(),
 });
 

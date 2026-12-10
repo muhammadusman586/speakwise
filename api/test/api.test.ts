@@ -12,7 +12,6 @@ import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
 
-/** Never calls a real model: hints and coach are off unless a test passes fakes. */
 const makeApp = (deps: Parameters<typeof createApp>[0] = {}) => createApp({ hints: null, coach: null, ...deps });
 
 const sampleHint: Hint = {
@@ -41,7 +40,6 @@ const sampleAnalysis: LanguageAnalysis = {
   wordUpgrades: [{ original: "very good", better: "excellent", example: "The team did an excellent job." }],
 };
 
-/** A language coach whose answer the test controls. */
 function fakeCoach() {
   const coach = { calls: 0, fail: false, lastCtx: undefined as unknown, analyse: async (_s: unknown, ctx: unknown) => {
     coach.calls++;
@@ -52,7 +50,6 @@ function fakeCoach() {
   return coach as LanguageCoach & { calls: number; fail: boolean; lastCtx: unknown };
 }
 
-// Stand-in for Clerk: the "x-test-user" header says who is signed in.
 const fakeAuth: AuthProvider = {
   middleware: (_req, _res, next) => next(),
   userIdFrom: (req) => req.header("x-test-user") ?? null,
@@ -247,7 +244,6 @@ describe.each(stores)("Language coach (%s store)", (_name, makeStore, makeProfil
     await jobs.idle();
     expect((await request(app).get(`/api/sessions/${id}/report`).set(AS)).body.report.language.status).toBe("ready");
 
-    // A finished analysis is not run again.
     await request(app).post(`/api/sessions/${id}/analyse`).set(AS);
     await jobs.idle();
     expect(coach.calls).toBe(2);
@@ -311,7 +307,6 @@ describe.each(stores)("Level and explanation language (%s store)", (_name, makeS
     expect(body.profile).toMatchObject({ englishLevel: "B1", levelSource: "placement" });
     expect(coach.lastCtx).toMatchObject({ explainIn: "ur" });
 
-    // The coach was asked to explain in Urdu.
     const next = await request(app).post("/api/sessions").set(u).send({ scenarioId: "job-interview" });
     expect(next.body.session.englishLevel).toBe("B1");
     const brief = await request(app).get(`/api/agent/sessions/${next.body.session.id}`).set("x-agent-key", "test-agent-key");

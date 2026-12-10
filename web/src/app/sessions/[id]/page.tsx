@@ -81,7 +81,6 @@ const skillRows: { key: keyof Report["scores"]; label: string; hint: string; lan
   { key: "structure", label: "Structure", hint: "Clear, organised answers", language: true },
 ];
 
-/** The level check's result, shown above the normal report. */
 function PlacementResult({ language }: { language: LanguageFeedback | null | undefined }) {
   if (language?.status !== "ready") {
     return (
@@ -102,7 +101,6 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
       </Card>
     );
   }
-  // A1 and C2 are coached as A2 and C1.
   const coached = language.level === "A1" ? "A2" : language.level === "C2" ? "C1" : language.level;
   const info = LEVELS.find((l) => l.id === coached)!;
   return (

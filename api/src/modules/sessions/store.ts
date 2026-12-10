@@ -26,19 +26,14 @@ export interface Session {
 
 export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel">;
 
-/** Storage interface. Routes only talk to this, so Postgres and the in-memory test store are interchangeable. */
 export interface SessionStore {
   create(input: NewSession): Promise<Session>;
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
-  /** Appends segments and marks the session in progress. Returns the new segment count, or undefined if the session is missing or completed. */
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
-  /** Stores the report and marks the session completed. Returns false if it was already completed. */
   complete(id: string, report: Report): Promise<boolean>;
-  /** Replaces the report of a completed session (used when background analysis finishes). */
   saveReport(id: string, report: Report): Promise<void>;
-  /** Counts one more "I'm stuck" hint, unless the session is completed or already used `max`. Returns the new count, or undefined. */
   useHint(id: string, max: number): Promise<number | undefined>;
 }
 
@@ -138,7 +133,6 @@ export class PostgresSessionStore implements SessionStore {
   }
 }
 
-/** Used by unit tests and when no DATABASE_URL is set. Data is lost on restart. */
 export class InMemorySessionStore implements SessionStore {
   private sessions = new Map<string, Session>();
   private transcripts = new Map<string, TranscriptSegment[]>();

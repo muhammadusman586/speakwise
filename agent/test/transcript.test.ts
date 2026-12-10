@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TranscriptUploader, WordBuffer, attachWords, toSegment } from "../src/transcript.js";
 
-const START = 1_000_000; // call start, epoch ms
+const START = 1_000_000;
 
 describe("toSegment", () => {
   it("uses recorded speaking times, relative to the call start", () => {
@@ -13,7 +13,7 @@ describe("toSegment", () => {
     const s = toSegment({ role: "assistant", text: "Tell me about yourself please", createdAt: 1_020_000 }, START);
     expect(s?.speaker).toBe("agent");
     expect(s?.end).toBe(20);
-    expect(s?.start).toBe(18); // 5 words at 2.5 words/sec = 2s
+    expect(s?.start).toBe(18);
   });
 
   it("skips system messages and empty text", () => {

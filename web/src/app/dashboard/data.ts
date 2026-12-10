@@ -3,7 +3,6 @@ import { cache } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { api, type PracticeSession, type Profile, type Scenario } from "@/lib/api";
 
-/** Loads scenarios and the user's sessions once per request (shared by the layout and the pages). */
 export const loadDashboardData = cache(async () => {
   const { getToken } = await auth.protect();
   const token = await getToken();
@@ -14,7 +13,6 @@ export const loadDashboardData = cache(async () => {
       api<{ profile: Profile }>("/api/me/profile", { token }),
     ]);
     return {
-      /** Practice scenarios only (the level check is separate). */
       scenarios: all.filter((s) => s.kind !== "placement"),
       allScenarios: all,
       sessions,

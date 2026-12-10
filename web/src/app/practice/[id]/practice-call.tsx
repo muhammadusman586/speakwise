@@ -159,7 +159,6 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
     [transcriptions, room.localParticipant.identity],
   );
 
-  // The coach's latest question, and anything the learner has said since.
   const lastQuestionIdx = lines.findLastIndex((l) => !l.you);
   const question = lastQuestionIdx >= 0 ? lines[lastQuestionIdx].text : null;
   const saidSince = lines.slice(lastQuestionIdx + 1).filter((l) => l.you).map((l) => l.text).join(" ");
@@ -226,14 +225,12 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
 
 type HintState = { question: string; hint: Hint; hintsLeft: number };
 
-/** "I'm stuck": asks for a sentence starter and ideas for the coach's latest question. */
 function StuckHelper({ sessionId, question, said }: { sessionId: string; question: string | null; said: string }) {
   const { getToken } = useAuth();
   const [state, setState] = useState<HintState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // A hint is for one question; hide it once the coach asks the next one.
   const current = state && state.question === question ? state : null;
 
   async function askForHint() {

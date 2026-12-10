@@ -2,7 +2,6 @@ import { Router } from "express";
 import { getScenario, scenarios } from "./data.js";
 import { notFound } from "../../lib/errors.js";
 
-// The agent prompt is internal; the public shape leaves it out.
 const toPublic = ({ agentPrompt: _p, ...rest }: (typeof scenarios)[number]) => rest;
 
 export const scenariosRouter = Router();

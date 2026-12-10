@@ -13,7 +13,6 @@ const schema = z.object({
   AGENT_API_KEY: z.string().optional().default(""),
   DATABASE_URL: z.string().optional().default(""),
   COACH_LLM_MODEL: z.string().default("openai/gpt-4.1"),
-  /** Smaller, faster model for "I'm stuck" hints, which the learner waits for mid-call. */
   HINT_LLM_MODEL: z.string().default("openai/gpt-4.1-mini"),
 });
 

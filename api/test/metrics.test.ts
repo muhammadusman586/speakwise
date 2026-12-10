@@ -4,12 +4,11 @@ import type { TranscriptSegment } from "../src/modules/analysis/types.js";
 
 const call: TranscriptSegment[] = [
   { speaker: "agent", text: "Tell me about yourself.", start: 0, end: 2 },
-  // 3.5 s slow start
   { speaker: "user", text: "Um, so basically I am a developer and, like, I build web apps. I think maybe I am good at it.", start: 5.5, end: 15.5,
     words: [
       { word: "um", start: 5.5, end: 5.8, confidence: 0.9 },
       { word: "so", start: 6, end: 6.2, confidence: 0.95 },
-      { word: "basically", start: 9, end: 9.6, confidence: 0.4 }, // 2.8 s pause before
+      { word: "basically", start: 9, end: 9.6, confidence: 0.4 },
     ] },
   { speaker: "agent", text: "What do you like about it?", start: 16, end: 18 },
   { speaker: "user", text: "I like solving problems for users.", start: 18.5, end: 21 },

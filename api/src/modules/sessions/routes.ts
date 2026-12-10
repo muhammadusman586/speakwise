@@ -33,7 +33,6 @@ export function sessionsRouter(
   const router = Router();
   const { coach, hints, jobs, profiles } = deps;
 
-  /** Marks the report as pending and runs the language analysis after the response is sent. */
   const startLanguageAnalysis = async (sessionId: string, report: Report): Promise<Report> => {
     if (!coach) return report;
     const transcript = await store.getTranscript(sessionId);
@@ -107,7 +106,6 @@ export function sessionsRouter(
     res.json({ transcript: await store.getTranscript(session.id) });
   });
 
-  // Browser asks for a token to join the voice call room for this session.
   router.post("/:id/token", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
@@ -126,7 +124,6 @@ export function sessionsRouter(
     res.json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token });
   });
 
-  // "I'm stuck": a sentence starter and ideas for the question the coach just asked.
   router.post("/:id/hint", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
@@ -153,7 +150,6 @@ export function sessionsRouter(
     }
   });
 
-  // The voice agent streams finished transcript segments here during the call.
   router.post("/:id/transcript", userOrAgent, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
@@ -163,7 +159,6 @@ export function sessionsRouter(
     res.status(202).json({ transcriptSegments: count });
   });
 
-  // Ends the call and generates the report.
   router.post("/:id/complete", userOrAgent, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") {
@@ -183,7 +178,6 @@ export function sessionsRouter(
     res.json({ report: await startLanguageAnalysis(session.id, report) });
   });
 
-  // Re-runs the grammar and vocabulary analysis when it failed or got lost.
   router.post("/:id/analyse", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (!session.report) throw new HttpError(409, "report_not_ready", "Finish the call first");

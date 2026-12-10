@@ -17,7 +17,6 @@ import { LlmHintCoach, type HintCoach } from "./modules/coach/hint.js";
 import { InMemoryProfileStore, type ProfileStore } from "./modules/profile/store.js";
 import { profileRouter } from "./modules/profile/routes.js";
 
-/** The real language coach, when LiveKit keys are set. */
 export function defaultCoach(): LanguageCoach | null {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return null;
   return new LlmLanguageCoach(
@@ -25,7 +24,6 @@ export function defaultCoach(): LanguageCoach | null {
   );
 }
 
-/** The real "I'm stuck" hint coach, when LiveKit keys are set. */
 export function defaultHints(): HintCoach | null {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return null;
   return new LlmHintCoach(

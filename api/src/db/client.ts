@@ -12,7 +12,6 @@ export function createDb(url: string) {
   return { db, pool };
 }
 
-/** Applies any pending SQL migrations from api/drizzle. */
 export async function runMigrations(db: Db) {
   await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../drizzle", import.meta.url)) });
 }

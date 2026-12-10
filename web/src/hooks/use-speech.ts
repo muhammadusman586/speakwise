@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-/* ---------- Reading text aloud (browser text-to-speech) ---------- */
-
 const PREFERRED_VOICES = [/Google UK English Female/i, /Google US English/i, /Samantha/i, /Daniel/i, /Microsoft (Aria|Jenny|Libby)/i];
 
 function pickVoice(voices: SpeechSynthesisVoice[]) {
@@ -22,7 +20,6 @@ const subscribeVoices = (cb: () => void) => {
 };
 const canSpeakNow = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
-/** Reads English text aloud. Only one thing plays at a time across the page. */
 export function useSpeak() {
   const supported = useSyncExternalStore(subscribeVoices, canSpeakNow, () => false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -46,8 +43,6 @@ export function useSpeak() {
 
   return { supported, speak, speakingId };
 }
-
-/* ---------- Listening to the learner (browser speech recognition) ---------- */
 
 interface RecognitionResultList {
   length: number;
@@ -75,11 +70,9 @@ const getRecognition = (): RecognitionCtor | null => {
 const noop = () => () => {};
 
 export interface Heard {
-  /** Best guess first. */
   alternatives: string[];
 }
 
-/** Listens once (until the learner stops talking) and returns what was heard. Chrome, Edge and Safari support this. */
 export function useListen() {
   const supported = useSyncExternalStore(noop, () => getRecognition() !== null, () => false);
   const [listeningId, setListeningId] = useState<string | null>(null);
@@ -131,12 +124,9 @@ export function useListen() {
   return { supported, listen, stop, listeningId, error };
 }
 
-/* ---------- Comparing what was said with the target ---------- */
-
 export const toWords = (s: string) =>
   s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
 
-/** Which target words the learner said, in order (longest common subsequence), and the match percentage. */
 export function compareSpeech(target: string, said: string) {
   const t = toWords(target);
   const s = toWords(said);

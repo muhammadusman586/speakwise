@@ -2,14 +2,12 @@ export type ScenarioId = "job-interview" | "client-call" | "viva" | "placement";
 
 export interface Scenario {
   id: ScenarioId;
-  /** "placement" is the short level check; it is not listed with the practice scenarios. */
   kind: "practice" | "placement";
   title: string;
   aiRole: string;
   description: string;
   focusSkills: string[];
   defaultDurationMin: number;
-  /** Instructions the voice agent receives. `{targetRole}` and `{level}` are filled in per session. */
   agentPrompt: string;
   openingLine: string;
 }

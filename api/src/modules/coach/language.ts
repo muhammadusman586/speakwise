@@ -8,17 +8,14 @@ export interface CallContext {
   aiRole: string;
   targetRole: string;
   level: string;
-  /** Language for explanations. Defaults to English. */
   explainIn?: ExplainLanguage;
 }
 
-/** Fewer user words than this and there is not enough English to judge. */
 export const MIN_WORDS_FOR_ANALYSIS = 12;
 
 const correctionTypes = ["grammar", "tense", "article", "preposition", "word-choice", "word-order", "plural", "other"] as const;
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-/** The model's answer must match this exactly; anything else is rejected and retried once. */
 export const analysisSchema = z.object({
   level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
   summary: text(400),
@@ -49,7 +46,6 @@ Return ONE JSON object with exactly these keys:
 - "wordUpgrades": up to 6 simple or weak words/phrases the learner used, with a stronger, natural alternative: {"original","better","example": a short example sentence using the better word in their context}.
 Use empty arrays when there is nothing useful. Never invent things the learner did not say.`;
 
-/** Formats the transcript as numbered lines for the model. */
 export function formatTranscript(segments: TranscriptSegment[]) {
   return [...segments]
     .sort((a, b) => a.start - b.start)
@@ -61,7 +57,6 @@ export function learnerWordCount(segments: TranscriptSegment[]) {
   return segments.filter((s) => s.speaker === "user").reduce((n, s) => n + (s.text.match(/[A-Za-z']+/g)?.length ?? 0), 0);
 }
 
-/** Extra rule when the learner wants explanations in Urdu or Roman Urdu. */
 export function explainRule(lang: ExplainLanguage = "en") {
   if (lang === "en") return "";
   return (
@@ -84,12 +79,10 @@ export function buildMessages(segments: TranscriptSegment[], ctx: CallContext): 
   ];
 }
 
-/** Drops corrections that change nothing and caps list lengths. */
 function tidy(a: z.infer<typeof analysisSchema>): LanguageAnalysis {
   const key = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
   const same = (x: string, y: string) => key(x) === key(y);
   const corrections = a.corrections.filter((c) => !same(c.original, c.corrected)).slice(0, 10);
-  // A word upgrade for a phrase that is already corrected above just repeats it.
   const alreadyCorrected = (phrase: string) => corrections.some((c) => key(c.original).includes(key(phrase)));
   return {
     ...a,

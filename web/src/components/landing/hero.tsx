@@ -39,7 +39,6 @@ function LiveCallMock() {
         </div>
 
         <div className="grid gap-0 md:grid-cols-[1.4fr_1fr]">
-          {/* call area */}
           <div className="flex flex-col items-center gap-6 border-b p-8 md:border-r md:border-b-0">
             <div className="relative">
               <span className="animate-pulse-ring absolute inset-0 rounded-full bg-primary/30" />
@@ -72,7 +71,6 @@ function LiveCallMock() {
             </div>
           </div>
 
-          {/* live metrics */}
           <div className="flex flex-col gap-3 p-6">
             <p className="text-sm font-medium">Live signals</p>
             {[

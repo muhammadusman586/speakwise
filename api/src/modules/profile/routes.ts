@@ -9,12 +9,10 @@ const userIdOf = (res: Response) => (res.locals.caller as Extract<Caller, { kind
 const updateBody = z
   .object({
     explainIn: z.enum(EXPLAIN_LANGUAGES).optional(),
-    /** The learner may set their level by hand instead of taking the placement call. */
     englishLevel: z.enum(ENGLISH_LEVELS).optional(),
   })
   .strict();
 
-/** The signed-in learner's own settings. */
 export function profileRouter(profiles: ProfileStore, auth: AuthProvider) {
   const router = Router();
   router.use(requireUser(auth));

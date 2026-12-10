@@ -13,13 +13,9 @@ export interface HintRequest {
 }
 
 export interface Hint {
-  /** The first half of an answer the learner can say out loud and finish themselves. */
   starter: string;
-  /** Two or three short things they could talk about. */
   ideas: string[];
-  /** Useful words or phrases for this answer. */
   phrases: string[];
-  /** One short tip on how to answer, in the learner's chosen language. */
   tip: string;
 }
 

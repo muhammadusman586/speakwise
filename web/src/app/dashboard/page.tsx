@@ -80,7 +80,6 @@ export default async function OverviewPage() {
 
         <LevelCard profile={profile} />
 
-        {/* KPI tiles */}
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" data-name="kpis">
           <Kpi
             icon={Trophy}
@@ -111,7 +110,6 @@ export default async function OverviewPage() {
           />
         </section>
 
-        {/* Trend + skills */}
         <section className="grid gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2" data-name="score-trend">
             <CardHeader>
@@ -169,7 +167,6 @@ export default async function OverviewPage() {
           </Card>
         </section>
 
-        {/* Focus + fillers + quick start */}
         <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Card className="bg-primary/5 ring-primary/20" data-name="focus">
             <CardHeader>
@@ -240,7 +237,6 @@ export default async function OverviewPage() {
           </Card>
         </section>
 
-        {/* Recent sessions */}
         <Card className="pb-0" data-name="recent">
           <CardHeader>
             <CardTitle>Recent sessions</CardTitle>

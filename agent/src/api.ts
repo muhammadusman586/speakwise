@@ -7,7 +7,6 @@ export interface SessionBrief {
   instructions: string;
   openingLine: string;
   englishLevel: string | null;
-  /** How the coach speaks to this learner (slower and more patient for beginners). */
   voice?: { speechSpeed: number; minEndpointingDelayMs: number; maxEndpointingDelayMs: number };
 }
 

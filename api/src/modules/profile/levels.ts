@@ -4,7 +4,6 @@ import type { CefrLevel } from "../analysis/types.js";
 export const ENGLISH_LEVELS = ["A2", "B1", "B2", "C1"] as const;
 export type EnglishLevel = (typeof ENGLISH_LEVELS)[number];
 
-/** Language used for grammar explanations and hints. Example sentences always stay in English. */
 export const EXPLAIN_LANGUAGES = ["en", "ur", "roman-ur"] as const;
 export type ExplainLanguage = (typeof EXPLAIN_LANGUAGES)[number];
 
@@ -15,11 +14,8 @@ export function toEnglishLevel(level: CefrLevel): EnglishLevel {
 }
 
 export interface VoiceStyle {
-  /** Instructions added to the role-play prompt. */
   instructions: string;
-  /** Text-to-speech speed (1 = normal). */
   speechSpeed: number;
-  /** How long the coach waits after the learner stops talking before it replies, in ms. Beginners need longer to think. */
   minEndpointingDelayMs: number;
   maxEndpointingDelayMs: number;
 }
@@ -60,7 +56,6 @@ const styles: Record<EnglishLevel, VoiceStyle> = {
   },
 };
 
-/** How the voice coach speaks to a learner at this level. Unknown level → B1, a safe middle. */
 export function voiceStyle(level: EnglishLevel | null): VoiceStyle {
   return styles[level ?? "B1"];
 }

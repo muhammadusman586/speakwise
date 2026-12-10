@@ -1,6 +1,5 @@
 import { logger } from "./logger.js";
 
-/** Runs work after the HTTP response is sent. Tests call idle() to wait for it. */
 export class BackgroundJobs {
   private running = new Set<Promise<void>>();
 

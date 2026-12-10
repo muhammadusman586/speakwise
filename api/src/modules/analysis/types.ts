@@ -1,8 +1,8 @@
 export interface Word {
   word: string;
-  start: number; // seconds from call start
+  start: number;
   end: number;
-  confidence?: number; // 0..1 from speech-to-text
+  confidence?: number;
 }
 
 export interface TranscriptSegment {
@@ -29,17 +29,14 @@ export interface SkillScores {
   pauses: number;
   clarity: number | null;
   confidence: number;
-  /** Filled in later by the language model pass. */
   grammar: number | null;
   structure: number | null;
   overall: number;
 }
 
-/** A word the speech-to-text engine was unsure about: usually a pronunciation problem. */
 export interface PronunciationItem {
   word: string;
   confidence: number;
-  /** The words around it, so the learner remembers where they said it. */
   context: string;
 }
 
@@ -66,7 +63,6 @@ export interface WordUpgrade {
   example: string;
 }
 
-/** What the language model found. Produced in the background after the call; see LanguageFeedback.status. */
 export interface LanguageAnalysis {
   level: CefrLevel;
   summary: string;
@@ -89,8 +85,6 @@ export interface Report {
   scores: SkillScores;
   practiseNext: string[];
   generatedAt: string;
-  /** Missing on reports made before pronunciation feedback existed. */
   pronunciation?: PronunciationItem[];
-  /** Grammar, better answers and word upgrades. Null when no language coach is configured. */
   language?: LanguageFeedback | null;
 }

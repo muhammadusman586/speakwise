@@ -39,8 +39,6 @@ const TYPE_LABEL: Record<Correction["type"], string> = {
   other: "Other",
 };
 
-/* ---------- Grammar fixes ---------- */
-
 export function GrammarFixes({ corrections }: { corrections: Correction[] }) {
   const speech = useSpeak();
   if (!corrections.length) {
@@ -71,8 +69,6 @@ export function GrammarFixes({ corrections }: { corrections: Correction[] }) {
     </ol>
   );
 }
-
-/* ---------- Say it better (shadowing) ---------- */
 
 export function BetterAnswers({ answers }: { answers: BetterAnswer[] }) {
   const speech = useSpeak();
@@ -153,8 +149,6 @@ function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: 
   );
 }
 
-/* ---------- Pronunciation ---------- */
-
 export function Pronunciation({ items }: { items: PronunciationItem[] }) {
   const speech = useSpeak();
   const listen = useListen();
@@ -218,8 +212,6 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
     </div>
   );
 }
-
-/* ---------- Word upgrades ---------- */
 
 export function WordUpgrades({ upgrades }: { upgrades: WordUpgrade[] }) {
   const speech = useSpeak();

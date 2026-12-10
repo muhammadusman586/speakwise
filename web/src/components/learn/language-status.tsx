@@ -7,7 +7,6 @@ import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, type PracticeSession } from "@/lib/api";
 
-/** Shown while the language coach is still working. Polls until it finishes, then reloads the page data. */
 export function LanguagePending({ sessionId, startedAt }: { sessionId: string; startedAt: string }) {
   const { getToken } = useAuth();
   const router = useRouter();

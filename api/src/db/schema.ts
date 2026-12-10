@@ -11,7 +11,6 @@ export const sessions = pgTable(
     scenarioId: text("scenario_id").notNull(),
     targetRole: text("target_role").notNull(),
     level: text("level").notNull(),
-    /** The learner's English level when the call started; the coach adapts its speech to it. */
     englishLevel: text("english_level").$type<EnglishLevel>(),
     hintsUsed: integer("hints_used").notNull().default(0),
     status: text("status", { enum: ["created", "in_progress", "completed"] }).notNull().default("created"),

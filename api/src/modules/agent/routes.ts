@@ -8,12 +8,10 @@ import { voiceStyle, type VoiceStyle } from "../profile/levels.js";
 /** The level check speaks the same way to everyone so levels are comparable. */
 const PLACEMENT_STYLE: VoiceStyle = { instructions: "", speechSpeed: 0.95, minEndpointingDelayMs: 900, maxEndpointingDelayMs: 5000 };
 
-/** Private routes for the voice agent only (x-agent-key). */
 export function agentRouter(store: SessionStore) {
   const router = Router();
   router.use(requireAgent);
 
-  // The agent loads its role-play brief when it joins a call.
   router.get("/sessions/:id", async (req, res) => {
     const session = await store.get(req.params.id as string);
     if (!session) throw notFound("Session");

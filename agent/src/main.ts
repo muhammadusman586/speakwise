@@ -7,7 +7,6 @@ import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } 
 
 type SttOutput = stt.SpeechEvent | string;
 
-/** The coach. Same as the default agent, but it also reads word timings and confidence from the speech-to-text stream. */
 class CoachAgent extends voice.Agent {
   constructor(
     instructions: string,
@@ -56,12 +55,10 @@ export default defineAgent({
       tts: new inference.TTS({
         model: "cartesia/sonic-3",
         voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
-        // Beginners hear a slower voice.
         modelOptions: style.speechSpeed === 1 ? {} : { speed: style.speechSpeed },
       }),
       turnHandling: {
         turnDetection: new inference.TurnDetector(),
-        // Beginners get longer to think mid-sentence before the coach replies.
         endpointing: { minDelay: style.minEndpointingDelayMs, maxDelay: style.maxEndpointingDelayMs },
       },
     });
@@ -89,7 +86,6 @@ export default defineAgent({
       uploader.push(segment.speaker === "user" ? attachWords(segment, userWords.take()) : segment);
     });
 
-    // When the call ends, save the last turns and ask the API to build the report.
     ctx.addShutdownCallback(async () => {
       await uploader.flush();
       try {
@@ -100,7 +96,6 @@ export default defineAgent({
       }
     });
 
-    // End the job as soon as the conversation closes (e.g. the user hangs up) so the report is ready quickly.
     session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("session closed"));
 
     await session.start({
@@ -109,7 +104,6 @@ export default defineAgent({
     });
     await ctx.connect();
 
-    // Open with the scenario's fixed line so every call starts the same way.
     session.say(brief.openingLine);
   },
 });

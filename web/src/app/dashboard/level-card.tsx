@@ -9,7 +9,6 @@ import { StartButton } from "./start-button";
 
 const sourceLabel = { placement: "From your level check", call: "Updated after your last call", self: "Set by you" } as const;
 
-/** Shows the learner's English level, or invites them to take the level check. */
 export function LevelCard({ profile }: { profile: Profile | null }) {
   if (!profile) return null;
   if (!profile.englishLevel) {
