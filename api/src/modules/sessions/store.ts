@@ -1,0 +1,172 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
+import type { Report, TranscriptSegment } from "../analysis/types.js";
+import type { ScenarioId } from "../scenarios/data.js";
+import type { Db } from "../../db/client.js";
+import { sessions, transcriptSegments } from "../../db/schema.js";
+
+export type SessionStatus = "created" | "in_progress" | "completed";
+
+export interface Session {
+  id: string;
+  userId: string;
+  scenarioId: ScenarioId;
+  targetRole: string;
+  level: string;
+  status: SessionStatus;
+  roomName: string;
+  createdAt: string;
+  completedAt: string | null;
+  transcriptSegments: number;
+  report: Report | null;
+}
+
+export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level">;
+
+/** Storage interface. Routes only talk to this, so Postgres and the in-memory test store are interchangeable. */
+export interface SessionStore {
+  create(input: NewSession): Promise<Session>;
+  get(id: string): Promise<Session | undefined>;
+  listByUser(userId: string): Promise<Session[]>;
+  getTranscript(id: string): Promise<TranscriptSegment[]>;
+  /** Appends segments and marks the session in progress. Returns the new segment count, or undefined if the session is missing or completed. */
+  appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
+  /** Stores the report and marks the session completed. Returns false if it was already completed. */
+  complete(id: string, report: Report): Promise<boolean>;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class PostgresSessionStore implements SessionStore {
+  constructor(private db: Db) {}
+
+  private toSession(row: typeof sessions.$inferSelect): Session {
+    return {
+      id: row.id,
+      userId: row.userId,
+      scenarioId: row.scenarioId as ScenarioId,
+      targetRole: row.targetRole,
+      level: row.level,
+      status: row.status,
+      roomName: row.roomName,
+      createdAt: row.createdAt.toISOString(),
+      completedAt: row.completedAt?.toISOString() ?? null,
+      transcriptSegments: row.transcriptCount,
+      report: row.report ?? null,
+    };
+  }
+
+  async create(input: NewSession) {
+    const id = randomUUID();
+    const [row] = await this.db.insert(sessions).values({ ...input, id, roomName: `practice-${id}` }).returning();
+    return this.toSession(row!);
+  }
+
+  async get(id: string) {
+    if (!UUID.test(id)) return undefined;
+    const row = await this.db.query.sessions.findFirst({ where: eq(sessions.id, id) });
+    return row ? this.toSession(row) : undefined;
+  }
+
+  async listByUser(userId: string) {
+    const rows = await this.db.select().from(sessions).where(eq(sessions.userId, userId)).orderBy(desc(sessions.createdAt));
+    return rows.map((r) => this.toSession(r));
+  }
+
+  async getTranscript(id: string) {
+    if (!UUID.test(id)) return [];
+    const rows = await this.db
+      .select()
+      .from(transcriptSegments)
+      .where(eq(transcriptSegments.sessionId, id))
+      .orderBy(asc(transcriptSegments.id));
+    return rows.map(({ speaker, text, startSec, endSec, words }) => ({
+      speaker,
+      text,
+      start: startSec,
+      end: endSec,
+      ...(words ? { words } : {}),
+    }));
+  }
+
+  async appendTranscript(id: string, segments: TranscriptSegment[]) {
+    return this.db.transaction(async (tx) => {
+      // Lock the row so concurrent appends and completion can't interleave.
+      const [row] = await tx
+        .update(sessions)
+        .set({ status: "in_progress", transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
+        .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
+        .returning({ count: sessions.transcriptCount });
+      if (!row) return undefined;
+      await tx.insert(transcriptSegments).values(
+        segments.map((s) => ({ sessionId: id, speaker: s.speaker, text: s.text, startSec: s.start, endSec: s.end, words: s.words ?? null })),
+      );
+      return row.count;
+    });
+  }
+
+  async complete(id: string, report: Report) {
+    const rows = await this.db
+      .update(sessions)
+      .set({ status: "completed", completedAt: new Date(), report })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
+      .returning({ id: sessions.id });
+    return rows.length > 0;
+  }
+}
+
+/** Used by unit tests and when no DATABASE_URL is set. Data is lost on restart. */
+export class InMemorySessionStore implements SessionStore {
+  private sessions = new Map<string, Session>();
+  private transcripts = new Map<string, TranscriptSegment[]>();
+
+  async create(input: NewSession) {
+    const id = randomUUID();
+    const session: Session = {
+      ...input,
+      id,
+      status: "created",
+      roomName: `practice-${id}`,
+      createdAt: new Date().toISOString(),
+      completedAt: null,
+      transcriptSegments: 0,
+      report: null,
+    };
+    this.sessions.set(id, session);
+    this.transcripts.set(id, []);
+    return { ...session };
+  }
+
+  async get(id: string) {
+    const s = this.sessions.get(id);
+    return s ? { ...s } : undefined;
+  }
+
+  async listByUser(userId: string) {
+    return [...this.sessions.values()]
+      .filter((s) => s.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((s) => ({ ...s }));
+  }
+
+  async getTranscript(id: string) {
+    return [...(this.transcripts.get(id) ?? [])];
+  }
+
+  async appendTranscript(id: string, segments: TranscriptSegment[]) {
+    const s = this.sessions.get(id);
+    if (!s || s.status === "completed") return undefined;
+    const list = this.transcripts.get(id)!;
+    list.push(...segments);
+    s.status = "in_progress";
+    s.transcriptSegments = list.length;
+    return list.length;
+  }
+
+  async complete(id: string, report: Report) {
+    const s = this.sessions.get(id);
+    if (!s || s.status === "completed") return false;
+    Object.assign(s, { status: "completed", completedAt: new Date().toISOString(), report });
+    return true;
+  }
+}

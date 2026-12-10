@@ -1,0 +1,31 @@
+import { config } from "./config.js";
+import type { Segment } from "./transcript.js";
+
+export interface SessionBrief {
+  sessionId: string;
+  scenario: { id: string; title: string; aiRole: string; durationMin: number };
+  instructions: string;
+  openingLine: string;
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${config.API_URL}${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", "x-agent-key": config.AGENT_API_KEY, ...init.headers },
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(`${init.method ?? "GET"} ${path} failed with ${res.status}: ${JSON.stringify(body)}`);
+    (err as Error & { status?: number }).status = res.status;
+    throw err;
+  }
+  return body as T;
+}
+
+export const speakwiseApi = {
+  brief: (sessionId: string) => call<SessionBrief>(`/api/agent/sessions/${sessionId}`),
+  appendTranscript: (sessionId: string, segments: Segment[]) =>
+    call(`/api/sessions/${sessionId}/transcript`, { method: "POST", body: JSON.stringify({ segments }) }),
+  complete: (sessionId: string) => call(`/api/sessions/${sessionId}/complete`, { method: "POST" }),
+};

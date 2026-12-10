@@ -1,0 +1,96 @@
+import type { PracticeSession, Report } from "@/lib/api";
+
+export type SkillKey = "fluency" | "pace" | "pauses" | "confidence" | "clarity";
+
+export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
+  { key: "fluency", label: "Fluency", hint: "Fewer filler words" },
+  { key: "pace", label: "Pace", hint: "120–160 words per minute" },
+  { key: "pauses", label: "Pauses", hint: "Few long silences" },
+  { key: "confidence", label: "Confidence", hint: "Little hedging" },
+  { key: "clarity", label: "Clarity", hint: "Clearly heard words" },
+];
+
+export type ScoredSession = PracticeSession & { report: Report };
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const dayKey = (d: Date) => d.toLocaleDateString("en-CA"); // YYYY-MM-DD in the server's time zone
+
+/** Everything the dashboard shows, worked out from the user's sessions. Pure, so it is easy to test. */
+export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
+  const scored = sessions
+    .filter((s): s is ScoredSession => s.status === "completed" && !!s.report)
+    .sort((a, b) => +new Date(a.completedAt ?? a.createdAt) - +new Date(b.completedAt ?? b.createdAt));
+
+  const overall = scored.map((s) => s.report.scores.overall);
+  const latest = scored.at(-1) ?? null;
+  const previous = scored.at(-2) ?? null;
+
+  const weekAgo = now.getTime() - 7 * 864e5;
+  const thisWeek = scored.filter((s) => +new Date(s.completedAt ?? s.createdAt) >= weekAgo).length;
+
+  const speakingSec = scored.reduce((t, s) => t + s.report.metrics.speakingTimeSec, 0);
+  const fillersPerMin = mean(scored.map((s) => s.report.metrics.fillers.perMinute));
+  const wpm = mean(scored.map((s) => s.report.metrics.wordsPerMinute).filter((n) => n > 0));
+
+  // Streak: consecutive days with a finished call, counting back from today (or yesterday, so it isn't lost before today's practice).
+  const days = new Set(scored.map((s) => dayKey(new Date(s.completedAt ?? s.createdAt))));
+  let streak = 0;
+  const cursor = new Date(now);
+  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (days.has(dayKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  const skills = SKILLS.map((k) => {
+    const values = scored.map((s) => s.report.scores[k.key]).filter((n): n is number => typeof n === "number");
+    const avg = mean(values);
+    const last = latest?.report.scores[k.key];
+    const prev = previous?.report.scores[k.key];
+    return {
+      ...k,
+      avg: avg === null ? null : Math.round(avg),
+      change: typeof last === "number" && typeof prev === "number" ? last - prev : null,
+    };
+  });
+  const weakest = skills.filter((s) => s.avg !== null).sort((a, b) => a.avg! - b.avg!)[0] ?? null;
+
+  const fillerCounts = new Map<string, number>();
+  for (const s of scored)
+    for (const [word, n] of Object.entries(s.report.metrics.fillers.breakdown))
+      fillerCounts.set(word, (fillerCounts.get(word) ?? 0) + n);
+  const topFillers = [...fillerCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  const trend = scored.slice(-12).map((s, i, arr) => ({
+    label: new Date(s.completedAt ?? s.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short" }),
+    session: scored.length - arr.length + i + 1,
+    overall: s.report.scores.overall,
+    fluency: s.report.scores.fluency,
+    confidence: s.report.scores.confidence,
+  }));
+
+  return {
+    total: sessions.length,
+    completed: scored.length,
+    unfinished: sessions.filter((s) => s.status !== "completed").length,
+    thisWeek,
+    avgScore: overall.length ? Math.round(mean(overall)!) : null,
+    bestScore: overall.length ? Math.max(...overall) : null,
+    latest,
+    scoreChange: latest && previous ? latest.report.scores.overall - previous.report.scores.overall : null,
+    speakingMin: Math.round(speakingSec / 60),
+    speakingSec: Math.round(speakingSec),
+    fillersPerMin: fillersPerMin === null ? null : Math.round(fillersPerMin * 10) / 10,
+    wpm: wpm === null ? null : Math.round(wpm),
+    streak,
+    skills,
+    weakest,
+    topFillers,
+    trend,
+    practiseNext: latest?.report.practiseNext ?? [],
+  };
+}
+
+export type DashboardStats = ReturnType<typeof dashboardStats>;
+
+export const scoreTone = (n: number) => (n >= 80 ? "text-emerald-600" : n >= 60 ? "text-amber-600" : "text-rose-600");
