@@ -1,4 +1,4 @@
-import type { Report, SkillScores, SpeechMetrics, TranscriptSegment } from "./types.js";
+import type { LanguageAnalysis, PronunciationItem, Report, SkillScores, SpeechMetrics, TranscriptSegment } from "./types.js";
 
 export const LONG_PAUSE_SEC = 2;
 export const TARGET_WPM: [number, number] = [120, 160];
@@ -134,8 +134,59 @@ export function practiseNext(m: SpeechMetrics, s: SkillScores): string[] {
   return tips.sort((a, b) => a.score - b.score).slice(0, 3).map((t) => t.tip);
 }
 
+const PRONUNCIATION_CONFIDENCE = 0.75;
+const SKIP_WORDS = new Set([...FILLER_PHRASES, "like", "yeah", "okay", "ok", "the", "and", "a", "an"]);
+
+/** Words the speech-to-text engine heard least clearly, lowest confidence first, one entry per word. */
+export function findPronunciationIssues(segments: TranscriptSegment[], limit = 8): PronunciationItem[] {
+  const best = new Map<string, PronunciationItem>();
+  for (const s of segments) {
+    if (s.speaker !== "user" || !s.words?.length) continue;
+    s.words.forEach((w, i) => {
+      const word = normalise(w.word).replace(/[^a-z']/g, "");
+      if (word.length < 3 || SKIP_WORDS.has(word) || typeof w.confidence !== "number") return;
+      if (w.confidence >= PRONUNCIATION_CONFIDENCE) return;
+      const prev = best.get(word);
+      if (prev && prev.confidence <= w.confidence) return;
+      const context = s.words!.slice(Math.max(0, i - 4), i + 5).map((x) => x.word).join(" ");
+      best.set(word, { word, confidence: round(w.confidence, 2), context });
+    });
+  }
+  return [...best.values()].sort((a, b) => a.confidence - b.confidence).slice(0, limit);
+}
+
+/** Overall score: the average of every skill that was measured. */
+export function overallOf(s: Omit<SkillScores, "overall">) {
+  const measured = [s.fluency, s.pace, s.pauses, s.confidence, s.clarity, s.grammar, s.structure].filter((n): n is number => n !== null);
+  return Math.round(measured.reduce((a, b) => a + b, 0) / measured.length);
+}
+
 export function buildReport(segments: TranscriptSegment[]): Report {
   const metrics = computeMetrics(segments);
   const scores = scoreMetrics(metrics);
-  return { metrics, scores, practiseNext: practiseNext(metrics, scores), generatedAt: new Date().toISOString() };
+  return {
+    metrics,
+    scores,
+    practiseNext: practiseNext(metrics, scores),
+    generatedAt: new Date().toISOString(),
+    pronunciation: findPronunciationIssues(segments),
+    language: null,
+  };
+}
+
+/** Adds the language model's results to a report: fills the grammar and structure scores and recomputes the overall score. */
+export function applyLanguage(report: Report, analysis: LanguageAnalysis): Report {
+  const grammar = Math.round(clamp(analysis.grammarScore));
+  const structure = Math.round(clamp(analysis.structureScore));
+  const partial = { ...report.scores, grammar, structure };
+  const scores = { ...partial, overall: overallOf(partial) };
+  const tips = [...report.practiseNext];
+  const topFix = analysis.corrections[0];
+  if (topFix && grammar < 80) tips.unshift(`Grammar: say "${topFix.corrected}", not "${topFix.original}". ${topFix.explanation}`);
+  return {
+    ...report,
+    scores,
+    practiseNext: tips.slice(0, 3),
+    language: { status: "ready", generatedAt: new Date().toISOString(), ...analysis },
+  };
 }

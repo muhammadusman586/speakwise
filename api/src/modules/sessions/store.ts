@@ -33,6 +33,8 @@ export interface SessionStore {
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
   /** Stores the report and marks the session completed. Returns false if it was already completed. */
   complete(id: string, report: Report): Promise<boolean>;
+  /** Replaces the report of a completed session (used when background analysis finishes). */
+  saveReport(id: string, report: Report): Promise<void>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,6 +115,10 @@ export class PostgresSessionStore implements SessionStore {
       .returning({ id: sessions.id });
     return rows.length > 0;
   }
+
+  async saveReport(id: string, report: Report) {
+    await this.db.update(sessions).set({ report }).where(eq(sessions.id, id));
+  }
 }
 
 /** Used by unit tests and when no DATABASE_URL is set. Data is lost on restart. */
@@ -168,5 +174,10 @@ export class InMemorySessionStore implements SessionStore {
     if (!s || s.status === "completed") return false;
     Object.assign(s, { status: "completed", completedAt: new Date().toISOString(), report });
     return true;
+  }
+
+  async saveReport(id: string, report: Report) {
+    const s = this.sessions.get(id);
+    if (s) s.report = report;
   }
 }

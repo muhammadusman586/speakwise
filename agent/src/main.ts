@@ -1,8 +1,38 @@
-import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, log, voice } from "@livekit/agents";
+import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, log, stt, voice } from "@livekit/agents";
 import { fileURLToPath } from "node:url";
+import { TransformStream } from "node:stream/web";
 import { config } from "./config.js";
 import { speakwiseApi } from "./api.js";
-import { TranscriptUploader, toSegment } from "./transcript.js";
+import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } from "./transcript.js";
+
+type SttOutput = stt.SpeechEvent | string;
+
+/** The coach. Same as the default agent, but it also reads word timings and confidence from the speech-to-text stream. */
+class CoachAgent extends voice.Agent {
+  constructor(
+    instructions: string,
+    private readonly onFinalWords: (words: readonly RawWord[]) => void,
+  ) {
+    super({ instructions });
+  }
+
+  override async sttNode(...args: Parameters<voice.Agent["sttNode"]>) {
+    const events = await voice.Agent.default.sttNode(this, ...args);
+    if (!events) return null;
+    const onFinalWords = this.onFinalWords;
+    return events.pipeThrough(
+      new TransformStream<SttOutput, SttOutput>({
+        transform(ev, controller) {
+          if (typeof ev !== "string" && ev.type === stt.SpeechEventType.FINAL_TRANSCRIPT) {
+            const words = ev.alternatives?.[0]?.words;
+            if (words?.length) onFinalWords(words);
+          }
+          controller.enqueue(ev);
+        },
+      }),
+    ) as Awaited<ReturnType<voice.Agent["sttNode"]>>;
+  }
+}
 
 /** Must match AGENT_NAME in the API's token code, which dispatches this agent into each practice room. */
 export const AGENT_NAME = "speakwise-coach";
@@ -27,6 +57,7 @@ export default defineAgent({
     });
 
     const callStartMs = Date.now();
+    const userWords = new WordBuffer();
     const uploader = new TranscriptUploader(
       (segments) => speakwiseApi.appendTranscript(sessionId, segments),
       (err) => logger.warn({ err }, "could not save a transcript segment"),
@@ -44,7 +75,8 @@ export default defineAgent({
         },
         callStartMs,
       );
-      if (segment) uploader.push(segment);
+      if (!segment) return;
+      uploader.push(segment.speaker === "user" ? attachWords(segment, userWords.take()) : segment);
     });
 
     // When the call ends, save the last turns and ask the API to build the report.
@@ -62,7 +94,7 @@ export default defineAgent({
     session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("session closed"));
 
     await session.start({
-      agent: new voice.Agent({ instructions: brief.instructions }),
+      agent: new CoachAgent(brief.instructions, (words) => userWords.add(words)),
       room: ctx.room,
     });
     await ctx.connect();

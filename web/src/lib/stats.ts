@@ -1,6 +1,6 @@
 import type { PracticeSession, Report } from "@/lib/api";
 
-export type SkillKey = "fluency" | "pace" | "pauses" | "confidence" | "clarity";
+export type SkillKey = "fluency" | "pace" | "pauses" | "confidence" | "clarity" | "grammar" | "structure";
 
 export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
   { key: "fluency", label: "Fluency", hint: "Fewer filler words" },
@@ -8,6 +8,8 @@ export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
   { key: "pauses", label: "Pauses", hint: "Few long silences" },
   { key: "confidence", label: "Confidence", hint: "Little hedging" },
   { key: "clarity", label: "Clarity", hint: "Clearly heard words" },
+  { key: "grammar", label: "Grammar", hint: "Correct sentences" },
+  { key: "structure", label: "Structure", hint: "Clear, organised answers" },
 ];
 
 export type ScoredSession = PracticeSession & { report: Report };

@@ -50,7 +50,54 @@ export interface Report {
   };
   practiseNext: string[];
   generatedAt: string;
+  pronunciation?: PronunciationItem[];
+  language?: LanguageFeedback | null;
 }
+
+export interface PronunciationItem {
+  word: string;
+  confidence: number;
+  context: string;
+}
+
+export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+
+export interface Correction {
+  original: string;
+  corrected: string;
+  explanation: string;
+  type: "grammar" | "tense" | "article" | "preposition" | "word-choice" | "word-order" | "plural" | "other";
+}
+
+export interface BetterAnswer {
+  question: string;
+  original: string;
+  improved: string;
+  why: string;
+}
+
+export interface WordUpgrade {
+  original: string;
+  better: string;
+  example: string;
+}
+
+export interface LanguageAnalysis {
+  level: CefrLevel;
+  summary: string;
+  grammarScore: number;
+  structureScore: number;
+  structureFeedback: string;
+  corrections: Correction[];
+  betterAnswers: BetterAnswer[];
+  wordUpgrades: WordUpgrade[];
+}
+
+export type LanguageFeedback =
+  | { status: "pending"; startedAt: string }
+  | { status: "failed"; error: string; failedAt: string }
+  | { status: "skipped"; reason: string }
+  | ({ status: "ready"; generatedAt: string } & LanguageAnalysis);
 
 /** Calls the Speakwise API. Pass a Clerk session token for routes that need a signed-in user. */
 export async function api<T>(path: string, opts: { token?: string | null; method?: string; body?: unknown } = {}): Promise<T> {

@@ -12,6 +12,7 @@ const schema = z.object({
   CLERK_SECRET_KEY: z.string().optional().default(""),
   AGENT_API_KEY: z.string().optional().default(""),
   DATABASE_URL: z.string().optional().default(""),
+  COACH_LLM_MODEL: z.string().default("openai/gpt-4.1"),
 });
 
 const parsed = schema.safeParse(process.env);

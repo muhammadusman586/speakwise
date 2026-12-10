@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowLeft, Lightbulb, RotateCcw } from "lucide-react";
+import { ArrowLeft, GraduationCap, Lightbulb, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Logo } from "@/components/landing/logo";
-import { api, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BetterAnswers, GrammarFixes, Pronunciation, WordUpgrades } from "@/components/learn/learn-sections";
+import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
+import { api, type CefrLevel, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ReportPending } from "./report-pending";
 
@@ -49,7 +52,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         {session.status !== "completed" || !session.report ? (
           <ReportPending sessionId={session.id} />
         ) : (
-          <ReportView report={session.report} transcript={transcript} />
+          <ReportView sessionId={session.id} report={session.report} transcript={transcript} />
         )}
 
         {session.report && (
@@ -64,23 +67,42 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   );
 }
 
-const skillRows: { key: keyof Report["scores"]; label: string; hint: string }[] = [
+const skillRows: { key: keyof Report["scores"]; label: string; hint: string; language?: boolean }[] = [
   { key: "fluency", label: "Fluency", hint: "Fewer filler words" },
   { key: "pace", label: "Pace", hint: "120–160 words per minute" },
   { key: "pauses", label: "Pauses", hint: "Few long silences" },
   { key: "confidence", label: "Confidence", hint: "Little hedging" },
   { key: "clarity", label: "Clarity", hint: "Clearly heard words" },
-  { key: "grammar", label: "Grammar", hint: "Coming soon" },
-  { key: "structure", label: "Structure", hint: "Coming soon" },
+  { key: "grammar", label: "Grammar", hint: "Correct sentences", language: true },
+  { key: "structure", label: "Structure", hint: "Clear, organised answers", language: true },
 ];
+
+const CEFR: Record<CefrLevel, string> = {
+  A1: "Beginner",
+  A2: "Elementary",
+  B1: "Intermediate",
+  B2: "Upper intermediate",
+  C1: "Advanced",
+  C2: "Proficient",
+};
 
 const tone = (n: number) => (n >= 80 ? "text-emerald-600" : n >= 60 ? "text-amber-600" : "text-destructive");
 const fmt = (sec: number) => `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
 
-function ReportView({ report, transcript }: { report: Report; transcript: TranscriptSegment[] }) {
+function ReportView({ sessionId, report, transcript }: { sessionId: string; report: Report; transcript: TranscriptSegment[] }) {
   const { scores, metrics: m } = report;
   const fillers = Object.entries(m.fillers.breakdown).sort((a, b) => b[1] - a[1]);
   const hedges = Object.entries(m.hedges.breakdown).sort((a, b) => b[1] - a[1]);
+  const lang = report.language;
+  const ready = lang?.status === "ready" ? lang : null;
+  const pronunciation = report.pronunciation;
+  const languageHint = lang?.status === "pending" ? "Checking…" : lang?.status === "skipped" ? "Speak more to score" : null;
+
+  const notReady = (what: string) => (
+    <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+      {lang?.status === "pending" ? `${what} will appear when your coach finishes checking your English.` : `${what} needs the English check above.`}
+    </p>
+  );
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-3">
@@ -91,6 +113,14 @@ function ReportView({ report, transcript }: { report: Report; transcript: Transc
             {scores.overall}
             <span className="text-2xl text-muted-foreground">/100</span>
           </CardTitle>
+          {ready && (
+            <div className="pt-2">
+              <Badge className="text-sm">
+                {ready.level} · {CEFR[ready.level]}
+              </Badge>
+              <p className="mt-1 text-xs text-muted-foreground">Estimated spoken English level</p>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-4 text-sm">
           <Stat label="Words per minute" value={m.wordsPerMinute} />
@@ -107,13 +137,13 @@ function ReportView({ report, transcript }: { report: Report; transcript: Transc
           <CardTitle>Skill breakdown</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {skillRows.map(({ key, label, hint }) => {
+          {skillRows.map(({ key, label, hint, language }) => {
             const v = scores[key];
             return (
               <div key={key} className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3 text-sm">
                 <div>
                   <p className="font-medium">{label}</p>
-                  <p className="text-xs text-muted-foreground">{hint}</p>
+                  <p className="text-xs text-muted-foreground">{(language && v === null && languageHint) || hint}</p>
                 </div>
                 <Progress value={v ?? 0} className={cn(v === null && "opacity-30")} />
                 <span className={cn("text-right font-semibold tabular-nums", v === null ? "text-muted-foreground" : tone(v))}>
@@ -125,7 +155,76 @@ function ReportView({ report, transcript }: { report: Report; transcript: Transc
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-3 border-primary/30 bg-primary/5">
+      <section className="lg:col-span-3">
+        {lang?.status === "pending" && <LanguagePending sessionId={sessionId} startedAt={lang.startedAt} />}
+        {lang?.status === "failed" && <RetryAnalysis sessionId={sessionId} message="The English check didn't finish." />}
+        {lang?.status === "skipped" && (
+          <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">{lang.reason}</p>
+        )}
+        {lang === undefined && <RetryAnalysis sessionId={sessionId} message="This call was scored before grammar feedback existed." />}
+        {ready && (
+          <Card className="border-primary/30 bg-primary/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <GraduationCap className="size-5 text-primary" /> Your coach says
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <p>{ready.summary}</p>
+              <p className="text-muted-foreground">
+                <strong className="text-foreground">Structure tip:</strong> {ready.structureFeedback}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      <Card className="lg:col-span-3">
+        <Tabs defaultValue="fixes">
+          <CardHeader className="pb-0">
+            <CardTitle>Learn from this call</CardTitle>
+            <CardDescription>Fix your mistakes, hear better answers and practise them out loud.</CardDescription>
+            <div className="-mx-1 overflow-x-auto pt-3">
+              <TabsList>
+                <TabsTrigger value="fixes">Grammar fixes{ready && <Count n={ready.corrections.length} />}</TabsTrigger>
+                <TabsTrigger value="better">Say it better{ready && <Count n={ready.betterAnswers.length} />}</TabsTrigger>
+                <TabsTrigger value="pronunciation">Pronunciation{pronunciation && <Count n={pronunciation.length} />}</TabsTrigger>
+                <TabsTrigger value="words">Word upgrades{ready && <Count n={ready.wordUpgrades.length} />}</TabsTrigger>
+                <TabsTrigger value="transcript">Transcript</TabsTrigger>
+              </TabsList>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <TabsContent value="fixes">{ready ? <GrammarFixes corrections={ready.corrections} /> : notReady("Grammar fixes")}</TabsContent>
+            <TabsContent value="better">{ready ? <BetterAnswers answers={ready.betterAnswers} /> : notReady("Better answers")}</TabsContent>
+            <TabsContent value="pronunciation">
+              {pronunciation ? (
+                <Pronunciation items={pronunciation} />
+              ) : (
+                <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                  Pronunciation feedback is available for calls made from now on.
+                </p>
+              )}
+            </TabsContent>
+            <TabsContent value="words">{ready ? <WordUpgrades upgrades={ready.wordUpgrades} /> : notReady("Word upgrades")}</TabsContent>
+            <TabsContent value="transcript" className="space-y-3">
+              {transcript.map((t, i) => (
+                <div key={i} className="grid grid-cols-[3.5rem_1fr] gap-3 text-sm">
+                  <span className="pt-0.5 text-xs tabular-nums text-muted-foreground">{fmt(t.start)}</span>
+                  <p>
+                    <span className={cn("font-medium", t.speaker === "user" ? "text-primary" : "")}>
+                      {t.speaker === "user" ? "You" : "AI"}:
+                    </span>{" "}
+                    {t.text}
+                  </p>
+                </div>
+              ))}
+            </TabsContent>
+          </CardContent>
+        </Tabs>
+      </Card>
+
+      <Card className={cn(fillers.length || hedges.length ? "lg:col-span-2" : "lg:col-span-3")}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lightbulb className="size-5 text-primary" /> Practise next
@@ -139,7 +238,7 @@ function ReportView({ report, transcript }: { report: Report; transcript: Transc
       </Card>
 
       {(fillers.length > 0 || hedges.length > 0) && (
-        <Card className="lg:col-span-3">
+        <Card>
           <CardHeader>
             <CardTitle>Words to watch</CardTitle>
           </CardHeader>
@@ -149,27 +248,12 @@ function ReportView({ report, transcript }: { report: Report; transcript: Transc
           </CardContent>
         </Card>
       )}
-
-      <Card className="lg:col-span-3">
-        <CardHeader>
-          <CardTitle>Transcript</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {transcript.map((t, i) => (
-            <div key={i} className="grid grid-cols-[3.5rem_1fr] gap-3 text-sm">
-              <span className="pt-0.5 text-xs tabular-nums text-muted-foreground">{fmt(t.start)}</span>
-              <p>
-                <span className={cn("font-medium", t.speaker === "user" ? "text-primary" : "")}>
-                  {t.speaker === "user" ? "You" : "AI"}:
-                </span>{" "}
-                {t.text}
-              </p>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
     </div>
   );
+}
+
+function Count({ n }: { n: number }) {
+  return <span className="ml-1 rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{n}</span>;
 }
 
 function Stat({ label, value }: { label: string; value: string | number }) {

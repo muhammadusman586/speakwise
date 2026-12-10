@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TranscriptUploader, toSegment } from "../src/transcript.js";
+import { TranscriptUploader, WordBuffer, attachWords, toSegment } from "../src/transcript.js";
 
 const START = 1_000_000; // call start, epoch ms
 
@@ -43,5 +43,27 @@ describe("TranscriptUploader", () => {
     expect(up.sent).toBe(2);
     expect(up.failed).toBe(1);
     expect(errors).toHaveLength(1);
+  });
+});
+
+describe("word timings", () => {
+  it("moves words onto the segment's timeline and keeps their gaps and confidence", () => {
+    const buf = new WordBuffer();
+    buf.add([
+      { text: "I", startTime: 100.0, endTime: 100.2, confidence: 0.99 },
+      { text: "graduated", startTime: 100.3, endTime: 100.9, confidence: 0.41 },
+    ]);
+    buf.add([{ text: " ", startTime: 101, endTime: 101 }]);
+    const seg = attachWords({ speaker: "user", text: "I graduated", start: 5, end: 6 }, buf.take());
+    expect(seg.words).toEqual([
+      { word: "I", start: 5, end: 5.2, confidence: 0.99 },
+      { word: "graduated", start: 5.3, end: 5.9, confidence: 0.41 },
+    ]);
+    expect(buf.take()).toEqual([]);
+  });
+
+  it("leaves the segment alone when there are no timed words", () => {
+    const seg = { speaker: "user" as const, text: "hi", start: 1, end: 2 };
+    expect(attachWords(seg, [{ text: "hi" }])).toBe(seg);
   });
 });

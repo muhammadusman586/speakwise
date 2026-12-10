@@ -10,11 +10,11 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 - [ ] Claim the Clerk app (move off the accountless dev keys)
 
 ## Step 1 — Teach after every call
-- [ ] **Grammar fixes:** each mistake from the call, side by side with the corrected version and a one-line reason. Fills the grammar score (now "coming soon").
-- [ ] **Say it better:** each answer rewritten at the learner's level. The coach reads it aloud and the learner repeats it (shadowing).
-- [ ] **Pronunciation:** words the coach couldn't hear clearly (low-confidence speech-to-text words). Tap to hear the word spoken correctly, then record yourself again.
-- [ ] **Word upgrades:** simple words swapped for stronger ones ("very good" → "excellent", "do a meeting" → "hold a meeting").
-- [ ] Structure score (is the answer clear and well organised?)
+- [x] **Grammar fixes:** each mistake from the call, side by side with the corrected version and a one-line reason. Fills the grammar score (now "coming soon").
+- [x] **Say it better:** each answer rewritten at the learner's level. The coach reads it aloud and the learner repeats it (shadowing).
+- [x] **Pronunciation:** words the coach couldn't hear clearly (low-confidence speech-to-text words). Tap to hear the word spoken correctly, then record yourself again.
+- [x] **Word upgrades:** simple words swapped for stronger ones ("very good" → "excellent", "do a meeting" → "hold a meeting").
+- [x] Structure score (is the answer clear and well organised?)
 
 ## Step 2 — Help during the call
 - [ ] **"I'm stuck" button:** gives a sentence starter mid-call

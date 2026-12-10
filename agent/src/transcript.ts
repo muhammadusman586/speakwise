@@ -1,9 +1,56 @@
+/** One recognised word with how sure the speech-to-text engine was (0..1). */
+export interface Word {
+  word: string;
+  start: number;
+  end: number;
+  confidence?: number;
+}
+
 /** A finished turn in the API's transcript format. Times are seconds from the start of the call. */
 export interface Segment {
   speaker: "user" | "agent";
   text: string;
   start: number;
   end: number;
+  words?: Word[];
+}
+
+/** A word as the speech-to-text stream reports it. Its clock may differ from ours, so only gaps between words are used. */
+export interface RawWord {
+  text: string;
+  startTime?: number;
+  endTime?: number;
+  confidence?: number;
+}
+
+/**
+ * Collects words from final transcripts until the user's turn is committed, then hands them over.
+ * Turns are committed in order, so everything collected since the last take() belongs to this turn.
+ */
+export class WordBuffer {
+  private words: RawWord[] = [];
+  add(words: readonly RawWord[]) {
+    this.words.push(...words.filter((w) => w.text?.trim()));
+  }
+  take(): RawWord[] {
+    const out = this.words;
+    this.words = [];
+    return out;
+  }
+}
+
+/** Places raw words on the segment's timeline, keeping the gaps between them. */
+export function attachWords(segment: Segment, raw: RawWord[]): Segment {
+  const timed = raw.filter((w) => typeof w.startTime === "number" && typeof w.endTime === "number");
+  if (!timed.length) return segment;
+  const base = timed[0]!.startTime!;
+  const words: Word[] = timed.slice(0, 2000).map((w) => ({
+    word: w.text.trim(),
+    start: round(segment.start + Math.max(0, w.startTime! - base)),
+    end: round(segment.start + Math.max(0, w.endTime! - base)),
+    ...(typeof w.confidence === "number" ? { confidence: Math.min(1, Math.max(0, w.confidence)) } : {}),
+  }));
+  return { ...segment, words };
 }
 
 export interface TurnInput {

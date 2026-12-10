@@ -5,6 +5,30 @@ import { createApp } from "../src/app.js";
 import type { AuthProvider } from "../src/lib/auth.js";
 import { createDb, runMigrations } from "../src/db/client.js";
 import { InMemorySessionStore, PostgresSessionStore, type SessionStore } from "../src/modules/sessions/store.js";
+import { BackgroundJobs } from "../src/lib/jobs.js";
+import type { LanguageCoach } from "../src/modules/coach/language.js";
+import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
+
+const sampleAnalysis: LanguageAnalysis = {
+  level: "B1",
+  summary: "You answered every question. Work on present perfect for time periods.",
+  grammarScore: 60,
+  structureScore: 70,
+  structureFeedback: "Start with a one-line answer, then give one example.",
+  corrections: [{ original: "I am working here since 2 years", corrected: "I have been working here for 2 years", explanation: "Use present perfect continuous for something that started in the past and continues now.", type: "tense" }],
+  betterAnswers: [{ question: "Tell me about yourself.", original: "I am frontend developer.", improved: "I'm a frontend developer with two years of experience building React apps.", why: "It adds an article and one concrete detail." }],
+  wordUpgrades: [{ original: "very good", better: "excellent", example: "The team did an excellent job." }],
+};
+
+/** A language coach whose answer the test controls. */
+function fakeCoach() {
+  const coach = { calls: 0, fail: false, analyse: async () => {
+    coach.calls++;
+    if (coach.fail) throw new Error("model down");
+    return sampleAnalysis;
+  } };
+  return coach as LanguageCoach & { calls: number; fail: boolean };
+}
 
 // Stand-in for Clerk: the "x-test-user" header says who is signed in.
 const fakeAuth: AuthProvider = {
@@ -31,7 +55,7 @@ if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db)]);
 
 describe.each(stores)("API (%s store)", (_name, makeStore) => {
   const store = makeStore();
-  const app = createApp({ auth: fakeAuth, store });
+  const app = createApp({ auth: fakeAuth, store, coach: null });
 
   it("health check", async () => {
     const res = await request(app).get("/health");
@@ -149,11 +173,84 @@ describe.each(stores)("API (%s store)", (_name, makeStore) => {
   });
 });
 
+describe.each(stores)("Language coach (%s store)", (_name, makeStore) => {
+  const LONG_ANSWER = "Um, I am working here since 2 years as a frontend developer and I am doing very good work with the React team every day.";
+
+  async function finishedCall(app: ReturnType<typeof createApp>, answer = LONG_ANSWER) {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
+    const id = body.session.id as string;
+    await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({
+      segments: [
+        { speaker: "agent", text: "Tell me about yourself.", start: 0, end: 2 },
+        { speaker: "user", text: answer, start: 2.5, end: 12 },
+      ],
+    });
+    const done = await request(app).post(`/api/sessions/${id}/complete`).set(AS);
+    return { id, done };
+  }
+
+  it("returns the speech report at once, then adds grammar feedback in the background", async () => {
+    const coach = fakeCoach();
+    const jobs = new BackgroundJobs();
+    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs });
+    const { id, done } = await finishedCall(app);
+    expect(done.body.report.language.status).toBe("pending");
+    const speechOnlyOverall = done.body.report.scores.overall;
+
+    await jobs.idle();
+    const { body } = await request(app).get(`/api/sessions/${id}/report`).set(AS);
+    expect(body.report.language.status).toBe("ready");
+    expect(body.report.language.level).toBe("B1");
+    expect(body.report.language.corrections[0].corrected).toBe("I have been working here for 2 years");
+    expect(body.report.scores.grammar).toBe(60);
+    expect(body.report.scores.structure).toBe(70);
+    expect(body.report.scores.overall).not.toBe(speechOnlyOverall);
+    expect(body.report.practiseNext[0]).toContain("I have been working here for 2 years");
+    expect(coach.calls).toBe(1);
+  });
+
+  it("marks a failed analysis and lets the user retry it", async () => {
+    const coach = fakeCoach();
+    coach.fail = true;
+    const jobs = new BackgroundJobs();
+    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs });
+    const { id } = await finishedCall(app);
+    await jobs.idle();
+    expect((await request(app).get(`/api/sessions/${id}/report`).set(AS)).body.report.language.status).toBe("failed");
+
+    coach.fail = false;
+    const retry = await request(app).post(`/api/sessions/${id}/analyse`).set(AS);
+    expect(retry.status).toBe(202);
+    await jobs.idle();
+    expect((await request(app).get(`/api/sessions/${id}/report`).set(AS)).body.report.language.status).toBe("ready");
+
+    // A finished analysis is not run again.
+    await request(app).post(`/api/sessions/${id}/analyse`).set(AS);
+    await jobs.idle();
+    expect(coach.calls).toBe(2);
+  });
+
+  it("skips the analysis when the learner said too little", async () => {
+    const coach = fakeCoach();
+    const app = createApp({ auth: fakeAuth, store: makeStore(), coach, jobs: new BackgroundJobs() });
+    const { done } = await finishedCall(app, "Yes, sure.");
+    expect(done.body.report.language.status).toBe("skipped");
+    expect(coach.calls).toBe(0);
+  });
+
+  it("has no language section when no coach is configured", async () => {
+    const app = createApp({ auth: fakeAuth, store: makeStore(), coach: null });
+    const { done } = await finishedCall(app);
+    expect(done.body.report.language).toBeNull();
+    expect(done.body.report.scores.grammar).toBeNull();
+  });
+});
+
 describe.runIf(pg)("Postgres persistence", () => {
   it("keeps sessions after the app restarts", async () => {
-    const first = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db) });
+    const first = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db), coach: null });
     const { body } = await request(first).post("/api/sessions").set({ "x-test-user": "user_carol" }).send({ scenarioId: "viva" });
-    const second = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db) });
+    const second = createApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db), coach: null });
     const res = await request(second).get(`/api/sessions/${body.session.id}`).set({ "x-test-user": "user_carol" });
     expect(res.status).toBe(200);
     expect(res.body.session.scenarioId).toBe("viva");
