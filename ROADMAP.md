@@ -7,7 +7,7 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 ## Step 0 — Foundation (before features that need saved history)
 - [x] Postgres instead of the in-memory store, so sessions survive an API restart
 - [x] Git repo and first commit
-- [ ] Claim the Clerk app (move off the accountless dev keys)
+- [x] Claim the Clerk app (move off the accountless dev keys)
 
 ## Step 1 — Teach after every call
 - [x] **Grammar fixes:** each mistake from the call, side by side with the corrected version and a one-line reason. Fills the grammar score (now "coming soon").
