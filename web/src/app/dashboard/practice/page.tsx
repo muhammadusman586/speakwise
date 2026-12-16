@@ -25,7 +25,7 @@ export default async function PracticePage() {
   return (
     <>
       <PageHeader title="Practice" />
-      <div className="mx-auto flex w-full max-w-[1200px] md:max-w-[min(1200px,calc(100vw-var(--sidebar-width)-1rem))] flex-1 flex-col gap-8 p-4 md:p-8">
+      <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-8 p-4 md:p-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Practice room</p>

@@ -8,7 +8,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Level & language" />
-      <div className="mx-auto flex w-full max-w-[1200px] md:max-w-[min(1200px,calc(100vw-var(--sidebar-width)-1rem))] flex-1 flex-col gap-6 p-4 md:p-8">
+      <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-6 p-4 md:p-8">
         <div>
           <p className="eyebrow">Settings</p>
           <h2 className="title mt-2 text-[30px]">Level &amp; language</h2>
