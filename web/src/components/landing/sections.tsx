@@ -1,157 +1,159 @@
-import {
-  AudioLines, BarChart3, Briefcase, CheckCircle2, Clock, GraduationCap, Hourglass, Languages,
-  ListChecks, MessageSquareQuote, Mic, PenLine, Presentation, RotateCcw, TrendingUp, Users, Video,
-} from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { ArrowRight, AudioLines, MessageSquareQuote, PenLine, RotateCcw } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { Container, DotMark, Kicker } from "./frame";
 import { SectionHeading } from "./section-heading";
-
-export function ScenarioStrip() {
-  const items = [
-    { icon: Briefcase, label: "Job interviews" },
-    { icon: Users, label: "Client calls" },
-    { icon: GraduationCap, label: "University vivas" },
-    { icon: Presentation, label: "Presentations" },
-    { icon: Video, label: "Stand-ups" },
-    { icon: Languages, label: "IELTS speaking" },
-  ];
-  return (
-    <section className="border-y bg-muted/30">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <p className="text-center text-sm text-muted-foreground">Practise the conversations that matter</p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
-          {items.map(({ icon: Icon, label }) => (
-            <div key={label} className="flex items-center gap-2 text-muted-foreground">
-              <Icon className="size-5" />
-              <span className="font-medium">{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export function HowItWorks() {
   const steps = [
-    { icon: ListChecks, title: "Pick a scenario", text: "Choose a job interview, client call or viva, and the role you want to practise for." },
-    { icon: Mic, title: "Talk out loud", text: "Have a real voice conversation. The AI stays in character, asks follow-ups and lets you interrupt." },
-    { icon: BarChart3, title: "Get your report", text: "See your pace, filler words, pauses, grammar fixes and the three things to practise next." },
+    { title: "Pick a scenario", text: "Choose a job interview, client call or viva, and the role you want to practise for." },
+    { title: "Talk out loud", text: "Have a real voice conversation. The AI stays in character, asks follow-ups and lets you interrupt." },
+    { title: "Read your report", text: "See your pace, filler words, pauses, grammar fixes and the three things to practise next." },
   ];
   return (
-    <section id="how-it-works" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-24 sm:px-6 lg:px-8">
-      <SectionHeading kicker="How it works" title="From nervous to ready in three steps" description="No scripts and no typing. Just speak, the way you will on the real day." />
-      <div className="mt-14 grid gap-6 md:grid-cols-3">
-        {steps.map(({ icon: Icon, title, text }, i) => (
-          <Card key={title} className="relative overflow-hidden">
-            <span className="absolute top-4 right-5 text-6xl font-bold text-muted/80">0{i + 1}</span>
-            <CardHeader>
-              <span className="mb-2 flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Icon className="size-5" />
-              </span>
-              <CardTitle className="text-lg">{title}</CardTitle>
-              <CardDescription className="text-base">{text}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
+    <section id="how-it-works" className="scroll-mt-24 py-20">
+      <Container>
+        <SectionHeading kicker="How it works" title={<>From nervous to ready<br />in three steps</>} />
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {steps.map((s, i) => (
+            <div key={s.title} className="flex flex-col rounded-[10px] border bg-card p-7">
+              <span className="font-mono text-[12px] text-primary">0{i + 1}</span>
+              <h3 className="mt-10 text-[26px] font-medium tracking-tight">{s.title}</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{s.text}</p>
+            </div>
+          ))}
+        </div>
+      </Container>
     </section>
   );
 }
 
+function Canvas({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative flex min-h-[340px] items-center justify-center overflow-hidden rounded-[10px] border bg-card p-8">
+      <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]" />
+      <div className="relative w-full max-w-[420px]">{children}</div>
+    </div>
+  );
+}
+
+function Panel({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("rounded-[10px] border bg-card shadow-[0_1px_1px_#0e15120a,0_10px_28px_-14px_#0e151229]", className)}>{children}</div>;
+}
+
+const features = [
+  {
+    icon: AudioLines,
+    tab: "Real-time voice",
+    title: "A live call, not a chatbot",
+    text: "The AI speaks and listens in real time, reacts to what you say and pushes back like a real interviewer.",
+    point: "Interrupt it, pause, or ask it to repeat",
+    visual: (
+      <Panel className="flex flex-col gap-2.5 p-4 text-[13.5px]">
+        <div className="max-w-[85%] rounded-lg bg-secondary px-3 py-2">Why do you want to leave your current job?</div>
+        <div className="ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-primary-foreground">I want to work on bigger products and grow as a lead.</div>
+        <div className="max-w-[85%] rounded-lg bg-secondary px-3 py-2">Interesting. What have you led so far?</div>
+        <div className="flex items-center gap-2 pt-1 font-mono text-[11px] text-muted-foreground"><span className="size-1.5 animate-pulse rounded-full bg-primary" /> Sara is listening</div>
+      </Panel>
+    ),
+  },
+  {
+    icon: MessageSquareQuote,
+    tab: "Fluency and pace",
+    title: "Every filler word, counted",
+    text: "Each “um”, “like” and “basically” is counted per minute, next to your speaking speed and long pauses.",
+    point: "Target pace of 120–160 words per minute",
+    visual: (
+      <Panel className="p-5">
+        <p className="text-[12px] text-muted-foreground">Filler words this call</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[["um", 4], ["basically", 3], ["like", 2], ["you know", 1]].map(([w, n]) => (
+            <span key={w} className="rounded-md border bg-background px-2.5 py-1 text-[13px]">“{w}” <span className="font-mono text-[11px] text-muted-foreground">×{n}</span></span>
+          ))}
+        </div>
+        <p className="mt-6 text-[12px] text-muted-foreground">Speaking pace</p>
+        <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-amber-300/70 via-emerald-500/70 to-amber-300/70">
+          <span className="absolute top-1/2 left-[62%] size-4 -translate-y-1/2 rounded-full border-[3px] border-card bg-foreground shadow" />
+        </div>
+        <div className="mt-2 flex justify-between font-mono text-[11px] text-muted-foreground"><span>slow</span><span className="text-foreground">148 wpm</span><span>fast</span></div>
+      </Panel>
+    ),
+  },
+  {
+    icon: PenLine,
+    tab: "Grammar and structure",
+    title: "Your own sentences, rewritten",
+    text: "See the exact sentence you said and a clearer version. Interview answers are also checked against STAR.",
+    point: "Situation, task, action, result",
+    visual: (
+      <Panel className="p-5">
+        <p className="text-[13.5px] text-muted-foreground line-through decoration-[#eb5757]/60">I am working here since two years.</p>
+        <p className="mt-1.5 text-[13.5px]">I have been working here for two years.</p>
+        <div className="mt-6 grid grid-cols-4 gap-2 text-center">
+          {[["S", true], ["T", true], ["A", true], ["R", false]].map(([l, ok]) => (
+            <div key={l as string} className={cn("rounded-md border py-2.5 font-mono text-[13px]", ok ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-400" : "border-amber-600/30 bg-amber-500/10 text-amber-300")}>
+              {l as string}
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[12px] text-amber-300">Missing: finish with the result and a number.</p>
+      </Panel>
+    ),
+  },
+  {
+    icon: RotateCcw,
+    tab: "Retry",
+    title: "Re-answer your weakest question",
+    text: "Try the hardest question again straight after the report and watch the numbers move.",
+    point: "Scores you can track from call to call",
+    visual: (
+      <Panel className="flex items-center gap-4 p-5">
+        <div className="flex-1 rounded-md border bg-background p-4">
+          <p className="text-[12px] text-muted-foreground">First try</p>
+          <p className="display mt-1 text-4xl">58</p>
+        </div>
+        <ArrowRight className="size-5 text-muted-foreground" />
+        <div className="flex-1 rounded-md border border-emerald-600/30 bg-emerald-500/8 p-4">
+          <p className="text-[12px] text-muted-foreground">Retry</p>
+          <p className="display mt-1 text-4xl text-emerald-400">81</p>
+        </div>
+      </Panel>
+    ),
+  },
+];
+
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-20 bg-muted/30 py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading kicker="Features" title="Feedback you can actually measure" description="Every call is scored on the habits that make speakers sound confident." />
-        <div className="mt-14 grid gap-4 md:grid-cols-6">
-          <Card className="md:col-span-4">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><AudioLines /> Real-time voice</Badge>
-              <CardTitle className="text-xl">A live call, not a chatbot</CardTitle>
-              <CardDescription className="text-base">The AI speaks and listens in real time, reacts to what you say and pushes back like a real interviewer.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col gap-2 rounded-xl border bg-background p-4 text-sm">
-                <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-muted px-4 py-2">Why do you want to leave your current job?</div>
-                <div className="ml-auto max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2 text-primary-foreground">I want to work on bigger products and grow as a lead.</div>
-                <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-muted px-4 py-2">Interesting. What have you led so far?</div>
+    <section id="features" className="scroll-mt-24 py-20">
+      <Container>
+        <SectionHeading kicker="Features" title={<>Feedback you can<br />actually measure</>} description="Every call is scored on the habits that make speakers sound confident." />
+        <div className="mt-12 flex flex-col gap-12">
+          {features.map(({ icon: Icon, tab, title, text, point, visual }) => (
+            <div key={tab} className="flex flex-col gap-5">
+              <div className="flex h-12 items-center gap-3 rounded-[10px] border bg-card px-5 text-[15px]">
+                <Icon className="size-4 text-foreground/70" />
+                {tab}
               </div>
-            </CardContent>
-          </Card>
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><MessageSquareQuote /> Fluency</Badge>
-              <CardTitle className="text-xl">Filler words</CardTitle>
-              <CardDescription className="text-base">Every “um”, “like” and “basically”, counted per minute.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {[["um", 4], ["basically", 3], ["like", 2], ["you know", 1]].map(([w, n]) => (
-                <span key={w} className="rounded-full border px-3 py-1 text-sm">“{w}” <span className="text-muted-foreground">×{n}</span></span>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><Clock /> Pace</Badge>
-              <CardTitle className="text-xl">Speaking speed</CardTitle>
-              <CardDescription className="text-base">Words per minute, with a target range of 120–160.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="relative h-3 rounded-full bg-gradient-to-r from-amber-300 via-emerald-400 to-amber-300">
-                <span className="absolute top-1/2 left-[62%] size-5 -translate-y-1/2 rounded-full border-4 border-background bg-foreground shadow" />
-              </div>
-              <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>Too slow</span><span>148 wpm</span><span>Too fast</span></div>
-            </CardContent>
-          </Card>
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><Hourglass /> Pauses</Badge>
-              <CardTitle className="text-xl">Long silences</CardTitle>
-              <CardDescription className="text-base">Spots pauses over 2 seconds and slow starts before answers.</CardDescription>
-            </CardHeader>
-          </Card>
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><PenLine /> Grammar</Badge>
-              <CardTitle className="text-xl">Better sentences</CardTitle>
-              <CardDescription className="text-base">
-                <span className="line-through">I am working here since two years.</span><br />
-                <span className="text-foreground">I have been working here for two years.</span>
-              </CardDescription>
-            </CardHeader>
-          </Card>
-          <Card className="md:col-span-3">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><ListChecks /> Structure</Badge>
-              <CardTitle className="text-xl">Did you answer the question?</CardTitle>
-              <CardDescription className="text-base">Interview answers are checked against STAR: situation, task, action, result.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-4 gap-2 text-center text-sm">
-              {[["S", true], ["T", true], ["A", true], ["R", false]].map(([l, ok]) => (
-                <div key={l as string} className={`rounded-lg border py-3 font-semibold ${ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700" : "border-amber-500/40 bg-amber-500/10 text-amber-700"}`}>
-                  {l as string}
+              <div className="grid gap-5 md:grid-cols-[0.9fr_1fr]">
+                <div className="flex flex-col justify-center rounded-[10px] border bg-card p-8 sm:p-10">
+                  <h3 className="text-[30px] font-medium tracking-tight">{title}</h3>
+                  <p className="mt-3 max-w-md text-[16px] leading-relaxed text-muted-foreground">{text}</p>
+                  <p className="mt-6 flex items-center gap-2.5 text-[15px]"><DotMark />{point}</p>
+                  <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand mt-8 h-10 w-fit px-4 font-normal")}>Try it free</Link>
                 </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="md:col-span-3">
-            <CardHeader>
-              <Badge variant="secondary" className="mb-2 w-fit gap-1"><RotateCcw /> Retry</Badge>
-              <CardTitle className="text-xl">Re-answer your weakest question</CardTitle>
-              <CardDescription className="text-base">Try again straight after the report and watch the numbers move.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center gap-4 text-sm">
-              <div className="flex-1 rounded-lg border p-3"><p className="text-muted-foreground">First try</p><p className="text-2xl font-semibold">58</p></div>
-              <TrendingUp className="size-6 text-emerald-600" />
-              <div className="flex-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3"><p className="text-muted-foreground">Retry</p><p className="text-2xl font-semibold text-emerald-700">81</p></div>
-            </CardContent>
-          </Card>
+                <Canvas>{visual}</Canvas>
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
+}
+
+function tone(v: number) {
+  return v >= 75 ? "bg-emerald-500" : v >= 60 ? "bg-amber-500" : "bg-[#eb5757]";
 }
 
 export function ReportPreview() {
@@ -160,45 +162,47 @@ export function ReportPreview() {
     { label: "Grammar", v: 79 }, { label: "Structure", v: 58 }, { label: "Confidence", v: 70 },
   ];
   return (
-    <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2 lg:px-8">
-      <div className="flex flex-col gap-6">
-        <Badge variant="outline" className="h-6 w-fit rounded-full px-3">Your report</Badge>
-        <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Know exactly what to fix before the real thing</h2>
-        <p className="text-lg text-muted-foreground">Each call ends with a report you can read in a minute. Scores for six speaking skills, your own sentences rewritten, and three focused things to practise next.</p>
-        <ul className="flex flex-col gap-3">
-          {["Scores you can track from call to call", "Your exact sentences, rewritten more clearly", "Three practice goals for next time", "Progress charts across every session"].map((t) => (
-            <li key={t} className="flex items-center gap-3"><CheckCircle2 className="size-5 text-primary" />{t}</li>
-          ))}
-        </ul>
-      </div>
-      <Card className="shadow-xl shadow-primary/5">
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <div>
-              <CardDescription>Job interview · 6 min 12 s</CardDescription>
-              <CardTitle className="mt-1 text-2xl">Overall score 72</CardTitle>
+    <section className="py-20">
+      <Container className="grid items-center gap-10 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
+          <Kicker>Your report</Kicker>
+          <h2 className="title text-4xl text-balance sm:text-[44px]">Know exactly what to fix before the real thing</h2>
+          <p className="max-w-lg text-lg text-muted-foreground">Each call ends with a report you can read in a minute: six skill scores, your sentences rewritten, and three things to practise next.</p>
+          <ul className="mt-2 flex flex-col gap-3 text-[15px]">
+            {["Scores you can track from call to call", "Your exact sentences, rewritten more clearly", "Three practice goals for next time", "Progress charts across every session"].map((t) => (
+              <li key={t} className="flex items-center gap-3"><DotMark />{t}</li>
+            ))}
+          </ul>
+        </div>
+        <Canvas>
+          <Panel>
+            <div className="flex items-start justify-between border-b px-5 py-4">
+              <div>
+                <p className="text-[12px] text-muted-foreground">Job interview · 6 min 12 s</p>
+                <p className="mt-1 font-heading text-2xl font-medium tracking-tight">Overall 72</p>
+              </div>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-400">+9 since last call</span>
             </div>
-            <Badge className="bg-emerald-500/15 text-emerald-700">+9 since last call</Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {scores.map((s) => (
-            <div key={s.label} className="flex items-center gap-4">
-              <span className="w-24 text-sm text-muted-foreground">{s.label}</span>
-              <Progress value={s.v} className="flex-1" />
-              <span className="w-8 text-right text-sm font-medium">{s.v}</span>
+            <div className="flex flex-col gap-3 px-5 py-4">
+              {scores.map((s) => (
+                <div key={s.label} className="flex items-center gap-3 text-[13px]">
+                  <span className="w-20 text-muted-foreground">{s.label}</span>
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"><span className={cn("block h-full rounded-full", tone(s.v))} style={{ width: `${s.v}%` }} /></span>
+                  <span className="w-6 text-right font-mono text-[12px]">{s.v}</span>
+                </div>
+              ))}
             </div>
-          ))}
-          <div className="mt-2 rounded-xl border bg-muted/40 p-4">
-            <p className="text-sm font-medium">Practise next</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-              <li>Finish each story with the result and a number.</li>
-              <li>Replace “basically” with a short pause.</li>
-              <li>Start answers within 2 seconds.</li>
-            </ol>
-          </div>
-        </CardContent>
-      </Card>
+            <div className="border-t px-5 py-4">
+              <p className="text-[13px] font-medium">Practise next</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] text-muted-foreground">
+                <li>Finish each story with the result and a number.</li>
+                <li>Replace “basically” with a short pause.</li>
+                <li>Start answers within 2 seconds.</li>
+              </ol>
+            </div>
+          </Panel>
+        </Canvas>
+      </Container>
     </section>
   );
 }

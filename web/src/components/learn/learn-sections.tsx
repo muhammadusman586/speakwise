@@ -117,7 +117,7 @@ function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: 
           <p className="mt-1 text-sm leading-relaxed">
             {attempt
               ? attempt.words.map((w, i) => (
-                  <span key={i} className={cn(!w.said && "rounded bg-amber-500/20 text-amber-800 dark:text-amber-300")}>
+                  <span key={i} className={cn(!w.said && "rounded bg-amber-500/20 text-amber-300 dark:text-amber-300")}>
                     {w.word}{" "}
                   </span>
                 ))
@@ -205,7 +205,7 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
         )}
       </div>
       {result && (
-        <p className={cn("mt-2 text-sm", result.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+        <p className={cn("mt-2 text-sm", result.ok ? "text-emerald-400 dark:text-emerald-400" : "text-amber-300 dark:text-amber-400")}>
           {result.ok ? "Clear! The coach heard it." : `Heard: “${result.heard}”. Listen again and try once more.`}
         </p>
       )}

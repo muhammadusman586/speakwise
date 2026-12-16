@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PracticeSession, Scenario } from "@/lib/api";
 import { scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
+import { ScenarioIcon } from "./scenario-icon";
 
 const statusLabel: Record<PracticeSession["status"], string> = {
   created: "Not started",
@@ -20,7 +20,7 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
   return (
     <Table>
       <TableHeader>
-        <TableRow>
+        <TableRow className="border-white/[0.06] hover:bg-transparent [&>th]:h-9 [&>th]:text-[11.5px] [&>th]:font-medium [&>th]:text-[var(--text-4)]">
           <TableHead className="pl-4">Scenario</TableHead>
           <TableHead className="hidden sm:table-cell">Date</TableHead>
           <TableHead className="hidden md:table-cell text-right">Speaking</TableHead>
@@ -34,27 +34,30 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
           const href = s.status === "completed" ? `/sessions/${s.id}` : `/practice/${s.id}`;
           const r = s.report;
           return (
-            <TableRow key={s.id} className="group relative">
+            <TableRow key={s.id} className="group relative border-white/[0.06] hover:bg-white/[0.025]">
               <TableCell className="pl-4">
-                <Link href={href} className="after:absolute after:inset-0">
-                  <span className="font-medium">{titleFor(s.scenarioId)}</span>
-                  <span className="block text-xs text-muted-foreground">{s.targetRole}</span>
+                <Link href={href} className="flex items-center gap-3 after:absolute after:inset-0">
+                  <ScenarioIcon id={s.scenarioId} className="size-8" />
+                  <span>
+                    <span className="text-[13px] font-medium">{titleFor(s.scenarioId)}</span>
+                    <span className="block text-[11.5px] text-[var(--text-3)]">{s.targetRole}</span>
+                  </span>
                 </Link>
               </TableCell>
-              <TableCell className="hidden sm:table-cell text-muted-foreground tabular-nums">
+              <TableCell className="hidden sm:table-cell text-[12.5px] text-[var(--text-3)] tabular-nums">
                 {new Date(s.createdAt).toLocaleString("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
               </TableCell>
               <TableCell className="hidden md:table-cell text-right tabular-nums">{r ? minutes(r.metrics.speakingTimeSec) : "—"}</TableCell>
               <TableCell className="hidden md:table-cell text-right tabular-nums">{r ? r.metrics.fillers.perMinute.toFixed(1) : "—"}</TableCell>
               <TableCell className="text-right">
                 {r ? (
-                  <span className={cn("font-semibold tabular-nums", scoreTone(r.scores.overall))}>{r.scores.overall}</span>
+                  <span className={cn("inline-flex min-w-9 justify-center rounded-md bg-white/[0.04] px-2 py-0.5 text-[13px] font-semibold tabular-nums ring-1 ring-white/[0.08]", scoreTone(r.scores.overall))}>{r.scores.overall}</span>
                 ) : (
-                  <Badge variant="outline">{statusLabel[s.status]}</Badge>
+                  <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-[var(--text-3)]">{statusLabel[s.status]}</span>
                 )}
               </TableCell>
               <TableCell>
-                <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight className="size-4 text-[var(--text-4)] transition-transform group-hover:translate-x-0.5" />
               </TableCell>
             </TableRow>
           );

@@ -5,8 +5,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import type { DashboardStats } from "@/lib/stats";
 
 const config = {
-  overall: { label: "Overall", color: "var(--chart-1)" },
-  fluency: { label: "Fluency", color: "var(--chart-3)" },
+  overall: { label: "Overall", color: "#a8a7ff" },
+  fluency: { label: "Fluency", color: "#4ea7fc" },
 } satisfies ChartConfig;
 
 export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
@@ -19,21 +19,28 @@ export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
       <AreaChart data={data} margin={{ left: 0, right: 12, top: 12 }}>
         <defs>
           <linearGradient id="fill-overall" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="var(--color-overall)" stopOpacity={0.35} />
-            <stop offset="95%" stopColor="var(--color-overall)" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="#7170ff" stopOpacity={0.45} />
+            <stop offset="100%" stopColor="#7170ff" stopOpacity={0} />
           </linearGradient>
+          <filter id="line-glow" x="-10%" y="-50%" width="120%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
-        <CartesianGrid vertical={false} strokeDasharray="3 3" />
-        <XAxis dataKey="session" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(n) => `#${n}`} />
-        <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} width={36} />
+        <CartesianGrid vertical={false} stroke="#ffffff0a" />
+        <XAxis dataKey="session" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(n) => `#${n}`} tick={{ fill: "#62666d", fontSize: 11 }} />
+        <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} width={36} tick={{ fill: "#62666d", fontSize: 11 }} />
         <ReferenceLine
           y={80}
-          stroke="var(--muted-foreground)"
+          stroke="#ffffff26"
           strokeDasharray="4 4"
-          label={{ value: "Goal 80", position: "insideTopRight", fontSize: 11, fill: "var(--muted-foreground)" }}
+          label={{ value: "Goal 80", position: "insideTopRight", fontSize: 11, fill: "#8a8f98" }}
         />
         <ChartTooltip
-          cursor={false}
+          cursor={{ stroke: "#ffffff1a" }}
           content={
             <ChartTooltipContent
               labelFormatter={(_, payload) => {
@@ -43,8 +50,8 @@ export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
             />
           }
         />
-        <Area dataKey="fluency" type="monotone" stroke="var(--color-fluency)" fill="none" strokeWidth={1.5} strokeDasharray="4 3" dot={false} />
-        <Area dataKey="overall" type="monotone" stroke="var(--color-overall)" fill="url(#fill-overall)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--color-overall)" }} activeDot={{ r: 5 }} />
+        <Area dataKey="fluency" type="monotone" stroke="var(--color-fluency)" fill="none" strokeWidth={1.5} strokeOpacity={0.7} strokeDasharray="4 3" dot={false} />
+        <Area dataKey="overall" type="monotone" stroke="var(--color-overall)" fill="url(#fill-overall)" strokeWidth={2.5} filter="url(#line-glow)" dot={{ r: 3.5, fill: "#0f1011", stroke: "#a8a7ff", strokeWidth: 2 }} activeDot={{ r: 5, fill: "#a8a7ff", stroke: "#0f1011" }} />
       </AreaChart>
     </ChartContainer>
   );

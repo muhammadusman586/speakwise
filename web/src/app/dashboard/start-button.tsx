@@ -44,7 +44,7 @@ export function StartButton({
 
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      <Button size={size} variant={variant} className="w-full" onClick={start} disabled={busy}>
+      <Button size={size} variant={variant === "default" ? "default" : "ghost"} className={cn("w-full", variant === "default" ? "btn-brand" : "btn-quiet")} onClick={start} disabled={busy}>
         <Mic data-icon="inline-start" /> {busy ? "Starting…" : label}
       </Button>
       {error && <p className="text-xs text-destructive">{error}</p>}

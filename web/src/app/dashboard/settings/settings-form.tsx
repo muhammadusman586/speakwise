@@ -3,15 +3,31 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { Check } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Check, Loader2 } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { VoiceOrb } from "@/components/app/voice-orb";
 import { api, type EnglishLevel, type ExplainLanguage, type Profile } from "@/lib/api";
 import { EXPLAIN_OPTIONS, LEVELS, PLACEMENT_ID } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { StartButton } from "../start-button";
 
-function Option({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+const glyph: Record<ExplainLanguage, string> = { en: "En", "roman-ur": "Ur", ur: "اُ" };
+
+function Signal({ step, active }: { step: number; active: boolean }) {
+  return (
+    <span className="flex h-4 items-end gap-[3px]" aria-hidden>
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className={cn("w-[3px] rounded-full", i <= step ? (active ? "bg-[#a8a7ff] shadow-[0_0_6px_#7170ff]" : "bg-[var(--text-3)]") : "bg-white/10")}
+          style={{ height: `${(i + 1) * 25}%` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function Option({ selected, onClick, children, className }: { selected: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <button
       type="button"
@@ -19,11 +35,16 @@ function Option({ selected, onClick, children }: { selected: boolean; onClick: (
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        "relative flex w-full flex-col gap-1 rounded-xl border p-4 text-left transition-colors hover:bg-muted/50",
-        selected && "border-primary bg-primary/5 ring-1 ring-primary",
+        "relative flex w-full gap-3 rounded-xl border border-white/[0.07] bg-white/[0.015] p-4 text-left transition-all hover:border-white/15 hover:bg-white/[0.035]",
+        selected && "border-[#7170ff]/50 bg-[#7170ff]/[0.08] shadow-[0_0_0_1px_#7170ff40,0_0_28px_-10px_#7170ff] hover:border-[#7170ff]/60 hover:bg-[#7170ff]/[0.1]",
+        className,
       )}
     >
-      {selected && <Check className="absolute top-3 right-3 size-4 text-primary" />}
+      {selected && (
+        <span className="absolute top-3 right-3 flex size-[18px] items-center justify-center rounded-full bg-[#7170ff] shadow-[0_0_10px_#7170ff]">
+          <Check className="size-3 text-white" strokeWidth={3} />
+        </span>
+      )}
       {children}
     </button>
   );
@@ -34,89 +55,140 @@ export function SettingsForm({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [level, setLevel] = useState(profile.englishLevel);
   const [explainIn, setExplainIn] = useState(profile.explainIn);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ text: string; busy: boolean } | null>(null);
 
   async function save(patch: { englishLevel?: EnglishLevel; explainIn?: ExplainLanguage }) {
-    setStatus("Saving…");
+    setStatus({ text: "Saving…", busy: true });
     try {
       await api("/api/me/profile", { method: "PATCH", token: await getToken(), body: patch });
-      setStatus("Saved. Your next call uses this.");
+      setStatus({ text: "Saved. Your next call uses this.", busy: false });
       router.refresh();
     } catch (e) {
-      setStatus(e instanceof Error ? e.message : "Could not save");
+      setStatus({ text: e instanceof Error ? e.message : "Could not save", busy: false });
     }
   }
 
+  const idx = LEVELS.findIndex((l) => l.id === level);
+  const current = idx >= 0 ? LEVELS[idx] : null;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Your English level</CardTitle>
-          <CardDescription>
-            {!profile.englishLevel
-              ? "Not set yet. Take the level check, or pick the level that sounds most like you."
-              : profile.levelSource === "self"
-                ? "You chose this level, so it stays until you change it or retake the level check."
-                : "Your calls set this and it updates as you improve. Pick one yourself if it feels wrong."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div role="radiogroup" aria-label="English level" className="grid gap-2">
-            {LEVELS.map((l) => (
+    <div className="flex flex-col gap-6">
+      <Card className="panel-glow relative gap-0 overflow-hidden p-0">
+        <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
+          <div className="flex items-start gap-5">
+            <VoiceOrb size={64} rings={false} className="hidden shrink-0 sm:flex" />
+            <div className="min-w-0">
+              <p className="eyebrow">Your coach is set to</p>
+              <h3 className="title mt-2 text-[26px]">
+                {current ? (
+                  <>
+                    {current.id} <span className="text-[var(--text-3)]">· {current.name}</span>
+                  </>
+                ) : (
+                  "No level yet"
+                )}
+              </h3>
+              <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-[var(--text-2)]">
+                {current ? `Your coach ${current.coach.charAt(0).toLowerCase()}${current.coach.slice(1)}` : "Take the level check, or pick the level that sounds most like you below."}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--text-4)]">
+                {!profile.englishLevel
+                  ? "Not set yet."
+                  : profile.levelSource === "self"
+                    ? "You chose this level. It stays until you change it or retake the level check."
+                    : "Set by your calls. It updates as you improve."}
+              </p>
+            </div>
+          </div>
+          <StartButton
+            scenarioId={PLACEMENT_ID}
+            label={profile.englishLevel ? "Retake level check" : "Take level check"}
+            size="default"
+            variant={profile.englishLevel ? "secondary" : "default"}
+            className="w-full md:w-auto"
+          />
+        </div>
+        <div className="border-t border-white/[0.06] px-6 py-5 md:px-8">
+          <div className="grid grid-cols-4 gap-2">
+            {LEVELS.map((l, i) => (
+              <div key={l.id}>
+                <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-white/[0.07]")} />
+                <p className={cn("mt-2 text-[11.5px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>
+                  {l.id} <span className="hidden sm:inline">· {l.name}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <Card className="gap-4 p-5 md:p-6">
+          <div>
+            <h3 className="text-[14px] font-semibold">Change your level</h3>
+            <p className="mt-1 text-[12.5px] text-[var(--text-3)]">The coach changes its speed, words and follow-ups to match.</p>
+          </div>
+          <div role="radiogroup" aria-label="English level" className="grid gap-2 sm:grid-cols-2">
+            {LEVELS.map((l, i) => (
               <Option
                 key={l.id}
                 selected={level === l.id}
+                className="flex-col gap-2"
                 onClick={() => {
                   setLevel(l.id);
                   void save({ englishLevel: l.id });
                 }}
               >
-                <span className="flex items-center gap-2 font-medium">
-                  <Badge variant={level === l.id ? "default" : "secondary"}>{l.id}</Badge> {l.name}
+                <span className="flex items-center gap-2.5">
+                  <Signal step={i} active={level === l.id} />
+                  <span className="text-[14px] font-semibold">{l.id}</span>
+                  <span className="text-[13px] text-[var(--text-3)]">{l.name}</span>
                 </span>
-                <span className="text-sm text-muted-foreground">{l.canDo}</span>
-                <span className="text-xs text-muted-foreground">Coach: {l.coach}</span>
+                <span className="text-[12.5px] leading-relaxed text-[var(--text-2)]">{l.canDo}</span>
               </Option>
             ))}
           </div>
-          <StartButton
-            scenarioId={PLACEMENT_ID}
-            label={profile.englishLevel ? "Retake the 4-minute level check" : "Take the 4-minute level check"}
-            size="default"
-            variant="outline"
-          />
-        </CardContent>
-      </Card>
+        </Card>
 
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>Explain my mistakes in</CardTitle>
-          <CardDescription>
-            Grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints use this language. Corrected sentences always stay in English.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <Card className="h-fit gap-4 p-5 md:p-6">
+          <div>
+            <h3 className="text-[14px] font-semibold">Explain my mistakes in</h3>
+            <p className="mt-1 text-[12.5px] text-[var(--text-3)]">
+              Used for grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints. Corrected sentences stay in English.
+            </p>
+          </div>
           <div role="radiogroup" aria-label="Explanation language" className="grid gap-2">
             {EXPLAIN_OPTIONS.map((o) => (
               <Option
                 key={o.id}
                 selected={explainIn === o.id}
+                className="items-center"
                 onClick={() => {
                   setExplainIn(o.id);
                   void save({ explainIn: o.id });
                 }}
               >
-                <span className="font-medium">{o.label}</span>
-                <span dir="auto" className="block text-start text-sm text-muted-foreground">{o.sample}</span>
+                <span
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold ring-1",
+                    explainIn === o.id ? "bg-[#7170ff]/25 text-[#d4d3ff] ring-[#7170ff]/50" : "bg-white/[0.05] text-[var(--text-2)] ring-white/10",
+                  )}
+                >
+                  {glyph[o.id]}
+                </span>
+                <span className="min-w-0 pr-6">
+                  <span className="block text-[13.5px] font-medium">{o.label}</span>
+                  <span dir="auto" className="mt-0.5 block text-start text-[12.5px] text-[var(--text-3)]">{o.sample}</span>
+                </span>
               </Option>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </Card>
+      </div>
 
       {status && (
-        <p role="status" className="text-sm text-muted-foreground lg:col-span-2">
-          {status}
+        <p role="status" className="flex items-center gap-2 text-[13px] text-[var(--text-3)]">
+          {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-emerald-400" />} {status.text}
         </p>
       )}
     </div>

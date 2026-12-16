@@ -1,97 +1,130 @@
 import Link from "next/link";
-import { ArrowRight, Mic, PhoneOff, PlayCircle, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, Mic, PhoneOff, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarGroup } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { Container } from "./frame";
 
-const bars = [10, 22, 34, 18, 40, 28, 14, 36, 24, 44, 20, 30, 16, 38, 26, 12, 32, 22, 42, 18, 28, 14, 34, 24];
+const wave = [6, 12, 20, 14, 26, 18, 32, 22, 14, 28, 36, 24, 16, 30, 20, 12, 24, 34, 18, 26, 14, 22, 10, 18, 8];
 
 function Waveform() {
   return (
-    <div className="flex h-12 items-center justify-center gap-1">
-      {bars.map((h, i) => (
+    <div className="flex h-10 items-center justify-center gap-[3px]">
+      {wave.map((h, i) => (
         <span
           key={i}
-          className="animate-wave w-1 rounded-full bg-primary/80"
-          style={{ height: h, animationDelay: `${(i % 8) * 0.12}s` }}
+          className="animate-wave w-[3px] rounded-full bg-gradient-to-b from-[#a8a7ff] to-[#4ea7fc]"
+          style={{ height: h, animationDelay: `${(i % 7) * 0.12}s`, opacity: 0.35 + (h / 36) * 0.65 }}
         />
       ))}
     </div>
   );
 }
 
-function LiveCallMock() {
+function Orb() {
   return (
-    <div className="relative mx-auto w-full max-w-5xl">
-      <div className="absolute -inset-x-10 -top-10 -bottom-10 -z-10 rounded-[3rem] bg-primary/15 blur-3xl" />
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-2xl shadow-primary/10">
-        <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2.5">
+    <div className="relative flex size-[210px] items-center justify-center">
+      <span className="animate-pulse-ring absolute inset-6 rounded-full border border-[#7170ff]/40" />
+      <span className="animate-pulse-ring absolute inset-6 rounded-full border border-[#4ea7fc]/30 [animation-delay:0.9s]" />
+      <div className="orb animate-breathe size-[168px]">
+        <span className="grain" />
+      </div>
+    </div>
+  );
+}
+
+function Line({ who, children, you }: { who: string; children: React.ReactNode; you?: boolean }) {
+  return (
+    <div className="flex gap-3">
+      <span
+        className={cn(
+          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+          you ? "bg-[#e6e6e7] text-[#08090a]" : "bg-[#7170ff]/20 text-[#a8a7ff] ring-1 ring-[#7170ff]/30",
+        )}
+      >
+        {who[0]}
+      </span>
+      <div>
+        <p className="text-[12px] font-medium text-[var(--text-4)]">{who}</p>
+        <p className="mt-0.5 text-[14px] leading-relaxed text-[var(--text-2)]">{children}</p>
+      </div>
+    </div>
+  );
+}
+
+const filler = "rounded-[4px] bg-amber-400/15 px-1 text-amber-300 ring-1 ring-amber-400/25";
+
+function ProductShot() {
+  return (
+    <div className="product-frame p-[7px]">
+      <div className="overflow-hidden rounded-[10px] border border-white/[0.06] bg-[#0b0c0d]">
+        <div className="flex h-11 items-center justify-between border-b border-white/[0.06] px-4">
           <div className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-red-400" />
-            <span className="size-2.5 rounded-full bg-amber-400" />
-            <span className="size-2.5 rounded-full bg-emerald-400" />
+            <span className="size-2.5 rounded-full bg-white/10" />
+            <span className="size-2.5 rounded-full bg-white/10" />
+            <span className="size-2.5 rounded-full bg-white/10" />
           </div>
-          <span className="text-xs text-muted-foreground">Job interview · Frontend Developer</span>
-          <Badge variant="destructive" className="gap-1.5">
-            <span className="size-1.5 rounded-full bg-current" /> LIVE 02:14
-          </Badge>
+          <p className="text-[12.5px] text-[var(--text-3)]">
+            Mock interview <span className="mx-1.5 text-[var(--text-4)]">/</span>
+            <span className="text-[var(--text-2)]">Sara, hiring manager</span>
+          </p>
+          <span className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-3)]">
+            <span className="size-1.5 animate-pulse rounded-full bg-[#eb5757]" /> 02:14
+          </span>
         </div>
 
-        <div className="grid gap-0 md:grid-cols-[1.4fr_1fr]">
-          <div className="flex flex-col items-center gap-6 border-b p-8 md:border-r md:border-b-0">
-            <div className="relative">
-              <span className="animate-pulse-ring absolute inset-0 rounded-full bg-primary/30" />
-              <div className="relative flex size-20 items-center justify-center rounded-full bg-gradient-to-br from-primary to-violet-400 text-xl font-semibold text-primary-foreground">
-                AI
-              </div>
+        <div className="grid md:grid-cols-[1fr_1.15fr]">
+          <div className="relative flex flex-col items-center justify-center gap-5 border-white/[0.06] px-6 py-10 md:border-r">
+            <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_70%)]" />
+            <div className="relative"><Orb /></div>
+            <div className="relative text-center">
+              <p className="text-[15px] font-medium">Sara is listening</p>
+              <p className="mt-1 text-[13px] text-[var(--text-3)]">Question 4 of 6 · Behavioural</p>
             </div>
-            <div className="text-center">
-              <p className="font-medium">Sara · Hiring manager</p>
-              <p className="text-sm text-muted-foreground">Speaking…</p>
-            </div>
-            <Waveform />
-            <div className="w-full rounded-xl border bg-muted/40 p-4 text-sm">
-              <p className="text-muted-foreground">
-                <span className="font-medium text-foreground">Sara:</span> Tell me about a time you had to fix a
-                production bug under pressure. What did you do?
-              </p>
-              <p className="mt-3 text-muted-foreground">
-                <span className="font-medium text-foreground">You:</span> So, um, basically last year our checkout
-                page went down and I…
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-full border bg-background">
-                <Mic className="size-5" />
+            <div className="relative w-full max-w-[260px]"><Waveform /></div>
+            <div className="relative flex gap-2">
+              <span className="flex size-9 items-center justify-center rounded-full bg-white/[0.06] ring-1 ring-white/10">
+                <Mic className="size-4 text-[var(--text-2)]" />
               </span>
-              <span className="flex size-11 items-center justify-center rounded-full bg-destructive text-white">
-                <PhoneOff className="size-5" />
+              <span className="flex h-9 items-center gap-2 rounded-full bg-[#eb5757]/15 px-4 text-[13px] font-medium text-[#ff8a8a] ring-1 ring-[#eb5757]/30">
+                <PhoneOff className="size-3.5" /> End call
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 p-6">
-            <p className="text-sm font-medium">Live signals</p>
-            {[
-              { label: "Pace", value: "148", unit: "wpm", note: "Good range", tone: "text-emerald-600" },
-              { label: "Filler words", value: "6", unit: "this call", note: "“um”, “basically”", tone: "text-amber-600" },
-              { label: "Long pauses", value: "2", unit: "> 2 sec", note: "Before answer 3", tone: "text-amber-600" },
-              { label: "Clarity", value: "92%", unit: "words clear", note: "Strong", tone: "text-emerald-600" },
-            ].map((m) => (
-              <div key={m.label} className="rounded-xl border p-3">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>{m.label}</span>
-                  <span className={m.tone}>{m.note}</span>
-                </div>
-                <p className="mt-1 text-2xl font-semibold tracking-tight">
-                  {m.value} <span className="text-sm font-normal text-muted-foreground">{m.unit}</span>
+          <div className="flex flex-col text-left">
+            <div className="flex flex-1 flex-col gap-5 p-6">
+              <Line who="Sara">Tell me about a time you fixed a production bug under pressure.</Line>
+              <Line who="You" you>
+                So, <mark className={filler}>um</mark>, <mark className={filler}>basically</mark> last year our checkout page went
+                down on a Friday evening and I…
+              </Line>
+              <div className="ml-9 flex items-start gap-2.5 rounded-lg border border-[#7170ff]/25 bg-[#7170ff]/[0.07] p-3">
+                <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[#a8a7ff]" />
+                <p className="text-[13px] leading-relaxed text-[var(--text-2)]">
+                  Strong start. Drop “basically” and lead with the result: <span className="text-foreground">“I restored checkout in 40 minutes.”</span>
                 </p>
               </div>
-            ))}
-            <div className="flex items-start gap-2 rounded-xl bg-primary/10 p-3 text-xs text-primary">
-              <Sparkles className="mt-0.5 size-3.5 shrink-0" />
-              Tip: start with the situation in one sentence, then say what <em>you</em> did.
+            </div>
+            <div className="grid grid-cols-3 border-t border-white/[0.06]">
+              {[
+                { label: "Pace", value: "148", unit: "wpm", note: "In range", tone: "text-emerald-400", bar: 72, c: "bg-emerald-400" },
+                { label: "Fillers", value: "6", unit: "so far", note: "Watch it", tone: "text-amber-300", bar: 45, c: "bg-amber-300" },
+                { label: "Clarity", value: "92", unit: "%", note: "Strong", tone: "text-emerald-400", bar: 92, c: "bg-emerald-400" },
+              ].map((m, i) => (
+                <div key={m.label} className={cn("px-5 py-4", i > 0 && "border-l border-white/[0.06]")}>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[12px] text-[var(--text-3)]">{m.label}</p>
+                    <p className={cn("text-[11px]", m.tone)}>{m.note}</p>
+                  </div>
+                  <p className="mt-1 text-[26px] font-semibold tracking-[-0.03em] tabular-nums">
+                    {m.value}
+                    <span className="ml-1 text-[12px] font-normal tracking-normal text-[var(--text-4)]">{m.unit}</span>
+                  </p>
+                  <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className={cn("h-full rounded-full", m.c)} style={{ width: `${m.bar}%` }} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -102,56 +135,54 @@ function LiveCallMock() {
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden">
-      <div className="bg-grid absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_70%)]" />
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-8 px-4 pt-16 pb-20 text-center sm:px-6 sm:pt-24 lg:px-8">
-        <Link href="#features">
-          <Badge variant="outline" className="h-7 gap-2 rounded-full bg-background px-1 pr-3 text-sm font-normal">
-            <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">New</span>
-            Live AI voice calls with instant feedback
-            <ArrowRight className="size-3.5" />
-          </Badge>
+    <section className="relative isolate pt-20 pb-10 sm:pt-28">
+      <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px]" />
+      <div aria-hidden className="grain pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] opacity-[0.04] [mask-image:linear-gradient(to_bottom,black_40%,transparent)]" />
+      <Container className="flex flex-col items-center text-center">
+        <Link
+          href="#features"
+          className="animate-rise flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] backdrop-blur transition-colors hover:border-white/20"
+        >
+          <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11.5px] font-medium text-[#a8a7ff]">New</span>
+          Live feedback while you speak
+          <ArrowRight className="size-3.5 text-[var(--text-3)]" />
         </Link>
-
-        <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-          Speak English with confidence in every{" "}
-          <span className="bg-gradient-to-r from-primary to-violet-400 bg-clip-text text-transparent">
-            interview, call and viva
-          </span>
+        <h1 className="display text-gradient animate-rise mt-8 max-w-[920px] text-[46px] [animation-delay:80ms] sm:text-[72px] lg:text-[80px]">
+          Speak English with confidence on every call
         </h1>
-
-        <p className="max-w-2xl text-lg text-muted-foreground text-pretty">
-          Practise out loud with an AI that plays your interviewer, client or examiner. After every call you get a
-          clear report on filler words, pace, pauses, grammar and how well you answered.
+        <p className="animate-rise mt-6 max-w-[560px] text-[17px] leading-relaxed text-[var(--text-3)] [animation-delay:160ms] sm:text-[19px]">
+          Practise out loud with an AI that plays your interviewer, client or examiner. Then see exactly what to fix: fillers,
+          pace, pauses and grammar.
         </p>
-
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "h-11 px-6 text-base")}>
-            Start a free practice call <ArrowRight data-icon="inline-end" />
+        <div className="animate-rise mt-10 flex flex-wrap justify-center gap-3 [animation-delay:240ms]">
+          <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand h-11 px-5 text-[15px]")}>
+            Start a practice call
           </Link>
-          <Link href="#how-it-works" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-6 text-base")}>
-            <PlayCircle data-icon="inline-start" /> See how it works
+          <Link href="#how-it-works" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "btn-quiet h-11 px-5 text-[15px]")}>
+            See how it works
           </Link>
         </div>
+        <p className="animate-rise mt-5 text-[13px] text-[var(--text-4)] [animation-delay:300ms]">Free plan · No card needed · Works in your browser</p>
 
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <AvatarGroup>
-            {["AK", "FS", "HR", "ZM", "UA"].map((i) => (
-              <Avatar key={i} className="ring-2 ring-background">
-                <AvatarFallback className="bg-primary/10 text-xs text-primary">{i}</AvatarFallback>
-              </Avatar>
-            ))}
-          </AvatarGroup>
-          <span>
-            Built for <span className="font-medium text-foreground">students & professionals</span> who learned
-            English as a second language
-          </span>
+        <div className="animate-rise relative mt-20 w-full max-w-[1080px] [animation-delay:400ms]">
+          <div aria-hidden className="absolute -inset-x-20 -top-24 -z-10 h-72 bg-[radial-gradient(ellipse_at_center,#7170ff40,transparent_65%)] blur-2xl" />
+          <ProductShot />
         </div>
 
-        <div className="mt-8 w-full">
-          <LiveCallMock />
+        <div className="mt-20 grid w-full max-w-[1080px] grid-cols-2 gap-y-8 sm:grid-cols-4">
+          {[
+            ["6", "speaking skills scored"],
+            ["3", "real-world scenarios"],
+            ["120–160", "wpm target pace"],
+            ["3", "free calls every month"],
+          ].map(([n, l]) => (
+            <div key={l} className="flex flex-col items-center">
+              <p className="text-[30px] font-semibold tracking-[-0.03em]">{n}</p>
+              <p className="mt-1 text-[13px] text-[var(--text-3)]">{l}</p>
+            </div>
+          ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Check, Quote } from "lucide-react";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Check } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Separator } from "@/components/ui/separator";
 import { SectionHeading } from "./section-heading";
+import { Container, DotMark, Kicker } from "./frame";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
 
@@ -46,36 +43,40 @@ const scenarios = [
 
 export function Scenarios() {
   return (
-    <section id="scenarios" className="scroll-mt-20 bg-muted/30 py-24">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading kicker="Scenarios" title="An AI partner for every high-stakes conversation" description="Each scenario has its own character, questions and scoring focus." />
-        <Tabs defaultValue="interview" className="mt-12 items-center">
-          <TabsList className="h-10!">
-            {scenarios.map((s) => <TabsTrigger key={s.id} value={s.id} className="px-4">{s.label}</TabsTrigger>)}
+    <section id="scenarios" className="scroll-mt-24 py-20">
+      <Container>
+        <SectionHeading kicker="Scenarios" title={<>An AI partner for every<br />high-stakes conversation</>} description="Each scenario has its own character, questions and scoring focus." />
+        <Tabs defaultValue="interview" className="mt-10">
+          <TabsList className="h-auto! w-fit gap-1 rounded-[10px] border bg-card p-1">
+            {scenarios.map((s) => (
+              <TabsTrigger key={s.id} value={s.id} className="h-9 rounded-md px-4 text-[14px] font-normal data-active:bg-accent! data-active:text-accent-foreground! data-active:shadow-none!">
+                {s.label}
+              </TabsTrigger>
+            ))}
           </TabsList>
           {scenarios.map((s) => (
-            <TabsContent key={s.id} value={s.id} className="mt-6 w-full">
-              <Card>
-                <CardContent className="grid gap-8 md:grid-cols-2">
-                  <div className="flex flex-col gap-4">
-                    <Badge variant="secondary" className="w-fit">AI plays: {s.role}</Badge>
-                    <p className="text-lg">{s.blurb}</p>
-                    <div>
-                      <p className="mb-2 text-sm text-muted-foreground">Scored on</p>
-                      <div className="flex flex-wrap gap-2">{s.skills.map((k) => <Badge key={k} variant="outline">{k}</Badge>)}</div>
-                    </div>
+            <TabsContent key={s.id} value={s.id} className="mt-5">
+              <div className="grid gap-5 md:grid-cols-[0.9fr_1fr]">
+                <div className="flex flex-col gap-5 rounded-[10px] border bg-card p-8 sm:p-10">
+                  <p className="font-mono text-[12px] text-primary">AI plays: {s.role}</p>
+                  <p className="font-heading text-[26px] leading-snug font-medium tracking-tight">{s.blurb}</p>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    {s.skills.map((k) => <span key={k} className="rounded-md border bg-background px-2.5 py-1 text-[13px]">{k}</span>)}
                   </div>
-                  <div className="flex flex-col gap-2 rounded-xl border bg-background p-4 text-sm">
+                </div>
+                <div className="relative flex items-center justify-center overflow-hidden rounded-[10px] border bg-card p-8">
+                  <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]" />
+                  <div className="relative flex w-full max-w-[420px] flex-col gap-2.5 rounded-[10px] border bg-card p-4 text-[13.5px] shadow-[0_10px_28px_-14px_#0e151229]">
                     {s.lines.map(([who, text], i) => (
-                      <div key={i} className={cn("max-w-[85%] rounded-2xl px-4 py-2", who === "AI" ? "rounded-tl-sm bg-muted" : "ml-auto rounded-tr-sm bg-primary text-primary-foreground")}>{text}</div>
+                      <div key={i} className={cn("max-w-[85%] rounded-lg px-3 py-2", who === "AI" ? "bg-secondary" : "ml-auto bg-primary text-primary-foreground")}>{text}</div>
                     ))}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </TabsContent>
           ))}
         </Tabs>
-      </div>
+      </Container>
     </section>
   );
 }
@@ -88,22 +89,21 @@ const testimonials = [
 
 export function Testimonials() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-      <SectionHeading kicker="Wall of love" title="Learners who stopped dreading the call" />
-      <div className="mt-14 grid gap-6 md:grid-cols-3">
-        {testimonials.map((t) => (
-          <Card key={t.name}>
-            <CardContent className="flex flex-col gap-4">
-              <Quote className="size-6 text-primary" />
-              <p className="text-base">{t.text}</p>
-            </CardContent>
-            <CardFooter className="mt-auto gap-3">
-              <Avatar><AvatarFallback className="bg-primary/10 text-primary">{t.initials}</AvatarFallback></Avatar>
-              <div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted-foreground">{t.role}</p></div>
-            </CardFooter>
-          </Card>
-        ))}
-      </div>
+    <section className="py-20">
+      <Container>
+        <SectionHeading kicker="From learners" title="People who stopped dreading the call" />
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {testimonials.map((t) => (
+            <figure key={t.name} className="flex flex-col rounded-[10px] border bg-card p-7">
+              <blockquote className="font-heading text-[20px] leading-snug font-medium tracking-tight">“{t.text}”</blockquote>
+              <figcaption className="mt-auto flex items-center gap-3 pt-8">
+                <span className="flex size-8 items-center justify-center rounded-full bg-accent font-mono text-[11px] text-accent-foreground">{t.initials}</span>
+                <span className="text-[13.5px]"><span className="block">{t.name}</span><span className="text-muted-foreground">{t.role}</span></span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </Container>
     </section>
   );
 }
@@ -119,27 +119,27 @@ const plans = [
 
 export function Pricing() {
   return (
-    <section id="pricing" className="scroll-mt-20 bg-muted/30 py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="pricing" className="scroll-mt-24 py-20">
+      <Container>
         <SectionHeading kicker="Pricing" title="Simple pricing, start for free" description="No card needed for the free plan." />
-        <div className="mx-auto mt-14 grid max-w-5xl gap-6 md:grid-cols-3">
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
           {plans.map((p) => (
-            <Card key={p.name} className={cn("relative overflow-visible", p.popular && "ring-2 ring-primary shadow-xl shadow-primary/10")}>
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between text-lg">{p.name}{p.popular && <Badge>Most popular</Badge>}</CardTitle>
-                <CardDescription>{p.desc}</CardDescription>
-                <p className="mt-4 text-4xl font-semibold tracking-tight">{p.price} <span className="text-sm font-normal text-muted-foreground">{p.period}</span></p>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                {p.features.map((f) => <div key={f} className="flex items-center gap-2 text-sm"><Check className="size-4 text-primary" />{f}</div>)}
-              </CardContent>
-              <CardFooter className="mt-auto">
-                <Link href="/sign-up" className={cn(buttonVariants({ variant: p.popular ? "default" : "outline", size: "lg" }), "w-full")}>{p.cta}</Link>
-              </CardFooter>
-            </Card>
+            <div key={p.name} className={cn("flex flex-col rounded-[10px] border bg-card p-7", p.popular && "border-primary/50 ring-1 ring-primary/30")}>
+              <div className="flex items-center justify-between">
+                <p className="text-[15px] font-medium">{p.name}</p>
+                {p.popular && <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-[11px] text-accent-foreground">Most popular</span>}
+              </div>
+              <p className="mt-1 text-[14px] text-muted-foreground">{p.desc}</p>
+              <p className="display mt-8 text-[44px]">{p.price}</p>
+              <p className="text-[13px] text-muted-foreground">{p.period}</p>
+              <ul className="mt-7 flex flex-col gap-3 border-t pt-6 text-[14px]">
+                {p.features.map((f) => <li key={f} className="flex items-center gap-2.5"><Check className="size-4 text-primary" />{f}</li>)}
+              </ul>
+              <Link href="/sign-up" className={cn(buttonVariants({ variant: p.popular ? "default" : "outline", size: "lg" }), "mt-8 h-10 w-full font-normal", p.popular ? "btn-brand" : "btn-quiet border-0")}>{p.cta}</Link>
+            </div>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }
@@ -154,33 +154,42 @@ const faqs = [
 
 export function Faq() {
   return (
-    <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 py-24 sm:px-6 lg:px-8">
-      <SectionHeading kicker="FAQ" title="Questions, answered" />
-      <Accordion className="mt-12 rounded-2xl border bg-card px-6">
-        {faqs.map(([q, a], i) => (
-          <AccordionItem key={q} value={`q${i}`}>
-            <AccordionTrigger className="py-5 text-base hover:no-underline">{q}</AccordionTrigger>
-            <AccordionContent className="pb-5 text-base text-muted-foreground">{a}</AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
+    <section id="faq" className="scroll-mt-24 py-20">
+      <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+        <div className="flex flex-col gap-4">
+          <Kicker>FAQ</Kicker>
+          <h2 className="title text-4xl sm:text-[44px]">Questions</h2>
+        </div>
+        <Accordion className="rounded-[10px] border bg-card px-6">
+          {faqs.map(([q, a], i) => (
+            <AccordionItem key={q} value={`q${i}`}>
+              <AccordionTrigger className="py-5 text-[16px] font-normal hover:no-underline">{q}</AccordionTrigger>
+              <AccordionContent className="pb-5 text-[15px] text-muted-foreground">{a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Container>
     </section>
   );
 }
 
 export function Cta() {
   return (
-    <section id="cta" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-24 sm:px-6 lg:px-8">
-      <div className="relative overflow-hidden rounded-3xl bg-primary px-6 py-16 text-center text-primary-foreground sm:px-16">
-        <div className="bg-grid absolute inset-0 opacity-20 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-        <div className="relative flex flex-col items-center gap-6">
-          <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Your next interview is a conversation. Practise it today.</h2>
-          <p className="max-w-xl text-lg text-primary-foreground/80">Five minutes and a microphone is all it takes to get your first report.</p>
-          <Link href="/sign-up" className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "h-11 px-6 text-base")}>
-            Start a free practice call <ArrowRight data-icon="inline-end" />
-          </Link>
+    <section id="cta" className="scroll-mt-24 py-20">
+      <Container>
+        <div className="relative overflow-hidden rounded-[10px] border bg-card px-8 py-16 sm:px-14">
+          <div className="bg-dots absolute inset-y-0 right-0 w-1/2 [mask-image:linear-gradient(to_left,black,transparent)]" />
+          <div className="relative flex max-w-2xl flex-col gap-6">
+            <Kicker>Start today</Kicker>
+            <h2 className="title text-4xl text-balance sm:text-[48px]">Your next interview is a conversation. Practise it first.</h2>
+            <p className="text-lg text-muted-foreground">Five minutes and a microphone is all it takes to get your first report.</p>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand h-11 px-5 text-[15px] font-normal")}>Start a practice call</Link>
+              <Link href="#pricing" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "btn-quiet h-11 border-0 px-5 text-[15px] font-normal")}>See pricing</Link>
+            </div>
+          </div>
         </div>
-      </div>
+      </Container>
     </section>
   );
 }
@@ -192,23 +201,24 @@ export function Footer() {
     Legal: ["Privacy", "Terms"],
   };
   return (
-    <footer className="border-t">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr] lg:px-8">
-        <div className="flex flex-col gap-4">
-          <Logo />
-          <p className="max-w-xs text-sm text-muted-foreground">An AI voice coach that helps students and professionals speak English with confidence.</p>
-        </div>
-        {Object.entries(cols).map(([h, items]) => (
-          <div key={h}>
-            <p className="text-sm font-medium">{h}</p>
-            <ul className="mt-4 flex flex-col gap-2 text-sm text-muted-foreground">
-              {items.map((i) => <li key={i}><Link href="#" className="hover:text-foreground">{i}</Link></li>)}
-            </ul>
+    <footer className="pb-8">
+      <Container>
+        <div className="grid gap-10 rounded-[10px] border bg-card p-8 sm:p-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div className="flex flex-col gap-4">
+            <Logo />
+            <p className="max-w-xs text-[14px] text-muted-foreground">An AI voice coach that helps students and professionals speak English with confidence.</p>
           </div>
-        ))}
-      </div>
-      <Separator />
-      <p className="mx-auto max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:px-8">© 2026 Speakwise. All rights reserved.</p>
+          {Object.entries(cols).map(([h, items]) => (
+            <div key={h}>
+              <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><DotMark className="size-2.5" />{h}</p>
+              <ul className="mt-4 flex flex-col gap-2.5 text-[14px]">
+                {items.map((i) => <li key={i}><Link href="#" className="text-foreground/80 hover:text-foreground">{i}</Link></li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="px-2 pt-6 text-[13px] text-muted-foreground">© 2026 Speakwise. All rights reserved.</p>
+      </Container>
     </footer>
   );
 }

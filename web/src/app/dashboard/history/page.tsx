@@ -1,38 +1,91 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
+import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
+import { VoiceOrb } from "@/components/app/voice-orb";
 import { dashboardStats } from "@/lib/stats";
+import { cn } from "@/lib/utils";
 import { ApiError } from "../api-error";
 import { loadDashboardData } from "../data";
 import { SessionTable } from "../session-table";
+import { StartButton } from "../start-button";
 
-export default async function HistoryPage() {
+const filters = [
+  { id: "all", label: "All" },
+  { id: "completed", label: "Completed" },
+  { id: "unfinished", label: "Unfinished" },
+] as const;
+
+const duration = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`);
+
+export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const { show = "all" } = await searchParams;
   const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
   const s = dashboardStats(sessions);
-  const all = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+  const counts = { all: sorted.length, completed: s.completed, unfinished: s.unfinished };
+  const rows = sorted.filter((x) => (show === "completed" ? x.status === "completed" : show === "unfinished" ? x.status !== "completed" : true));
+
+  const tiles = [
+    { label: "Calls finished", value: s.completed, note: `${s.thisWeek} this week` },
+    { label: "Average score", value: s.avgScore ?? "—", note: "Across finished calls" },
+    { label: "Best score", value: s.bestScore ?? "—", note: "Your personal best" },
+    { label: "Speaking time", value: duration(s.speakingSec), note: "Time spent talking" },
+  ];
 
   return (
     <>
       <PageHeader title="History" />
-      <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 p-4 md:p-8">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">All sessions</h2>
-          <p className="text-sm text-muted-foreground">
-            {s.completed} completed · {s.unfinished} unfinished{s.avgScore !== null ? ` · average score ${s.avgScore}` : ""}
-          </p>
+          <p className="eyebrow">Your calls</p>
+          <h2 className="title mt-2 text-[30px]">History</h2>
+          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Open any finished call to see its report, or pick up an unfinished one.</p>
         </div>
         <ApiError message={error} />
-        <Card className="pb-0">
-          <CardHeader>
-            <CardTitle>Every call</CardTitle>
-            <CardDescription>Completed calls open their report; unfinished ones open the call again.</CardDescription>
-          </CardHeader>
-          <CardContent className="px-0">
-            {all.length ? (
-              <SessionTable sessions={all} scenarios={scenarios} />
-            ) : (
-              <p className="px-4 pb-6 text-sm text-muted-foreground">No sessions yet.</p>
-            )}
-          </CardContent>
+
+        <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4">
+          {tiles.map((t, i) => (
+            <div key={t.label} className={cn("p-5", i % 2 === 1 && "border-l border-white/[0.06]", i >= 2 && "border-t border-white/[0.06] lg:border-t-0", i === 2 && "lg:border-l")}>
+              <p className="text-[12px] text-[var(--text-3)]">{t.label}</p>
+              <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.035em] tabular-nums">{t.value}</p>
+              <p className="mt-2 text-[11.5px] text-[var(--text-4)]">{t.note}</p>
+            </div>
+          ))}
+        </Card>
+
+        <Card className="gap-0 p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
+            <h3 className="text-[14px] font-semibold">Every call</h3>
+            <nav className="flex gap-0.5 rounded-[10px] bg-white/[0.04] p-[3px] ring-1 ring-white/[0.06]" aria-label="Filter calls">
+              {filters.map((f) => (
+                <Link
+                  key={f.id}
+                  href={f.id === "all" ? "/dashboard/history" : `/dashboard/history?show=${f.id}`}
+                  aria-current={show === f.id ? "page" : undefined}
+                  className={cn(
+                    "flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] text-[var(--text-3)] transition-colors hover:text-foreground",
+                    show === f.id && "bg-white/[0.08] text-foreground shadow-[inset_0_1px_0_#ffffff14]",
+                  )}
+                >
+                  {f.label} <span className="text-[11px] tabular-nums text-[var(--text-4)]">{counts[f.id]}</span>
+                </Link>
+              ))}
+            </nav>
+          </div>
+          {rows.length ? (
+            <SessionTable sessions={rows} scenarios={scenarios} />
+          ) : (
+            <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+              <VoiceOrb size={56} rings={false} />
+              <div>
+                <p className="text-[15px] font-semibold">{sorted.length ? "Nothing here" : "No calls yet"}</p>
+                <p className="mt-1 text-[13px] text-[var(--text-3)]">
+                  {sorted.length ? "No calls match this filter." : "Your first practice call will show up here with its score."}
+                </p>
+              </div>
+              {!sorted.length && <StartButton scenarioId="job-interview" size="default" label="Start your first call" className="w-auto" />}
+            </div>
+          )}
         </Card>
       </div>
     </>

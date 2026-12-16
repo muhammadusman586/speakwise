@@ -1,21 +1,24 @@
-import { Badge } from "@/components/ui/badge";
+import { Kicker } from "./frame";
 
 export function SectionHeading({
   kicker,
   title,
   description,
+  children,
 }: {
   kicker: string;
   title: React.ReactNode;
   description?: string;
+  children?: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
-      <Badge variant="outline" className="h-6 rounded-full px-3 text-xs font-medium">
-        {kicker}
-      </Badge>
-      <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{title}</h2>
-      {description && <p className="text-muted-foreground text-base text-pretty sm:text-lg">{description}</p>}
+    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div className="flex max-w-2xl flex-col gap-4">
+        <Kicker>{kicker}</Kicker>
+        <h2 className="title text-4xl text-balance sm:text-[44px]">{title}</h2>
+        {description && <p className="max-w-xl text-lg text-muted-foreground text-pretty">{description}</p>}
+      </div>
+      {children}
     </div>
   );
 }

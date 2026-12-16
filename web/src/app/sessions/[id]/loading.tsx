@@ -1,3 +1,10 @@
+import { VoiceOrb } from "@/components/app/voice-orb";
+
 export default function Loading() {
-  return <div className="mx-auto w-full max-w-5xl px-4 py-12 text-muted-foreground">Loading your feedback…</div>;
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6" aria-busy="true">
+      <VoiceOrb size={96} />
+      <p className="text-[13px] text-[var(--text-3)]">Loading your feedback…</p>
+    </div>
+  );
 }
