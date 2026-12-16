@@ -319,14 +319,6 @@
 .bar-low { background: linear-gradient(90deg, #eb575766, #ff8a8a); box-shadow: 0 0 12px #eb575755; }
 .bar-brand { background: linear-gradient(90deg, #7170ff66, #a8a7ff); box-shadow: 0 0 12px #7170ff55; }
 
-.icon-tile::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 50% 0;
-  background: linear-gradient(180deg, #ffffff38, #ffffff00);
-  pointer-events: none;
-}
-
 .glass {
   background: linear-gradient(180deg, #ffffff0a, #ffffff03), #0f1011cc;
   box-shadow: inset 0 1px 0 #ffffff12, 0 0 0 1px #ffffff12, 0 24px 60px -30px #000;
