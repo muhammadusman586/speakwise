@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { ApiError } from "../api-error";
 import { loadDashboardData } from "../data";
 import { StartButton } from "../start-button";
-import { ScenarioIcon, scenarioTone } from "../scenario-icon";
+import { ScenarioIcon } from "../scenario-icon";
 
 const openers: Record<string, string> = {
   "job-interview": "Tell me about a project you're really proud of.",
@@ -47,7 +47,6 @@ export default async function PracticePage() {
             const recommended = !!weakest && s.focusSkills.includes(weakest.key);
             const done = sessions.filter((x) => x.scenarioId === s.id && x.status === "completed" && x.report);
             const best = done.length ? Math.max(...done.map((x) => x.report!.scores.overall)) : null;
-            const { glow } = scenarioTone(s.id);
             return (
               <Card
                 key={s.id}
@@ -56,7 +55,7 @@ export default async function PracticePage() {
               >
                 <div
                   className="relative h-44 overflow-hidden border-b border-ink/[0.06] p-5"
-                  style={{ background: `radial-gradient(ellipse 80% 100% at 85% 0%, ${glow}33, transparent 65%), radial-gradient(ellipse 60% 80% at 0% 100%, ${glow}1a, transparent 70%), var(--surface)` }}
+                  style={{ background: "var(--surface)" }}
                 >
                   <div className="bg-dots absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
                   <div className="relative flex items-start justify-between">
