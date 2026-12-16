@@ -92,12 +92,12 @@ const features = [
         <p className="mt-1.5 text-[13.5px]">I have been working here for two years.</p>
         <div className="mt-6 grid grid-cols-4 gap-2 text-center">
           {[["S", true], ["T", true], ["A", true], ["R", false]].map(([l, ok]) => (
-            <div key={l as string} className={cn("rounded-md border py-2.5 font-mono text-[13px]", ok ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-400" : "border-amber-600/30 bg-amber-500/10 text-amber-300")}>
+            <div key={l as string} className={cn("rounded-md border py-2.5 font-mono text-[13px]", ok ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400" : "border-amber-600/30 bg-amber-500/10 text-amber-600 dark:text-amber-300")}>
               {l as string}
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[12px] text-amber-300">Missing: finish with the result and a number.</p>
+        <p className="mt-3 text-[12px] text-amber-600 dark:text-amber-300">Missing: finish with the result and a number.</p>
       </Panel>
     ),
   },
@@ -116,7 +116,7 @@ const features = [
         <ArrowRight className="size-5 text-muted-foreground" />
         <div className="flex-1 rounded-md border border-emerald-600/30 bg-emerald-500/8 p-4">
           <p className="text-[12px] text-muted-foreground">Retry</p>
-          <p className="display mt-1 text-4xl text-emerald-400">81</p>
+          <p className="display mt-1 text-4xl text-emerald-600 dark:text-emerald-400">81</p>
         </div>
       </Panel>
     ),
@@ -181,7 +181,7 @@ export function ReportPreview() {
                 <p className="text-[12px] text-muted-foreground">Job interview · 6 min 12 s</p>
                 <p className="mt-1 font-heading text-2xl font-medium tracking-tight">Overall 72</p>
               </div>
-              <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-400">+9 since last call</span>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">+9 since last call</span>
             </div>
             <div className="flex flex-col gap-3 px-5 py-4">
               {scores.map((s) => (

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { ReportPending } from "./report-pending";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default async function SessionReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,12 +40,15 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   return (
     <div className="relative isolate flex min-h-screen flex-col">
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px]" />
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#08090a]/70 backdrop-blur-xl">
+      <header className="sticky top-0 z-20 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between px-4 md:px-6">
           <Logo />
-          <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
-            <ArrowLeft data-icon="inline-start" /> Dashboard
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+              <ArrowLeft data-icon="inline-start" /> Dashboard
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-10 md:px-6">
@@ -107,7 +111,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
   if (language?.status !== "ready") {
     return (
       <Card className="panel-glow mt-6 gap-2 p-6">
-        <p className="flex items-center gap-2 text-[12.5px] font-medium text-[#a8a7ff]"><Gauge className="size-4" /> Level check</p>
+        <p className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text"><Gauge className="size-4" /> Level check</p>
         <p className="text-[18px] font-semibold">
           {language?.status === "skipped"
             ? "We need a bit more speech to estimate your level"
@@ -128,7 +132,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
     <Card className="panel-glow mt-6 gap-0 p-0">
       <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
         <div>
-          <p className="flex items-center gap-2 text-[12.5px] font-medium text-[#a8a7ff]"><Gauge className="size-4" /> Your English level</p>
+          <p className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text"><Gauge className="size-4" /> Your English level</p>
           <p className="title mt-3 text-[32px]">
             {language.level} <span className="text-[var(--text-3)]">· {CEFR[language.level]}</span>
           </p>
@@ -142,10 +146,10 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
           <Link href="/dashboard/settings" className={cn(buttonVariants({ variant: "ghost" }), "btn-quiet")}>Level settings</Link>
         </div>
       </div>
-      <div className="grid grid-cols-6 gap-2 border-t border-white/[0.06] px-6 py-5 md:px-8">
+      <div className="grid grid-cols-6 gap-2 border-t border-ink/[0.06] px-6 py-5 md:px-8">
         {CEFR_ORDER.map((l, i) => (
           <div key={l}>
-            <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-white/[0.07]")} />
+            <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-ink/[0.07]")} />
             <p className={cn("mt-2 text-[11.5px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>{l}</p>
           </div>
         ))}
@@ -154,7 +158,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
   );
 }
 
-const tone = (n: number) => (n >= 80 ? "text-emerald-400" : n >= 60 ? "text-amber-300" : "text-[#eb5757]");
+const tone = (n: number) => (n >= 80 ? "text-emerald-600 dark:text-emerald-400" : n >= 60 ? "text-amber-600 dark:text-amber-300" : "text-[#eb5757]");
 const fmt = (sec: number) => (sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`);
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
@@ -193,7 +197,7 @@ function ReportView({
   const sameScore = strongest && weakest && scores[strongest.key] === scores[weakest.key];
 
   const notReady = (what: string) => (
-    <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-[13px] text-[var(--text-3)]">
+    <p className="rounded-xl border border-dashed border-ink/10 p-6 text-center text-[13px] text-[var(--text-3)]">
       {lang?.status === "pending" ? `${what} will appear when your coach finishes checking your English.` : `${what} needs the English check above.`}
     </p>
   );
@@ -220,7 +224,7 @@ function ReportView({
             </p>
           )}
           <div className="mt-5 flex flex-wrap gap-2">
-            {ready && <span className="chip border-[#7170ff]/40 bg-[#7170ff]/10 text-[#c4c3ff]">{ready.level} · {CEFR[ready.level]}</span>}
+            {ready && <span className="chip border-[#7170ff]/40 bg-[#7170ff]/10 text-brand-text-2">{ready.level} · {CEFR[ready.level]}</span>}
             <span className="chip">{fmt(m.speakingTimeSec)} speaking</span>
             {hintsUsed > 0 && (
               <span className="chip"><LifeBuoy className="size-3" /> {hintsUsed} hint{hintsUsed === 1 ? "" : "s"} used</span>
@@ -235,10 +239,10 @@ function ReportView({
 
       <Card className="mt-8 grid grid-cols-2 gap-0 p-0 sm:grid-cols-3 lg:grid-cols-6">
         {stats.map((s, i) => (
-          <div key={s.label} className={cn("border-white/[0.06] p-4", i > 0 && "border-l", i % 2 === 0 && "max-sm:border-l-0", i >= 2 && "max-sm:border-t", i % 3 === 0 && "sm:max-lg:border-l-0", i >= 3 && "sm:max-lg:border-t")}>
+          <div key={s.label} className={cn("border-ink/[0.06] p-4", i > 0 && "border-l", i % 2 === 0 && "max-sm:border-l-0", i >= 2 && "max-sm:border-t", i % 3 === 0 && "sm:max-lg:border-l-0", i >= 3 && "sm:max-lg:border-t")}>
             <p className="text-[11.5px] text-[var(--text-4)]">{s.label}</p>
             <p className="mt-1.5 text-[22px] leading-none font-semibold tracking-[-0.03em] tabular-nums">{s.value}</p>
-            {s.note && <p className={cn("mt-1.5 text-[11px]", s.note === "In range" ? "text-emerald-400" : "text-amber-300")}>{s.note}</p>}
+            {s.note && <p className={cn("mt-1.5 text-[11px]", s.note === "In range" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-300")}>{s.note}</p>}
           </div>
         ))}
       </Card>
@@ -261,7 +265,7 @@ function ReportView({
                     <p className="flex items-center gap-1.5 text-[13px] font-medium">
                       {label}
                       {tag && (
-                        <span className={cn("rounded px-1 py-px text-[9.5px] font-semibold tracking-wide uppercase", tag === "Focus" ? "bg-[#eb5757]/15 text-[#ff9b9b]" : "bg-emerald-400/15 text-emerald-300")}>{tag}</span>
+                        <span className={cn("rounded px-1 py-px text-[9.5px] font-semibold tracking-wide uppercase", tag === "Focus" ? "bg-[#eb5757]/15 text-danger-text" : "bg-emerald-400/15 text-emerald-600 dark:text-emerald-300")}>{tag}</span>
                       )}
                     </p>
                     <p className="text-[11.5px] text-[var(--text-4)]">{(language && v === null && languageHint) || hint}</p>
@@ -287,7 +291,7 @@ function ReportView({
                 </div>
               </div>
               <p dir="auto" className="text-[14px] leading-relaxed text-[var(--text-2)]">{ready.summary}</p>
-              <div className="rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]">
+              <div className="rounded-xl bg-ink/[0.03] p-3.5 ring-1 ring-ink/[0.06]">
                 <p className="text-[11px] font-semibold tracking-[0.08em] text-[var(--text-4)] uppercase">Structure tip</p>
                 <p dir="auto" className="mt-1 text-[13px] leading-relaxed text-[var(--text-2)]">{ready.structureFeedback}</p>
               </div>
@@ -295,12 +299,12 @@ function ReportView({
           )}
           <Card className="flex-1 gap-4 p-6">
             <h2 className="flex items-center gap-2 text-[14px] font-semibold">
-              <Lightbulb className="size-4 text-[#a8a7ff]" /> Practise next
+              <Lightbulb className="size-4 text-brand-text" /> Practise next
             </h2>
             <ol className="flex flex-col gap-3.5 text-[13.5px] leading-relaxed text-[var(--text-2)]">
               {report.practiseNext.map((tip, i) => (
                 <li key={tip} className="flex gap-3">
-                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#7170ff]/40 to-[#7170ff]/15 text-[10.5px] font-semibold text-[#d4d3ff] ring-1 ring-[#7170ff]/40">{i + 1}</span>
+                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#7170ff]/40 to-[#7170ff]/15 text-[10.5px] font-semibold text-brand-text-3 ring-1 ring-[#7170ff]/40">{i + 1}</span>
                   <span>{tip}</span>
                 </li>
               ))}
@@ -312,13 +316,13 @@ function ReportView({
       <section className="mt-6">
         {lang?.status === "pending" && <LanguagePending sessionId={sessionId} startedAt={lang.startedAt} />}
         {lang?.status === "failed" && <RetryAnalysis sessionId={sessionId} message="The English check didn't finish." />}
-        {lang?.status === "skipped" && <p className="rounded-xl border border-dashed border-white/10 p-5 text-[13px] text-[var(--text-3)]">{lang.reason}</p>}
+        {lang?.status === "skipped" && <p className="rounded-xl border border-dashed border-ink/10 p-5 text-[13px] text-[var(--text-3)]">{lang.reason}</p>}
         {lang === undefined && <RetryAnalysis sessionId={sessionId} message="This call was scored before grammar feedback existed." />}
       </section>
 
       <Card className="mt-6 gap-0 p-0">
         <Tabs defaultValue="fixes">
-          <div className="flex flex-col gap-4 border-b border-white/[0.06] p-6 pb-5">
+          <div className="flex flex-col gap-4 border-b border-ink/[0.06] p-6 pb-5">
             <div>
               <h2 className="text-[14px] font-semibold">Learn from this call</h2>
               <p className="mt-1 text-[12.5px] text-[var(--text-3)]">Fix your mistakes, hear better answers and practise them out loud.</p>
@@ -340,7 +344,7 @@ function ReportView({
               {pronunciation ? (
                 <Pronunciation items={pronunciation} />
               ) : (
-                <p className="rounded-xl border border-dashed border-white/10 p-6 text-center text-[13px] text-[var(--text-3)]">
+                <p className="rounded-xl border border-dashed border-ink/10 p-6 text-center text-[13px] text-[var(--text-3)]">
                   Pronunciation feedback is available for calls made from now on.
                 </p>
               )}
@@ -358,7 +362,7 @@ function ReportView({
                     <VoiceOrb size={22} rings={false} className="mt-5 shrink-0" />
                     <div className="flex flex-col gap-1">
                       <span className="text-[11px] tabular-nums text-[var(--text-4)]">Coach · {clock(t.start)}</span>
-                      <p className="max-w-[80%] rounded-2xl rounded-tl-md bg-white/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-white/[0.07]">{t.text}</p>
+                      <p className="max-w-[80%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">{t.text}</p>
                     </div>
                   </div>
                 ),
@@ -376,10 +380,10 @@ function ReportView({
           </div>
           <div className="flex flex-wrap gap-2">
             {fillers.map(([w, n]) => (
-              <span key={w} className="chip text-[12.5px]">&ldquo;{w}&rdquo; <span className="rounded-full bg-amber-300/15 px-1.5 text-[11px] font-semibold text-amber-300 tabular-nums">×{n}</span></span>
+              <span key={w} className="chip text-[12.5px]">&ldquo;{w}&rdquo; <span className="rounded-full bg-amber-300/15 px-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300 tabular-nums">×{n}</span></span>
             ))}
             {hedges.map(([w, n]) => (
-              <span key={w} className="chip text-[12.5px]">&ldquo;{w}&rdquo; <span className="rounded-full bg-[#7170ff]/20 px-1.5 text-[11px] font-semibold text-[#c4c3ff] tabular-nums">×{n} hedge</span></span>
+              <span key={w} className="chip text-[12.5px]">&ldquo;{w}&rdquo; <span className="rounded-full bg-[#7170ff]/20 px-1.5 text-[11px] font-semibold text-brand-text-2 tabular-nums">×{n} hedge</span></span>
             ))}
           </div>
         </Card>
@@ -389,5 +393,5 @@ function ReportView({
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="ml-1 rounded-full bg-white/[0.07] px-1.5 text-[10.5px] tabular-nums text-[var(--text-3)]">{n}</span>;
+  return <span className="ml-1 rounded-full bg-ink/[0.07] px-1.5 text-[10.5px] tabular-nums text-[var(--text-3)]">{n}</span>;
 }

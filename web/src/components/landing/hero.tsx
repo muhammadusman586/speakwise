@@ -38,7 +38,7 @@ function Line({ who, children, you }: { who: string; children: React.ReactNode; 
       <span
         className={cn(
           "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-          you ? "bg-[#e6e6e7] text-[#08090a]" : "bg-[#7170ff]/20 text-[#a8a7ff] ring-1 ring-[#7170ff]/30",
+          you ? "bg-primary text-primary-foreground" : "bg-[#7170ff]/20 text-brand-text ring-1 ring-[#7170ff]/30",
         )}
       >
         {who[0]}
@@ -51,17 +51,17 @@ function Line({ who, children, you }: { who: string; children: React.ReactNode; 
   );
 }
 
-const filler = "rounded-[4px] bg-amber-400/15 px-1 text-amber-300 ring-1 ring-amber-400/25";
+const filler = "rounded-[4px] bg-amber-400/15 px-1 text-amber-600 dark:text-amber-300 ring-1 ring-amber-400/25";
 
 function ProductShot() {
   return (
     <div className="product-frame p-[7px]">
-      <div className="overflow-hidden rounded-[10px] border border-white/[0.06] bg-[#0b0c0d]">
-        <div className="flex h-11 items-center justify-between border-b border-white/[0.06] px-4">
+      <div className="overflow-hidden rounded-[10px] border border-ink/[0.06] bg-surface">
+        <div className="flex h-11 items-center justify-between border-b border-ink/[0.06] px-4">
           <div className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-white/10" />
-            <span className="size-2.5 rounded-full bg-white/10" />
-            <span className="size-2.5 rounded-full bg-white/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" />
           </div>
           <p className="text-[12.5px] text-[var(--text-3)]">
             Mock interview <span className="mx-1.5 text-[var(--text-4)]">/</span>
@@ -73,7 +73,7 @@ function ProductShot() {
         </div>
 
         <div className="grid md:grid-cols-[1fr_1.15fr]">
-          <div className="relative flex flex-col items-center justify-center gap-5 border-white/[0.06] px-6 py-10 md:border-r">
+          <div className="relative flex flex-col items-center justify-center gap-5 border-ink/[0.06] px-6 py-10 md:border-r">
             <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_70%)]" />
             <div className="relative"><Orb /></div>
             <div className="relative text-center">
@@ -82,10 +82,10 @@ function ProductShot() {
             </div>
             <div className="relative w-full max-w-[260px]"><Waveform /></div>
             <div className="relative flex gap-2">
-              <span className="flex size-9 items-center justify-center rounded-full bg-white/[0.06] ring-1 ring-white/10">
+              <span className="flex size-9 items-center justify-center rounded-full bg-ink/[0.06] ring-1 ring-ink/10">
                 <Mic className="size-4 text-[var(--text-2)]" />
               </span>
-              <span className="flex h-9 items-center gap-2 rounded-full bg-[#eb5757]/15 px-4 text-[13px] font-medium text-[#ff8a8a] ring-1 ring-[#eb5757]/30">
+              <span className="flex h-9 items-center gap-2 rounded-full bg-[#eb5757]/15 px-4 text-[13px] font-medium text-danger-text ring-1 ring-[#eb5757]/30">
                 <PhoneOff className="size-3.5" /> End call
               </span>
             </div>
@@ -99,19 +99,19 @@ function ProductShot() {
                 down on a Friday evening and I…
               </Line>
               <div className="ml-9 flex items-start gap-2.5 rounded-lg border border-[#7170ff]/25 bg-[#7170ff]/[0.07] p-3">
-                <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[#a8a7ff]" />
+                <Sparkles className="mt-0.5 size-3.5 shrink-0 text-brand-text" />
                 <p className="text-[13px] leading-relaxed text-[var(--text-2)]">
                   Strong start. Drop “basically” and lead with the result: <span className="text-foreground">“I restored checkout in 40 minutes.”</span>
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-3 border-t border-white/[0.06]">
+            <div className="grid grid-cols-3 border-t border-ink/[0.06]">
               {[
-                { label: "Pace", value: "148", unit: "wpm", note: "In range", tone: "text-emerald-400", bar: 72, c: "bg-emerald-400" },
-                { label: "Fillers", value: "6", unit: "so far", note: "Watch it", tone: "text-amber-300", bar: 45, c: "bg-amber-300" },
-                { label: "Clarity", value: "92", unit: "%", note: "Strong", tone: "text-emerald-400", bar: 92, c: "bg-emerald-400" },
+                { label: "Pace", value: "148", unit: "wpm", note: "In range", tone: "text-emerald-600 dark:text-emerald-400", bar: 72, c: "bg-emerald-400" },
+                { label: "Fillers", value: "6", unit: "so far", note: "Watch it", tone: "text-amber-600 dark:text-amber-300", bar: 45, c: "bg-amber-300" },
+                { label: "Clarity", value: "92", unit: "%", note: "Strong", tone: "text-emerald-600 dark:text-emerald-400", bar: 92, c: "bg-emerald-400" },
               ].map((m, i) => (
-                <div key={m.label} className={cn("px-5 py-4", i > 0 && "border-l border-white/[0.06]")}>
+                <div key={m.label} className={cn("px-5 py-4", i > 0 && "border-l border-ink/[0.06]")}>
                   <div className="flex items-center justify-between">
                     <p className="text-[12px] text-[var(--text-3)]">{m.label}</p>
                     <p className={cn("text-[11px]", m.tone)}>{m.note}</p>
@@ -120,7 +120,7 @@ function ProductShot() {
                     {m.value}
                     <span className="ml-1 text-[12px] font-normal tracking-normal text-[var(--text-4)]">{m.unit}</span>
                   </p>
-                  <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/[0.06]">
+                  <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-ink/[0.06]">
                     <div className={cn("h-full rounded-full", m.c)} style={{ width: `${m.bar}%` }} />
                   </div>
                 </div>
@@ -141,9 +141,9 @@ export function Hero() {
       <Container className="flex flex-col items-center text-center">
         <Link
           href="#features"
-          className="animate-rise flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] backdrop-blur transition-colors hover:border-white/20"
+          className="animate-rise flex items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] backdrop-blur transition-colors hover:border-ink/20"
         >
-          <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11.5px] font-medium text-[#a8a7ff]">New</span>
+          <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11.5px] font-medium text-brand-text">New</span>
           Live feedback while you speak
           <ArrowRight className="size-3.5 text-[var(--text-3)]" />
         </Link>

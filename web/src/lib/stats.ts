@@ -96,4 +96,4 @@ export type DashboardStats = ReturnType<typeof dashboardStats>;
 
 export const scoreBarTone = (n: number | null) =>
   n === null ? "" : n >= 80 ? "[&_[data-slot=progress-indicator]]:bg-emerald-500" : n >= 60 ? "[&_[data-slot=progress-indicator]]:bg-amber-500" : "[&_[data-slot=progress-indicator]]:bg-[#eb5757]";
-export const scoreTone = (n: number) => (n >= 80 ? "text-emerald-400" : n >= 60 ? "text-amber-300" : "text-[#eb5757]");
+export const scoreTone = (n: number) => (n >= 80 ? "text-emerald-600 dark:text-emerald-400" : n >= 60 ? "text-amber-600 dark:text-amber-300" : "text-[#eb5757]");

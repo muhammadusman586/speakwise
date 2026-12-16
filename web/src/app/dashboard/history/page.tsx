@@ -45,7 +45,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
         <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4">
           {tiles.map((t, i) => (
-            <div key={t.label} className={cn("p-5", i % 2 === 1 && "border-l border-white/[0.06]", i >= 2 && "border-t border-white/[0.06] lg:border-t-0", i === 2 && "lg:border-l")}>
+            <div key={t.label} className={cn("p-5", i % 2 === 1 && "border-l border-ink/[0.06]", i >= 2 && "border-t border-ink/[0.06] lg:border-t-0", i === 2 && "lg:border-l")}>
               <p className="text-[12px] text-[var(--text-3)]">{t.label}</p>
               <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.035em] tabular-nums">{t.value}</p>
               <p className="mt-2 text-[11.5px] text-[var(--text-4)]">{t.note}</p>
@@ -54,9 +54,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         </Card>
 
         <Card className="gap-0 p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/[0.06] px-4 py-3">
             <h3 className="text-[14px] font-semibold">Every call</h3>
-            <nav className="flex gap-0.5 rounded-[10px] bg-white/[0.04] p-[3px] ring-1 ring-white/[0.06]" aria-label="Filter calls">
+            <nav className="flex gap-0.5 rounded-[10px] bg-ink/[0.04] p-[3px] ring-1 ring-ink/[0.06]" aria-label="Filter calls">
               {filters.map((f) => (
                 <Link
                   key={f.id}
@@ -64,7 +64,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                   aria-current={show === f.id ? "page" : undefined}
                   className={cn(
                     "flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] text-[var(--text-3)] transition-colors hover:text-foreground",
-                    show === f.id && "bg-white/[0.08] text-foreground shadow-[inset_0_1px_0_#ffffff14]",
+                    show === f.id && "bg-ink/[0.08] text-foreground shadow-[inset_0_1px_0_#ffffff14]",
                   )}
                 >
                   {f.label} <span className="text-[11px] tabular-nums text-[var(--text-4)]">{counts[f.id]}</span>

@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { Logo } from "./logo";
 import { AuthButtons } from "./auth-buttons";
 import { Container } from "./frame";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -19,7 +20,7 @@ const links = [
 
 export function Announcement() {
   return (
-    <div className="border-b border-white/[0.06] bg-[#050506]">
+    <div className="border-b border-ink/[0.06] bg-deep">
       <Container className="flex h-10 items-center justify-between text-[13px]">
         <p className="truncate">
           <span className="font-medium text-foreground">Three free practice calls every month</span>
@@ -35,7 +36,7 @@ export function Announcement() {
 
 export function Navbar() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#08090a]/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
       <Container className="flex h-16 items-center justify-between">
         <Logo />
         <nav className="hidden items-center gap-1 md:flex">
@@ -46,6 +47,7 @@ export function Navbar() {
           ))}
         </nav>
         <div className="hidden items-center gap-2 md:flex">
+          <ThemeToggle />
           <AuthButtons />
         </div>
         <Sheet>
@@ -63,6 +65,7 @@ export function Navbar() {
               ))}
             </nav>
             <div className="mt-auto flex flex-col gap-2">
+              <ThemeToggle className="self-start" />
               <AuthButtons stacked />
             </div>
           </SheetContent>

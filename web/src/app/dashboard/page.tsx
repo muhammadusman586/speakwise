@@ -27,7 +27,7 @@ function Delta({ value, lowerIsBetter = false, suffix = "" }: { value: number | 
   if (value === null || value === 0) return <span className="text-[var(--text-3)]">No change</span>;
   const good = lowerIsBetter ? value < 0 : value > 0;
   return (
-    <span className={cn("rounded-full px-1.5 py-0.5 text-[11.5px] font-medium", good ? "bg-emerald-400/10 text-emerald-400" : "bg-[#eb5757]/10 text-[#ff8a8a]")}>
+    <span className={cn("rounded-full px-1.5 py-0.5 text-[11.5px] font-medium", good ? "bg-emerald-400/10 text-emerald-600 dark:text-emerald-400" : "bg-[#eb5757]/10 text-danger-text")}>
       {value > 0 ? "▲" : "▼"} {Math.abs(value)}
       {suffix} {good ? "better" : "worse"}
     </span>
@@ -88,9 +88,9 @@ export default async function OverviewPage() {
                 {level && (
                   <Link
                     href="/dashboard/settings"
-                    className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pr-3 pl-1 text-[12.5px] text-[var(--text-2)] transition-colors hover:border-white/20"
+                    className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[12.5px] text-[var(--text-2)] transition-colors hover:border-ink/20"
                   >
-                    <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11px] font-semibold text-[#a8a7ff]">{level.id}</span>
+                    <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11px] font-semibold text-brand-text">{level.id}</span>
                     <span className="font-medium text-foreground">{level.name}</span>
                     <span className="hidden truncate text-[var(--text-3)] sm:inline">· {level.coach}</span>
                   </Link>
@@ -122,7 +122,7 @@ export default async function OverviewPage() {
                 <Delta value={s.scoreChange} suffix=" pts" />
               )}
             </div>
-            <div className="grid w-full grid-cols-2 divide-x divide-white/[0.06] border-t border-white/[0.06] pt-4 text-left">
+            <div className="grid w-full grid-cols-2 divide-x divide-ink/[0.06] border-t border-ink/[0.06] pt-4 text-left">
               <div className="pr-4">
                 <p className="text-[11.5px] text-[var(--text-4)]">Average</p>
                 <p className="text-[18px] font-semibold tabular-nums">{s.avgScore ?? "—"}</p>
@@ -143,7 +143,7 @@ export default async function OverviewPage() {
             value={s.speakingSec < 60 ? String(s.speakingSec) : String(s.speakingMin)}
             unit={s.speakingSec < 60 ? "sec" : "min"}
             foot="Time you spent talking"
-            className="border-l border-white/[0.06]"
+            className="border-l border-ink/[0.06]"
           />
           <Stat
             icon={Gauge}
@@ -151,14 +151,14 @@ export default async function OverviewPage() {
             value={s.wpm ? String(s.wpm) : "—"}
             unit="wpm"
             foot={s.wpm ? (s.wpm > 160 ? "A bit fast. Aim 120–160" : s.wpm < 120 ? "A bit slow. Aim 120–160" : "In range") : "Aim 120–160"}
-            className="border-t border-white/[0.06] lg:border-t-0 lg:border-l"
+            className="border-t border-ink/[0.06] lg:border-t-0 lg:border-l"
           />
           <Stat
             icon={MessageSquareWarning}
             label="Fillers per minute"
             value={s.fillersPerMin !== null ? String(s.fillersPerMin) : "—"}
             foot="Lower is better. Aim under 2"
-            className="border-t border-l border-white/[0.06] lg:border-t-0"
+            className="border-t border-l border-ink/[0.06] lg:border-t-0"
           />
         </Card>
 
@@ -173,7 +173,7 @@ export default async function OverviewPage() {
               </CardDescription>
               {hasData && (
                 <CardAction className="flex gap-3 text-[11.5px] text-[var(--text-3)]">
-                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#a8a7ff] shadow-[0_0_6px_#7170ff]" />Overall</span>
+                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-text shadow-[0_0_6px_#7170ff]" />Overall</span>
                   <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#4ea7fc]" />Fluency</span>
                 </CardAction>
               )}
@@ -182,7 +182,7 @@ export default async function OverviewPage() {
               {hasData ? (
                 <ScoreChart data={s.trend} />
               ) : (
-                <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/10 text-center">
+                <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink/10 text-center">
                   <AudioLines className="size-8 text-[var(--text-4)]" />
                   <p className="max-w-xs text-sm text-[var(--text-3)]">Your progress chart appears after your first call.</p>
                   {scenarios[0] && <StartButton scenarioId={scenarios[0].id} label="Start a 5-minute call" size="default" className="w-auto" />}
@@ -205,7 +205,7 @@ export default async function OverviewPage() {
                     <span className={cn("text-[var(--text-2)]", s.weakest?.key === k.key && "font-medium text-foreground")}>{k.label}</span>
                     <span className="flex items-baseline gap-2 tabular-nums">
                       {k.change !== null && k.change !== 0 && (
-                        <span className={cn("text-[11px]", k.change > 0 ? "text-emerald-400" : "text-[#ff8a8a]")}>
+                        <span className={cn("text-[11px]", k.change > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-danger-text")}>
                           {k.change > 0 ? "▲" : "▼"}{Math.abs(k.change)}
                         </span>
                       )}
@@ -224,7 +224,7 @@ export default async function OverviewPage() {
         <section className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           <Card className="panel-glow" data-name="focus">
             <CardHeader>
-              <CardDescription className="flex items-center gap-2 text-[12.5px] font-medium text-[#a8a7ff]">
+              <CardDescription className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text">
                 <Sparkles className="size-3.5" /> Focus next
               </CardDescription>
               <CardTitle className="text-[16px] font-semibold">{s.weakest ? `Work on your ${s.weakest.label.toLowerCase()}` : "Do your first call"}</CardTitle>
@@ -235,7 +235,7 @@ export default async function OverviewPage() {
                   .slice(0, 3)
                   .map((tip, i) => (
                     <li key={tip} className="flex gap-3">
-                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[10.5px] font-semibold text-[var(--text-2)] ring-1 ring-white/10">
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-[10.5px] font-semibold text-[var(--text-2)] ring-1 ring-ink/10">
                         {i + 1}
                       </span>
                       <span>{tip}</span>
@@ -265,9 +265,9 @@ export default async function OverviewPage() {
                   ))}
                 </ul>
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 py-8 text-center">
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink/10 py-8 text-center">
                   <span className="flex size-9 items-center justify-center rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/25">
-                    <Gauge className="size-4 text-emerald-400" />
+                    <Gauge className="size-4 text-emerald-600 dark:text-emerald-400" />
                   </span>
                   <p className="text-[13px] text-[var(--text-3)]">{hasData ? "No filler words so far. Nice." : "Shows up after your first call."}</p>
                 </div>
@@ -282,7 +282,7 @@ export default async function OverviewPage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-1.5">
               {scenarios.map((sc) => (
-                <div key={sc.id} className="group flex items-center gap-3 rounded-lg p-2 -mx-2 transition-colors hover:bg-white/[0.03]">
+                <div key={sc.id} className="group flex items-center gap-3 rounded-lg p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
                   <ScenarioIcon id={sc.id} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium">{sc.title}</p>
@@ -300,7 +300,7 @@ export default async function OverviewPage() {
             <CardTitle className="text-[14px] font-semibold">Recent sessions</CardTitle>
             <CardDescription className="text-[12.5px] text-[var(--text-3)]">
               {sessions.length ? "Open a call to see its full report." : "Nothing here yet."}
-              {s.unfinished > 0 && <span className="ml-2 rounded-full border border-white/10 px-2 py-0.5 text-[11px]">{s.unfinished} unfinished</span>}
+              {s.unfinished > 0 && <span className="ml-2 rounded-full border border-ink/10 px-2 py-0.5 text-[11px]">{s.unfinished} unfinished</span>}
             </CardDescription>
             <CardAction>
               <Link href="/dashboard/history" className="flex items-center gap-1 text-[12.5px] text-[var(--text-3)] hover:text-foreground">

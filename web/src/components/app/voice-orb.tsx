@@ -29,7 +29,7 @@ export function ScoreRing({ value, size = 148, label }: { value: number | null; 
             <stop offset="100%" stopColor="#a8a7ff" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ffffff0f" strokeWidth={7} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={7} />
         <circle
           cx={size / 2}
           cy={size / 2}

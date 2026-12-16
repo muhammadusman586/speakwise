@@ -9,7 +9,7 @@ export function PageFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function Divider() {
-  return <div aria-hidden className="mx-auto h-px w-full max-w-[1200px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />;
+  return <div aria-hidden className="mx-auto h-px w-full max-w-[1200px] bg-gradient-to-r from-transparent via-ink/10 to-transparent" />;
 }
 
 export function DotMark({ className }: { className?: string }) {

@@ -5,7 +5,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import type { DashboardStats } from "@/lib/stats";
 
 const config = {
-  overall: { label: "Overall", color: "#a8a7ff" },
+  overall: { label: "Overall", color: "var(--brand-text)" },
   fluency: { label: "Fluency", color: "#4ea7fc" },
 } satisfies ChartConfig;
 
@@ -30,17 +30,17 @@ export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
             </feMerge>
           </filter>
         </defs>
-        <CartesianGrid vertical={false} stroke="#ffffff0a" />
-        <XAxis dataKey="session" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(n) => `#${n}`} tick={{ fill: "#62666d", fontSize: 11 }} />
-        <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} width={36} tick={{ fill: "#62666d", fontSize: 11 }} />
+        <CartesianGrid vertical={false} stroke="var(--grid)" />
+        <XAxis dataKey="session" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(n) => `#${n}`} tick={{ fill: "var(--text-4)", fontSize: 11 }} />
+        <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickLine={false} axisLine={false} width={36} tick={{ fill: "var(--text-4)", fontSize: 11 }} />
         <ReferenceLine
           y={80}
-          stroke="#ffffff26"
+          stroke="var(--grid-strong)"
           strokeDasharray="4 4"
-          label={{ value: "Goal 80", position: "insideTopRight", fontSize: 11, fill: "#8a8f98" }}
+          label={{ value: "Goal 80", position: "insideTopRight", fontSize: 11, fill: "var(--text-3)" }}
         />
         <ChartTooltip
-          cursor={{ stroke: "#ffffff1a" }}
+          cursor={{ stroke: "var(--grid-strong)" }}
           content={
             <ChartTooltipContent
               labelFormatter={(_, payload) => {
@@ -51,7 +51,7 @@ export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
           }
         />
         <Area dataKey="fluency" type="monotone" stroke="var(--color-fluency)" fill="none" strokeWidth={1.5} strokeOpacity={0.7} strokeDasharray="4 3" dot={false} />
-        <Area dataKey="overall" type="monotone" stroke="var(--color-overall)" fill="url(#fill-overall)" strokeWidth={2.5} filter="url(#line-glow)" dot={{ r: 3.5, fill: "#0f1011", stroke: "#a8a7ff", strokeWidth: 2 }} activeDot={{ r: 5, fill: "#a8a7ff", stroke: "#0f1011" }} />
+        <Area dataKey="overall" type="monotone" stroke="var(--color-overall)" fill="url(#fill-overall)" strokeWidth={2.5} filter="url(#line-glow)" dot={{ r: 3.5, fill: "var(--surface-2)", stroke: "var(--brand-text)", strokeWidth: 2 }} activeDot={{ r: 5, fill: "#a8a7ff", stroke: "#0f1011" }} />
       </AreaChart>
     </ChartContainer>
   );

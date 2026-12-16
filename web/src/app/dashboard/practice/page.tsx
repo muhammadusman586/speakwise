@@ -36,7 +36,7 @@ export default async function PracticePage() {
           </div>
           {weakest && (
             <span className="chip">
-              <Target className="size-3.5 text-[#a8a7ff]" /> Working on <span className="font-medium text-foreground">{weakest.label.toLowerCase()}</span>
+              <Target className="size-3.5 text-brand-text" /> Working on <span className="font-medium text-foreground">{weakest.label.toLowerCase()}</span>
             </span>
           )}
         </div>
@@ -55,14 +55,14 @@ export default async function PracticePage() {
                 className={cn("group relative gap-0 overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-0.5", recommended && "!shadow-[inset_0_1px_0_#ffffff14,0_0_0_1px_#7170ff55,0_0_40px_-12px_#7170ff99]")}
               >
                 <div
-                  className="relative h-44 overflow-hidden border-b border-white/[0.06] p-5"
-                  style={{ background: `radial-gradient(ellipse 80% 100% at 85% 0%, ${glow}33, transparent 65%), radial-gradient(ellipse 60% 80% at 0% 100%, ${glow}1a, transparent 70%), #0b0c0d` }}
+                  className="relative h-44 overflow-hidden border-b border-ink/[0.06] p-5"
+                  style={{ background: `radial-gradient(ellipse 80% 100% at 85% 0%, ${glow}33, transparent 65%), radial-gradient(ellipse 60% 80% at 0% 100%, ${glow}1a, transparent 70%), var(--surface)` }}
                 >
                   <div className="bg-dots absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
                   <div className="relative flex items-start justify-between">
                     <ScenarioIcon id={s.id} className="size-11 rounded-xl [&_svg]:size-5" />
                     {recommended && (
-                      <span className="flex items-center gap-1 rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11px] font-medium text-[#c4c3ff] ring-1 ring-[#7170ff]/40">
+                      <span className="flex items-center gap-1 rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11px] font-medium text-brand-text-2 ring-1 ring-[#7170ff]/40">
                         <Sparkles className="size-3" /> Recommended
                       </span>
                     )}
@@ -81,10 +81,10 @@ export default async function PracticePage() {
                   <div className="flex flex-wrap gap-1.5">
                     <span className="chip"><Clock className="size-3" /> ~{s.defaultDurationMin} min</span>
                     {s.focusSkills.map((k) => (
-                      <span key={k} className={cn("chip", weakest?.key === k && "border-[#7170ff]/40 bg-[#7170ff]/10 text-[#c4c3ff]")}>{cap(k)}</span>
+                      <span key={k} className={cn("chip", weakest?.key === k && "border-[#7170ff]/40 bg-[#7170ff]/10 text-brand-text-2")}>{cap(k)}</span>
                     ))}
                   </div>
-                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                  <div className="mt-auto flex items-center justify-between gap-3 border-t border-ink/[0.06] pt-4">
                     <p className="text-[12px] text-[var(--text-4)]">
                       {done.length ? (
                         <>
@@ -103,7 +103,7 @@ export default async function PracticePage() {
         </section>
 
         {placement && (
-          <Card className="relative flex-row flex-wrap items-center gap-5 overflow-hidden p-5 md:p-6" style={{ background: "radial-gradient(ellipse 50% 120% at 0% 50%, #2dd4bf1f, transparent 70%), linear-gradient(180deg,#ffffff08,#ffffff02), #0f1011" }}>
+          <Card className="relative flex-row flex-wrap items-center gap-5 overflow-hidden p-5 md:p-6" style={{ background: "radial-gradient(ellipse 50% 120% at 0% 50%, #2dd4bf1f, transparent 70%), var(--card-fill)" }}>
             <ScenarioIcon id={PLACEMENT_ID} className="size-11 rounded-xl [&_svg]:size-5" />
             <div className="min-w-0 flex-1">
               <h3 className="text-[15px] font-semibold">{profile?.englishLevel ? "Check your level again" : "Not sure of your level?"}</h3>

@@ -58,7 +58,7 @@ export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCo
                     isActive={pathname === item.href}
                     tooltip={item.label}
                     render={<Link href={item.href} />}
-                    className="h-8 text-[13px] text-[var(--text-3)] hover:text-foreground data-active:bg-white/[0.07] data-active:font-medium data-active:text-foreground data-active:shadow-[inset_0_1px_0_#ffffff0d]"
+                    className="h-8 text-[13px] text-[var(--text-3)] hover:text-foreground data-active:bg-ink/[0.07] data-active:font-medium data-active:text-foreground data-active:shadow-[inset_0_1px_0_#ffffff0d]"
                   >
                     <item.icon />
                     <span>{item.label}</span>
@@ -74,7 +74,7 @@ export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCo
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-[radial-gradient(ellipse_at_0%_0%,#fc784026,transparent_60%),#0f1011] p-3 shadow-[inset_0_1px_0_#ffffff0d] group-data-[collapsible=icon]:hidden">
+        <div className="relative overflow-hidden rounded-xl border border-ink/[0.07] bg-[radial-gradient(ellipse_at_0%_0%,#fc784026,transparent_60%),var(--surface-2)] p-3 shadow-[inset_0_1px_0_#ffffff0d] group-data-[collapsible=icon]:hidden">
           <div className="flex items-center gap-2 text-[13px] font-medium">
             <span className="flex size-6 items-center justify-center rounded-md bg-[#fc7840]/15 ring-1 ring-[#fc7840]/30">
               <Flame className="size-3.5 text-[#fc7840] drop-shadow-[0_0_6px_#fc7840]" />

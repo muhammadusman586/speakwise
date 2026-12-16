@@ -19,7 +19,7 @@ function Signal({ step, active }: { step: number; active: boolean }) {
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
-          className={cn("w-[3px] rounded-full", i <= step ? (active ? "bg-[#a8a7ff] shadow-[0_0_6px_#7170ff]" : "bg-[var(--text-3)]") : "bg-white/10")}
+          className={cn("w-[3px] rounded-full", i <= step ? (active ? "bg-brand-text shadow-[0_0_6px_#7170ff]" : "bg-[var(--text-3)]") : "bg-ink/10")}
           style={{ height: `${(i + 1) * 25}%` }}
         />
       ))}
@@ -35,7 +35,7 @@ function Option({ selected, onClick, children, className }: { selected: boolean;
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        "relative flex w-full gap-3 rounded-xl border border-white/[0.07] bg-white/[0.015] p-4 text-left transition-all hover:border-white/15 hover:bg-white/[0.035]",
+        "relative flex w-full gap-3 rounded-xl border border-ink/[0.07] bg-ink/[0.015] p-4 text-left transition-all hover:border-ink/15 hover:bg-ink/[0.035]",
         selected && "border-[#7170ff]/50 bg-[#7170ff]/[0.08] shadow-[0_0_0_1px_#7170ff40,0_0_28px_-10px_#7170ff] hover:border-[#7170ff]/60 hover:bg-[#7170ff]/[0.1]",
         className,
       )}
@@ -108,11 +108,11 @@ export function SettingsForm({ profile }: { profile: Profile }) {
             className="w-full md:w-auto"
           />
         </div>
-        <div className="border-t border-white/[0.06] px-6 py-5 md:px-8">
+        <div className="border-t border-ink/[0.06] px-6 py-5 md:px-8">
           <div className="grid grid-cols-4 gap-2">
             {LEVELS.map((l, i) => (
               <div key={l.id}>
-                <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-white/[0.07]")} />
+                <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-ink/[0.07]")} />
                 <p className={cn("mt-2 text-[11.5px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>
                   {l.id} <span className="hidden sm:inline">· {l.name}</span>
                 </p>
@@ -171,7 +171,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
                 <span
                   className={cn(
                     "flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold ring-1",
-                    explainIn === o.id ? "bg-[#7170ff]/25 text-[#d4d3ff] ring-[#7170ff]/50" : "bg-white/[0.05] text-[var(--text-2)] ring-white/10",
+                    explainIn === o.id ? "bg-[#7170ff]/25 text-brand-text-3 ring-[#7170ff]/50" : "bg-ink/[0.05] text-[var(--text-2)] ring-ink/10",
                   )}
                 >
                   {glyph[o.id]}
@@ -188,7 +188,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
 
       {status && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-[var(--text-3)]">
-          {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-emerald-400" />} {status.text}
+          {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />} {status.text}
         </p>
       )}
     </div>

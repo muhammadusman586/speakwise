@@ -23,6 +23,7 @@ import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { api, type Hint, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type Conn = { serverUrl: string; token: string };
 
@@ -59,7 +60,7 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
   return (
     <div className="relative isolate flex min-h-dvh flex-col lg:h-dvh">
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px]" />
-      <header className="relative z-10 border-b border-white/[0.06] bg-[#08090a]/70 backdrop-blur-xl">
+      <header className="relative z-10 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6">
           <Logo />
           <div className="hidden items-center gap-2.5 sm:flex">
@@ -69,9 +70,12 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
             <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
           </div>
           {!conn ? (
-            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
-              <ArrowLeft data-icon="inline-start" /> Dashboard
-            </Link>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+                <ArrowLeft data-icon="inline-start" /> Dashboard
+              </Link>
+            </div>
           ) : (
             <span className="w-[106px]" />
           )}
@@ -128,8 +132,8 @@ function Lobby({ scenario, targetRole, joining, error, onJoin }: { scenario: Sce
 
         <ul className="mt-8 grid max-w-lg gap-2">
           {tips.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex items-start gap-3.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] ring-1 ring-white/10">
+            <li key={title} className="flex items-start gap-3.5 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] ring-1 ring-ink/10">
                 <Icon className="size-4 text-[var(--text-2)]" />
               </span>
               <span>
@@ -147,7 +151,7 @@ function Lobby({ scenario, targetRole, joining, error, onJoin }: { scenario: Sce
           </Button>
           <p className="text-[12px] text-[var(--text-4)]">Your browser will ask to use the microphone.</p>
         </div>
-        {error && <p className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-[#ff9b9b]">{error}</p>}
+        {error && <p className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
 
       <div className="animate-rise order-1 flex flex-col items-center [animation-delay:120ms] lg:order-2">
@@ -256,7 +260,7 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_400px]">
       <section className="product-frame relative flex min-h-[560px] flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-4">
-          <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-[#ff9b9b] ring-[#eb5757]/30" : "bg-white/[0.04] text-[var(--text-3)] ring-white/10")}>
+          <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
             <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
             {live ? "Live" : "Connecting"}
             <span className="tabular-nums text-[var(--text-3)]">{elapsed}</span>
@@ -271,16 +275,16 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
           <div className="text-center">
             <p className="text-[17px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
             <p className="mt-1 flex items-center justify-center gap-2 text-[13px] text-[var(--text-3)]">
-              <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-[#a8a7ff]" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
+              <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
               {state === "listening" ? "Listening to you" : label}
             </p>
           </div>
           <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-12 w-full max-w-[220px] items-center justify-center gap-1.5" />
           {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
-          {hint.error && <p className="text-[12px] text-[#ff9b9b]">{hint.error}</p>}
+          {hint.error && <p className="text-[12px] text-danger-text">{hint.error}</p>}
         </div>
 
-        <div className="flex items-center justify-center gap-3 border-t border-white/[0.06] bg-black/20 px-5 py-4 backdrop-blur">
+        <div className="flex items-center justify-center gap-3 border-t border-ink/[0.06] bg-deep/40 px-5 py-4 backdrop-blur">
           <button
             type="button"
             onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
@@ -288,7 +292,7 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
             aria-pressed={!isMicrophoneEnabled}
             className={cn(
               "flex size-11 items-center justify-center rounded-full transition-colors",
-              isMicrophoneEnabled ? "bg-white/[0.07] text-foreground ring-1 ring-white/10 hover:bg-white/[0.12]" : "bg-[#eb5757]/15 text-[#ff9b9b] ring-1 ring-[#eb5757]/40",
+              isMicrophoneEnabled ? "bg-ink/[0.07] text-foreground ring-1 ring-ink/10 hover:bg-ink/[0.12]" : "bg-[#eb5757]/15 text-danger-text ring-1 ring-[#eb5757]/40",
             )}
           >
             {isMicrophoneEnabled ? <Mic className="size-[18px]" /> : <MicOff className="size-[18px]" />}
@@ -312,7 +316,7 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
       </section>
 
       <aside className="glass flex max-h-[70vh] min-h-[320px] flex-col overflow-hidden rounded-[14px] lg:max-h-none">
-        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
           <p className="text-[13px] font-semibold">Live transcript</p>
           <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
         </div>
@@ -321,7 +325,7 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
               <div className="flex h-6 items-end gap-1">
                 {[0, 1, 2, 3].map((i) => (
-                  <span key={i} className="animate-wave w-1 rounded-full bg-white/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
+                  <span key={i} className="animate-wave w-1 rounded-full bg-ink/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
                 ))}
               </div>
               <p className="text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
@@ -337,7 +341,7 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
               ) : (
                 <div key={l.id} className="flex items-start gap-2.5">
                   <VoiceOrb size={22} rings={false} className="mt-0.5 shrink-0" />
-                  <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-white/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-white/[0.07]">
+                  <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">
                     {l.text}
                   </p>
                 </div>
@@ -355,7 +359,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
   return (
     <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]" aria-live="polite">
       <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-[#a8a7ff] uppercase">
+        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-brand-text uppercase">
           <Lightbulb className="size-3.5" /> Try starting with
         </p>
         <button type="button" onClick={onClose} aria-label="Hide hint" className="text-[var(--text-4)] hover:text-foreground">
@@ -369,7 +373,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
           <ul className="mt-1.5 space-y-1 text-[13px] text-[var(--text-2)]">
             {hint.ideas.map((i) => (
               <li key={i} className="flex gap-2">
-                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-[#a8a7ff]" />
+                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-brand-text" />
                 {i}
               </li>
             ))}
@@ -386,7 +390,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
           </div>
         )}
       </div>
-      <p dir="auto" className="mt-3 border-t border-white/[0.06] pt-3 text-[12.5px] text-[var(--text-3)]">{hint.tip}</p>
+      <p dir="auto" className="mt-3 border-t border-ink/[0.06] pt-3 text-[12.5px] text-[var(--text-3)]">{hint.tip}</p>
     </div>
   );
 }
