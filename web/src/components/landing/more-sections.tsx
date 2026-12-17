@@ -206,7 +206,7 @@ export function Footer() {
         <div className="grid gap-10 rounded-[10px] border bg-card p-8 sm:p-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-4">
             <Logo />
-            <p className="max-w-xs text-[14px] text-muted-foreground">An AI voice coach that helps students and professionals speak English with confidence.</p>
+            <p className="max-w-xs text-[14px] text-muted-foreground">An AI voice coach that helps students and professionals speak with confidence in interviews and at work.</p>
           </div>
           {Object.entries(cols).map(([h, items]) => (
             <div key={h}>

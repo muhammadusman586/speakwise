@@ -144,15 +144,15 @@ export function Hero() {
           className="animate-rise flex items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] backdrop-blur transition-colors hover:border-ink/20"
         >
           <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11.5px] font-medium text-brand-text">New</span>
-          Live feedback while you speak
+          The coach now helps when you freeze
           <ArrowRight className="size-3.5 text-[var(--text-3)]" />
         </Link>
         <h1 className="display text-gradient animate-rise mt-8 max-w-[920px] text-[46px] [animation-delay:80ms] sm:text-[72px] lg:text-[80px]">
-          Speak English with confidence on every call
+          Practise the conversations that get you hired
         </h1>
         <p className="animate-rise mt-6 max-w-[560px] text-[17px] leading-relaxed text-[var(--text-3)] [animation-delay:160ms] sm:text-[19px]">
-          Practise out loud with an AI that plays your interviewer, client or examiner. Then see exactly what to fix: fillers,
-          pace, pauses and grammar.
+          Interviews, client calls and your viva. Practise out loud with an AI that plays the other side, then see exactly
+          what to fix: fillers, pace, pauses and grammar.
         </p>
         <div className="animate-rise mt-10 flex flex-wrap justify-center gap-3 [animation-delay:240ms]">
           <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand h-11 px-5 text-[15px]")}>

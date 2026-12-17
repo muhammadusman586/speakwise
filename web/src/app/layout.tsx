@@ -10,7 +10,7 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Speakwise — Practise speaking English with an AI voice coach",
+  title: "Speakwise — Practise the conversations that get you hired",
   description:
     "Live voice practice for interviews, client calls and vivas. Talk to an AI that stays in role, then get a report on fillers, pace, pauses, grammar and structure.",
 };
