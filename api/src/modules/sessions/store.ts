@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
-import type { Report, TranscriptSegment } from "../analysis/types.js";
+import type { CodeSnapshot, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
 import type { Db } from "../../db/client.js";
@@ -16,6 +16,9 @@ export interface Session {
   level: string;
   englishLevel: EnglishLevel | null;
   hintsUsed: number;
+  /** The coding problem, for technical interviews. */
+  problemId: string | null;
+  code: CodeSnapshot | null;
   status: SessionStatus;
   roomName: string;
   createdAt: string;
@@ -24,7 +27,7 @@ export interface Session {
   report: Report | null;
 }
 
-export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel">;
+export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null };
 
 export interface SessionStore {
   create(input: NewSession): Promise<Session>;
@@ -35,6 +38,8 @@ export interface SessionStore {
   complete(id: string, report: Report): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
   useHint(id: string, max: number): Promise<number | undefined>;
+  /** Saves the learner's latest code. False once the session has ended. */
+  saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +56,8 @@ export class PostgresSessionStore implements SessionStore {
       level: row.level,
       englishLevel: row.englishLevel ?? null,
       hintsUsed: row.hintsUsed,
+      problemId: row.problemId ?? null,
+      code: row.code ?? null,
       status: row.status,
       roomName: row.roomName,
       createdAt: row.createdAt.toISOString(),
@@ -131,6 +138,15 @@ export class PostgresSessionStore implements SessionStore {
       .returning({ count: sessions.hintsUsed });
     return row?.count;
   }
+
+  async saveCode(id: string, code: CodeSnapshot) {
+    const rows = await this.db
+      .update(sessions)
+      .set({ code })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
+      .returning({ id: sessions.id });
+    return rows.length > 0;
+  }
 }
 
 export class InMemorySessionStore implements SessionStore {
@@ -141,6 +157,8 @@ export class InMemorySessionStore implements SessionStore {
     const id = randomUUID();
     const session: Session = {
       ...input,
+      problemId: input.problemId ?? null,
+      code: null,
       id,
       status: "created",
       roomName: `practice-${id}`,
@@ -197,5 +215,12 @@ export class InMemorySessionStore implements SessionStore {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed" || s.hintsUsed >= max) return undefined;
     return ++s.hintsUsed;
+  }
+
+  async saveCode(id: string, code: CodeSnapshot) {
+    const s = this.sessions.get(id);
+    if (!s || s.status === "completed") return false;
+    s.code = code;
+    return true;
   }
 }

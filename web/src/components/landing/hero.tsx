@@ -172,7 +172,7 @@ export function Hero() {
         <div className="mt-20 grid w-full max-w-[1080px] grid-cols-2 gap-y-8 sm:grid-cols-4">
           {[
             ["6", "speaking skills scored"],
-            ["3", "real-world scenarios"],
+            ["4", "real-world scenarios"],
             ["120–160", "wpm target pace"],
             ["3", "free calls every month"],
           ].map(([n, l]) => (

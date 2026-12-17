@@ -4,13 +4,14 @@
  */
 import { useEffect, useRef } from "react";
 import type { Room } from "livekit-client";
+import type { TestRun } from "@/lib/api";
 
 /** Browser → coach events, such as "the learner opened a hint". */
 export const TOPIC_EVENT = "speakwise.event";
 /** Coach → browser: show a hint card now and return its sentence starter. */
 export const RPC_SHOW_HINT = "speakwise.showHint";
 
-export type CoachEvent = { type: "hint_shown"; starter: string };
+export type CoachEvent = { type: "hint_shown"; starter: string } | { type: "tests_run"; run: TestRun };
 
 export function sendCoachEvent(room: Room, event: CoachEvent) {
   return room.localParticipant.sendText(JSON.stringify(event), { topic: TOPIC_EVENT }).catch(() => undefined);
@@ -25,5 +26,39 @@ export function useCoachHintRequests(room: Room, showHint: () => Promise<string 
   useEffect(() => {
     room.registerRpcMethod(RPC_SHOW_HINT, async () => JSON.stringify({ starter: await latest.current() }));
     return () => room.unregisterRpcMethod(RPC_SHOW_HINT);
+  }, [room]);
+}
+
+/** Browser → coach: the learner's code and cursor (technical interview). */
+export const TOPIC_EDITOR = "speakwise.editor";
+/** Coach → browser: highlight a line with a short note. */
+export const RPC_HIGHLIGHT_LINE = "speakwise.highlightLine";
+/** Coach → browser: run the tests and return the results. */
+export const RPC_RUN_TESTS = "speakwise.runTests";
+
+export function sendEditorState(room: Room, code: string, cursorLine: number) {
+  return room.localParticipant.sendText(JSON.stringify({ code, cursorLine }), { topic: TOPIC_EDITOR }).catch(() => undefined);
+}
+
+/** Lets the interviewer point at a line and run the tests. */
+export function useCoachEditorRequests(
+  room: Room,
+  handlers: { highlight: (line: number, note: string) => void; runTests: () => Promise<unknown> },
+) {
+  const latest = useRef(handlers);
+  useEffect(() => {
+    latest.current = handlers;
+  });
+  useEffect(() => {
+    room.registerRpcMethod(RPC_HIGHLIGHT_LINE, async ({ payload }) => {
+      const { line, note } = JSON.parse(payload) as { line: number; note?: string };
+      latest.current.highlight(line, note ?? "");
+      return "ok";
+    });
+    room.registerRpcMethod(RPC_RUN_TESTS, async () => JSON.stringify(await latest.current.runTests()));
+    return () => {
+      room.unregisterRpcMethod(RPC_HIGHLIGHT_LINE);
+      room.unregisterRpcMethod(RPC_RUN_TESTS);
+    };
   }, [room]);
 }

@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Response } from "express";
-import { appendTranscriptBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
+import { appendTranscriptBody, codeBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
+import { getProblem, pickProblem, toPublicProblem } from "../problems/data.js";
 import type { SessionStore } from "./store.js";
 import { getScenario } from "../scenarios/data.js";
 import { applyLanguage, buildReport } from "../analysis/metrics.js";
-import type { Report } from "../analysis/types.js";
+import type { Report, TechnicalResult } from "../analysis/types.js";
+import type { Session } from "./store.js";
 import { MIN_WORDS_FOR_ANALYSIS, learnerWordCount, type LanguageCoach } from "../coach/language.js";
 import type { BackgroundJobs } from "../../lib/jobs.js";
 import type { HintCoach } from "../coach/hint.js";
@@ -89,7 +91,12 @@ export function sessionsRouter(
     const body = createSessionBody.parse(req.body);
     const userId = userIdOf(res);
     const { englishLevel } = await profiles.get(userId);
-    const session = await store.create({ ...body, userId, englishLevel });
+    let problemId: string | null = null;
+    if (body.scenarioId === "tech-interview") {
+      const seen = (await store.listByUser(userId)).map((s) => s.problemId).filter((id): id is string => !!id);
+      problemId = pickProblem(seen).id;
+    }
+    const session = await store.create({ ...body, userId, englishLevel, problemId });
     res.status(201).json({ session });
   });
 
@@ -99,6 +106,23 @@ export function sessionsRouter(
 
   router.get("/:id", user, async (req, res) => {
     res.json({ session: await load(req.params.id as string, res) });
+  });
+
+  router.get("/:id/problem", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    const problem = session.problemId ? getProblem(session.problemId) : undefined;
+    if (!problem) throw notFound("Problem");
+    res.json({ problem: toPublicProblem(problem), code: session.code });
+  });
+
+  router.put("/:id/code", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    if (!session.problemId) throw new HttpError(409, "no_problem", "This session has no coding problem");
+    const body = codeBody.parse(req.body);
+    if (!(await store.saveCode(session.id, { ...body, savedAt: new Date().toISOString() }))) {
+      throw new HttpError(409, "session_completed", "This session has already ended");
+    }
+    res.status(204).end();
   });
 
   router.get("/:id/transcript", user, async (req, res) => {
@@ -169,7 +193,8 @@ export function sessionsRouter(
     if (!transcript.some((s) => s.speaker === "user")) {
       throw new HttpError(422, "empty_transcript", "Nothing was said in this session, so there is nothing to score");
     }
-    const report = buildReport(transcript);
+    const technical = technicalResult(session);
+    const report: Report = { ...buildReport(transcript), ...(technical ? { technical } : {}) };
     if (!(await store.complete(session.id, report))) {
       // Another request (user or agent) finished it first; return the stored report.
       res.json({ report: (await store.get(session.id))!.report });
@@ -198,4 +223,19 @@ export function sessionsRouter(
   });
 
   return router;
+}
+
+/** The learner's final code and test result, for the report. */
+export function technicalResult(session: Session): TechnicalResult | undefined {
+  const problem = session.problemId ? getProblem(session.problemId) : undefined;
+  if (!problem) return undefined;
+  const run = session.code?.run ?? null;
+  return {
+    problemId: problem.id,
+    problemTitle: problem.title,
+    code: session.code?.code ?? problem.starterCode,
+    passed: run ? run.passed : null,
+    total: problem.tests.length,
+    ...(run?.fatalError ? { fatalError: run.fatalError } : {}),
+  };
 }

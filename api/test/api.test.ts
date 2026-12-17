@@ -83,7 +83,7 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
 
   it("lists scenarios without the internal agent prompt", async () => {
     const res = await request(app).get("/api/scenarios");
-    expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(3);
+    expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(4);
     expect(res.body.scenarios.find((s: { id: string }) => s.id === "placement").kind).toBe("placement");
     expect(res.body.scenarios[0].agentPrompt).toBeUndefined();
   });
@@ -165,6 +165,39 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     expect(res.body.instructions).toContain("mid Backend Developer");
     expect(res.body.instructions).not.toContain("{");
     expect(res.body.openingLine).toBeTruthy();
+  });
+
+  it("runs a technical interview: problem, saved code, report with test result", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "tech-interview" });
+    const id = body.session.id;
+    expect(body.session.problemId).toBeTruthy();
+
+    const prob = await request(app).get(`/api/sessions/${id}/problem`).set(AS);
+    expect(prob.status).toBe(200);
+    expect(prob.body.problem.tests.length).toBeGreaterThan(0);
+    expect(prob.body.problem.notes).toBeUndefined();
+
+    const brief = await request(app).get(`/api/agent/sessions/${id}`).set("x-agent-key", "test-agent-key");
+    expect(brief.body.problem.id).toBe(body.session.problemId);
+    expect(brief.body.instructions).toContain("Hint ladder");
+
+    const code = "function f() { return 1; }";
+    const run = { passed: 2, total: 5, results: [{ passed: false, input: "[1]", expected: "2", actual: "1" }] };
+    expect((await request(app).put(`/api/sessions/${id}/code`).set(AS).send({ code, run })).status).toBe(204);
+    expect((await request(app).put(`/api/sessions/${id}/code`).set(AS).send({ code: 5 })).status).toBe(400);
+
+    await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({
+      segments: [{ speaker: "user", text: "I would use a hash map to remember what I have seen.", start: 1, end: 4 }],
+    });
+    const done = await request(app).post(`/api/sessions/${id}/complete`).set(AS);
+    expect(done.body.report.technical).toMatchObject({ problemId: body.session.problemId, code, passed: 2 });
+    expect((await request(app).put(`/api/sessions/${id}/code`).set(AS).send({ code, run: null })).status).toBe(409);
+  });
+
+  it("has no coding problem outside the technical interview", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
+    expect(body.session.problemId).toBeNull();
+    expect((await request(app).get(`/api/sessions/${body.session.id}/problem`).set(AS)).status).toBe(404);
   });
 
   it("keeps transcript order and returns it", async () => {

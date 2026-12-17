@@ -1,4 +1,4 @@
-export type ScenarioId = "job-interview" | "client-call" | "viva" | "placement";
+export type ScenarioId = "job-interview" | "tech-interview" | "client-call" | "viva" | "placement";
 
 export interface Scenario {
   id: ScenarioId;
@@ -26,6 +26,27 @@ export const scenarios: Scenario[] = [
       "Ask one question at a time. Mix behavioural questions (expect STAR answers) with role-specific ones. " +
       "If an answer is vague, ask one short follow-up. Keep your turns under 3 sentences. Never give feedback during the call; stay in role.",
     openingLine: "Hi, thanks for joining. To start, could you tell me a little about yourself?",
+  },
+  {
+    id: "tech-interview",
+    kind: "practice",
+    title: "Technical interview",
+    aiRole: "Senior engineer",
+    description: "Solve a coding problem in the editor while you explain your thinking out loud, like a real live-coding round.",
+    focusSkills: ["structure", "clarity", "confidence"],
+    defaultDurationMin: 15,
+    agentPrompt:
+      "You are Omar, a calm senior engineer running a live-coding interview for a {level} {targetRole} role. " +
+      "The candidate has a code editor with a JavaScript problem. Your private notes each turn show their code with line numbers and their last test run. " +
+      "What you are judging is how clearly they explain their thinking, as much as the code. " +
+      "First ask them to explain the problem in their own words and say their approach before coding. " +
+      "While they code, ask short questions about what they are doing and why. Refer to specific line numbers when you talk about their code. " +
+      "If they are stuck, climb the hint ladder one rung at a time, starting with a question. " +
+      "Never write, dictate or read out the solution, not even one full line, even if they beg or say they are out of time; give the next small hint instead. " +
+      "When their tests all pass, ask about time and space complexity and one edge case. " +
+      "When they say thanks or that they will try something, answer in one short sentence and let them work. Keep turns to one to three sentences. Stay in role.",
+    openingLine:
+      "Hi, I'm Omar. The problem is on your screen. Take a moment to read it, then tell me in your own words what it's asking and how you'd approach it.",
   },
   {
     id: "client-call",
@@ -80,11 +101,12 @@ export function getScenario(id: string): Scenario | undefined {
 }
 
 /** The coach's full instructions for one call. Shared with the agent's behaviour tests. */
-export function buildAgentInstructions(scenario: Scenario, opts: { targetRole: string; level: string; styleInstructions?: string }): string {
+export function buildAgentInstructions(scenario: Scenario, opts: { targetRole: string; level: string; styleInstructions?: string; problemBrief?: string }): string {
   return (
     scenario.agentPrompt.replaceAll("{targetRole}", opts.targetRole).replaceAll("{level}", opts.level) +
     " You are speaking out loud, so use plain spoken sentences with no lists, markdown, emojis or symbols." +
     " The candidate is practising spoken English; do not correct their grammar during the call." +
+    (opts.problemBrief ? " " + opts.problemBrief : "") +
     (opts.styleInstructions ? " " + opts.styleInstructions : "")
   );
 }

@@ -80,7 +80,30 @@ export type LanguageFeedback =
   | { status: "skipped"; reason: string }
   | ({ status: "ready"; generatedAt: string } & LanguageAnalysis);
 
+/** The learner's code at the end of a technical interview. */
+export interface CodeSnapshot {
+  code: string;
+  run: {
+    passed: number;
+    total: number;
+    results: { passed: boolean; input: string; expected: string; actual: string; error?: string }[];
+    fatalError?: string;
+  } | null;
+  savedAt: string;
+}
+
+export interface TechnicalResult {
+  problemId: string;
+  problemTitle: string;
+  code: string;
+  /** Null when the tests were never run. */
+  passed: number | null;
+  total: number;
+  fatalError?: string;
+}
+
 export interface Report {
+  technical?: TechnicalResult;
   metrics: SpeechMetrics;
   scores: SkillScores;
   practiseNext: string[];

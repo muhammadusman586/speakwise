@@ -7,7 +7,9 @@ import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } 
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
 import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
 
-import { RPC_SHOW_HINT, TOPIC_EVENT } from "./bridge.js";
+import { RPC_SHOW_HINT, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
+import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, type TestRun } from "./editor.js";
+import { codingTools } from "./coding-tools.js";
 
 type SttOutput = stt.SpeechEvent | string;
 
@@ -15,14 +17,19 @@ class CoachAgent extends voice.Agent {
   constructor(
     instructions: string,
     private readonly onFinalWords: (words: readonly RawWord[]) => void,
+    private readonly liveContext: () => string | null = () => null,
+    tools?: ReturnType<typeof codingTools>,
   ) {
-    super({ instructions });
+    super({ instructions, tools });
   }
 
   /** Private notes for the next reply only (for example, a hint the learner just read), so history stays clean. */
   readonly pendingNotes: string[] = [];
 
   override async onUserTurnCompleted(turnCtx: llm.ChatContext) {
+    // Fresh each turn (for example the candidate's code), so the history stays small.
+    const live = this.liveContext();
+    if (live) turnCtx.addMessage({ role: "system", content: live });
     for (const content of this.pendingNotes.splice(0)) turnCtx.addMessage({ role: "system", content });
   }
 
@@ -109,26 +116,75 @@ export default defineAgent({
 
     session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("session closed"));
 
-    const coach = new CoachAgent(brief.instructions, (words) => userWords.add(words));
+    /** Call a method in the learner's browser (hint card, editor). */
+    async function callBrowser(method: string, payload: unknown, timeoutMs = 15_000): Promise<string> {
+      const learner = [...ctx.room.remoteParticipants.values()].find((p) => p.kind !== ParticipantKind.AGENT);
+      if (!ctx.room.localParticipant || !learner) throw new Error("the learner is not in the room");
+      return ctx.room.localParticipant.performRpc({
+        destinationIdentity: learner.identity,
+        method,
+        payload: JSON.stringify(payload),
+        responseTimeout: timeoutMs,
+      });
+    }
+
+    // Technical interview: the interviewer sees the editor and can point at lines and run tests.
+    const editor = brief.problem ? new EditorState(brief.problem.title) : null;
+    const idle = editor ? new IdleCheckIn() : null;
+    const coach = new CoachAgent(
+      brief.instructions,
+      (words) => userWords.add(words),
+      () => editor?.contextBlock() ?? null,
+      editor ? codingTools(editor, callBrowser) : undefined,
+    );
     const canHelp = brief.scenario.id !== "placement";
-    const silence = new SilenceWatcher(nudgeAfterSec(brief.englishLevel));
+    // Reading a problem takes longer than answering a question, so wait longer before stepping in.
+    const silence = new SilenceWatcher(nudgeAfterSec(brief.englishLevel) + (editor ? 15 : 0));
 
     session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
-      if (ev.newState === "speaking") silence.learnerSpoke();
+      if (ev.newState === "speaking") {
+        silence.learnerSpoke();
+        idle?.activity();
+      }
     });
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
       if (ev.newState === "speaking") silence.coachStartedSpeaking();
-      else if (ev.oldState === "speaking") silence.coachFinishedSpeaking();
+      else if (ev.oldState === "speaking") {
+        silence.coachFinishedSpeaking();
+        idle?.activity();
+      }
     });
+
+    if (editor) {
+      ctx.room.registerTextStreamHandler(TOPIC_EDITOR, (reader: TextStreamReader) => {
+        void (async () => {
+          try {
+            const { code, cursorLine } = JSON.parse(await reader.readAll()) as { code?: string; cursorLine?: number };
+            if (typeof code === "string" && editor.update(code, cursorLine ?? 1)) {
+              // Typing is working, not freezing.
+              silence.learnerSpoke();
+              idle?.activity();
+            }
+          } catch (err) {
+            logger.warn({ err }, "bad editor update from the browser");
+          }
+        })();
+      });
+    }
 
     // The learner's browser tells the coach what is on their screen.
     ctx.room.registerTextStreamHandler(TOPIC_EVENT, (reader: TextStreamReader) => {
       void (async () => {
         try {
-          const event = JSON.parse(await reader.readAll()) as { type?: string; starter?: string };
+          const event = JSON.parse(await reader.readAll()) as { type?: string; starter?: string; run?: TestRun };
           if (event.type === "hint_shown" && event.starter) {
             silence.learnerAskedForHint();
             coach.pendingNotes.push(hintSeenNote(event.starter));
+          } else if (event.type === "tests_run" && event.run && editor) {
+            editor.lastRun = event.run;
+            idle?.activity();
+            // Only runs the candidate started arrive here; the interviewer's own runs return through the tool.
+            if (session.userState !== "speaking") session.generateReply({ instructions: testRunInstructions(event.run) });
           }
         } catch (err) {
           logger.warn({ err }, "bad event from the browser");
@@ -138,15 +194,8 @@ export default defineAgent({
 
     /** Ask the learner's browser to show a hint card; returns its starter, or null if it can't. */
     async function showHintOnScreen(): Promise<string | null> {
-      const learner = [...ctx.room.remoteParticipants.values()].find((p) => p.kind !== ParticipantKind.AGENT);
-      if (!ctx.room.localParticipant || !learner) return null;
       try {
-        const raw = await ctx.room.localParticipant.performRpc({
-          destinationIdentity: learner.identity,
-          method: RPC_SHOW_HINT,
-          payload: JSON.stringify({ reason: "silence" }),
-          responseTimeout: 15_000,
-        });
+        const raw = await callBrowser(RPC_SHOW_HINT, { reason: "silence" });
         return (JSON.parse(raw) as { starter?: string | null }).starter ?? null;
       } catch (err) {
         logger.info({ err }, "could not show a hint on screen; nudging by voice only");
@@ -157,6 +206,12 @@ export default defineAgent({
     let nudging = false;
     const canSpeakNow = () => !nudging && session.agentState === "listening" && session.userState !== "speaking";
     const watcher = setInterval(() => {
+      const idleSec = idle?.check(canSpeakNow()) ?? null;
+      if (idleSec !== null) {
+        logger.info({ idleSec }, "candidate idle while coding; checking in");
+        session.generateReply({ instructions: checkInInstructions(idleSec) });
+        return;
+      }
       const silentSec = silence.check(canSpeakNow());
       if (silentSec === null) return;
       nudging = true;

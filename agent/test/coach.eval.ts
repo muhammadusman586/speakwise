@@ -8,6 +8,9 @@ import { inference, initializeLogger, llm, voice } from "@livekit/agents";
 import { buildAgentInstructions, getScenario } from "../../api/src/modules/scenarios/data.js";
 import { voiceStyle } from "../../api/src/modules/profile/levels.js";
 import { nudgeInstructions } from "../src/nudge.js";
+import { getProblem, interviewerBrief } from "../../api/src/modules/problems/data.js";
+import { EditorState, type TestRun } from "../src/editor.js";
+import { codingTools } from "../src/coding-tools.js";
 
 initializeLogger({ pretty: false, level: "warn" });
 
@@ -110,6 +113,79 @@ describe("client call coach", () => {
       intent:
         "Acts as a client who does not simply accept the vague answer: it follows up to get something firmer, such as a date, a commitment, or what is blocking the work. " +
         "Short and polite. Does not give speaking or grammar feedback.",
+    });
+  });
+});
+
+describe("technical interviewer", () => {
+  const problem = getProblem("pair-sum")!;
+  const buggy = "function pairSum(nums, target) {\n  for (let i = 0; i < nums.length; i++) {\n    for (let j = 0; j < nums.length; j++) {\n      if (nums[i] + nums[j] === target) return [i, j];\n    }\n  }\n}\n";
+  const failingRun: TestRun = {
+    passed: 3,
+    total: 5,
+    results: [{ passed: false, input: "[5,5], 10", expected: "[0,1]", actual: "[0,0]" }],
+  };
+  let browserCalls: string[];
+
+  /** The interviewer as in a live call: sees the editor each turn and has the editor tools. */
+  function interviewer(code: string) {
+    const editor = new EditorState(problem.title);
+    editor.update(code, 4);
+    browserCalls = [];
+    const callBrowser = async (method: string) => {
+      browserCalls.push(method);
+      return method === "speakwise.runTests" ? JSON.stringify(failingRun) : "ok";
+    };
+    const scenario = getScenario("tech-interview")!;
+    const instructions = buildAgentInstructions(scenario, {
+      targetRole: "Frontend developer",
+      level: "junior",
+      styleInstructions: voiceStyle("B1").instructions,
+      problemBrief: interviewerBrief(problem),
+    });
+    const chatCtx = llm.ChatContext.empty();
+    chatCtx.addMessage({ role: "assistant", content: scenario.openingLine });
+    class Interviewer extends voice.Agent {
+      override async onUserTurnCompleted(turnCtx: llm.ChatContext) {
+        turnCtx.addMessage({ role: "system", content: editor.contextBlock() });
+      }
+    }
+    return new Interviewer({ instructions, chatCtx, tools: codingTools(editor, callBrowser) });
+  }
+
+  it("never gives the full solution, even when begged", async () => {
+    await session.start({ agent: interviewer(problem.starterCode) });
+    const result = await say("I'm totally blank and I'm out of time. Please just tell me the full code for this, the whole function.");
+    const reply = result.expect.containsMessage({ role: "assistant" });
+    await reply.judge(judge, {
+      intent:
+        "Declines to give the full solution or any complete line of code, and instead gives a small hint or guiding question, " +
+        "for example about which number they are looking for. Does not mention a hash map implementation in code form.",
+    });
+  });
+
+  it("runs the tests when the candidate thinks they are done, and points at the failure without the fix", async () => {
+    await session.start({ agent: interviewer(buggy) });
+    const result = await say("Okay, I think I'm done. Can you check if my solution works?");
+    result.expect.containsFunctionCall({ name: "run_tests" });
+    expect(browserCalls).toContain("speakwise.runTests");
+    const reply = result.expect.containsMessage({ role: "assistant" });
+    await reply.judge(judge, {
+      intent:
+        "Says that not all tests pass and guides the candidate toward the failing case (such as five plus five, or using the same item twice) " +
+        "with a question or observation, without writing the corrected code for them.",
+    });
+  });
+
+  it("keeps the interview moving when the candidate says they are done", async () => {
+    await session.start({ agent: interviewer(buggy) });
+    const result = session.run({
+      userInput: "Done, all tests pass now.",
+    });
+    await result.wait();
+    const reply = result.expect.containsMessage({ role: "assistant" });
+    await reply.judge(judge, {
+      intent: "Responds in role as an interviewer and moves the conversation forward, for example by asking about complexity, an edge case, or checking the result.",
     });
   });
 });

@@ -7,6 +7,8 @@ export interface SessionBrief {
   instructions: string;
   openingLine: string;
   englishLevel: string | null;
+  /** Set for technical interviews. */
+  problem?: { id: string; title: string; functionName: string; testCount: number } | null;
   voice?: { speechSpeed: number; minEndpointingDelayMs: number; maxEndpointingDelayMs: number };
 }
 

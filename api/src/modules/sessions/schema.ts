@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createSessionBody = z.object({
-  scenarioId: z.enum(["job-interview", "client-call", "viva", "placement"]),
+  scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "placement"]),
   targetRole: z.string().trim().min(2).max(80).default("Software Engineer"),
   level: z.enum(["intern", "junior", "mid", "senior"]).default("junior"),
 });
@@ -29,6 +29,29 @@ export const hintBody = z.object({
   question: z.string().trim().min(1).max(1000),
   said: z.string().trim().max(1000).optional(),
 });
+
+const testResult = z.object({
+  passed: z.boolean(),
+  input: z.string().max(2000),
+  expected: z.string().max(2000),
+  actual: z.string().max(2000),
+  error: z.string().max(500).optional(),
+});
+
+/** The learner's code and last test run, saved by the call page while they work. */
+export const codeBody = z.object({
+  code: z.string().max(20_000),
+  run: z
+    .object({
+      passed: z.number().int().nonnegative(),
+      total: z.number().int().nonnegative(),
+      results: z.array(testResult).max(50),
+      fatalError: z.string().max(500).optional(),
+    })
+    .nullable(),
+});
+
+export type CodeSnapshotInput = z.infer<typeof codeBody>;
 
 export const tokenBody = z.object({ name: z.string().trim().max(60).optional() });
 

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigserial, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { Report, Word } from "../modules/analysis/types.js";
+import type { CodeSnapshot, Report, Word } from "../modules/analysis/types.js";
 import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
 export const sessions = pgTable(
@@ -13,6 +13,8 @@ export const sessions = pgTable(
     level: text("level").notNull(),
     englishLevel: text("english_level").$type<EnglishLevel>(),
     hintsUsed: integer("hints_used").notNull().default(0),
+    problemId: text("problem_id"),
+    code: jsonb("code").$type<CodeSnapshot>(),
     status: text("status", { enum: ["created", "in_progress", "completed"] }).notNull().default("created"),
     roomName: text("room_name").notNull(),
     transcriptCount: integer("transcript_count").notNull().default(0),

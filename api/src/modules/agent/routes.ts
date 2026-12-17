@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { SessionStore } from "../sessions/store.js";
 import { buildAgentInstructions, getScenario } from "../scenarios/data.js";
+import { getProblem, interviewerBrief } from "../problems/data.js";
 import { HttpError, notFound } from "../../lib/errors.js";
 import { requireAgent } from "../../lib/auth.js";
 import { voiceStyle, type VoiceStyle } from "../profile/levels.js";
@@ -18,16 +19,19 @@ export function agentRouter(store: SessionStore) {
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
     const scenario = getScenario(session.scenarioId)!;
     const style = scenario.kind === "placement" ? PLACEMENT_STYLE : voiceStyle(session.englishLevel);
+    const problem = session.problemId ? getProblem(session.problemId) : undefined;
     const instructions = buildAgentInstructions(scenario, {
       targetRole: session.targetRole,
       level: session.level,
       styleInstructions: style.instructions,
+      problemBrief: problem && interviewerBrief(problem),
     });
     res.json({
       sessionId: session.id,
       scenario: { id: scenario.id, title: scenario.title, aiRole: scenario.aiRole, durationMin: scenario.defaultDurationMin },
       instructions,
       openingLine: scenario.openingLine,
+      problem: problem ? { id: problem.id, title: problem.title, functionName: problem.functionName, testCount: problem.tests.length } : null,
       englishLevel: session.englishLevel,
       voice: {
         speechSpeed: style.speechSpeed,

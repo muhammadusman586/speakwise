@@ -21,14 +21,17 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
-import { api, type Hint, type Scenario } from "@/lib/api";
+import { api, type CodeSnapshot, type Hint, type Problem, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { sendCoachEvent, useCoachHintRequests } from "./coach-bridge";
+import { CodingPanel, type CodingPanelHandle } from "./coding-panel";
+
+export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 
 type Conn = { serverUrl: string; token: string };
 
-export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: string; scenario: Scenario; targetRole: string }) {
+export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sessionId: string; scenario: Scenario; targetRole: string; coding?: CodingSetup }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [conn, setConn] = useState<Conn | null>(null);
@@ -62,7 +65,7 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
     <div className="relative isolate flex min-h-dvh flex-col lg:h-dvh">
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px]" />
       <header className="relative z-10 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-4 px-4 md:px-6">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-4 px-4 md:px-6">
           <Logo />
           <div className="hidden items-center gap-2.5 sm:flex">
             <ScenarioIcon id={scenario.id} className="size-6 rounded-md [&_svg]:size-3.5" />
@@ -83,7 +86,7 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
         </div>
       </header>
 
-      <main className="mx-auto flex min-h-0 w-full max-w-[1280px] flex-1 flex-col p-4 md:p-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
           <Lobby scenario={scenario} targetRole={targetRole} joining={joining} error={error} onJoin={join} />
         ) : (
@@ -97,7 +100,7 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
             onError={(e) => setError(e.message)}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <CallView sessionId={sessionId} scenario={scenario} onEnd={finish} />
+            <CallView sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} />
             <RoomAudioRenderer />
             <StartAudio label="Tap to turn on sound" className={cn(buttonVariants({ size: "lg" }), "btn-brand fixed bottom-8 left-1/2 z-50 -translate-x-1/2")} />
             {error && <p className="mt-4 text-center text-sm text-[#eb5757]">{error}</p>}
@@ -110,7 +113,13 @@ export function PracticeCall({ sessionId, scenario, targetRole }: { sessionId: s
 
 function Lobby({ scenario, targetRole, joining, error, onJoin }: { scenario: Scenario; targetRole: string; joining: boolean; error: string | null; onJoin: () => void }) {
   const placement = scenario.kind === "placement";
-  const tips = placement
+  const tips = scenario.id === "tech-interview"
+    ? [
+        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: "One JavaScript problem, with tests you can run." },
+        { icon: Mic, title: "Think out loud", text: "Explain your approach before and while you code. That is what gets scored." },
+        { icon: LifeBuoy, title: "The interviewer can see your code", text: "Ask for a hint any time. You will get a nudge, never the answer." },
+      ]
+    : placement
     ? [
         { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: "Six questions that get a little harder each time." },
         { icon: Mic, title: "Say as much as you can", text: "Answer in full sentences. There are no wrong answers." },
@@ -218,7 +227,8 @@ function useHint(sessionId: string, question: string | null, said: string, onSho
   return { current: state && state.question === question ? state : null, loading, error, ask, dismiss: () => setState(null) };
 }
 
-function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario: Scenario; onEnd: () => void }) {
+function CallView({ sessionId, scenario, coding, onEnd }: { sessionId: string; scenario: Scenario; coding?: CodingSetup; onEnd: () => void }) {
+  const codingRef = useRef<CodingPanelHandle>(null);
   const room = useRoomContext();
   const connection = useConnectionState();
   const { state, audioTrack, agent } = useVoiceAssistant();
@@ -256,24 +266,134 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
 
   async function end() {
     setEnding(true);
+    await codingRef.current?.saveNow();
     await room.disconnect();
     onEnd();
   }
 
   const label = agent ? stateLabel[state] ?? state : stateLabel.disconnected;
 
+  const livePill = (
+    <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
+      <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
+      {live ? "Live" : "Connecting"}
+      <span className="tabular-nums text-[var(--text-3)]">{elapsed}</span>
+    </span>
+  );
+  const hintsLeft = canHint && hint.current ? `${hint.current.hintsLeft} hint${hint.current.hintsLeft === 1 ? "" : "s"} left` : "";
+  const controls = (
+    <div className="flex items-center justify-center gap-3 border-t border-ink/[0.06] bg-deep/40 px-5 py-4 backdrop-blur">
+      <button
+        type="button"
+        onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+        aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
+        aria-pressed={!isMicrophoneEnabled}
+        className={cn(
+          "flex size-11 items-center justify-center rounded-full transition-colors",
+          isMicrophoneEnabled ? "bg-ink/[0.07] text-foreground ring-1 ring-ink/10 hover:bg-ink/[0.12]" : "bg-[#eb5757]/15 text-danger-text ring-1 ring-[#eb5757]/40",
+        )}
+      >
+        {isMicrophoneEnabled ? <Mic className="size-[18px]" /> : <MicOff className="size-[18px]" />}
+      </button>
+      {canHint && (
+        <Button
+          variant="ghost"
+          onClick={() => void hint.ask()}
+          disabled={!question || hint.loading}
+          title={question ? "Get a sentence to start your answer. The coach will wait." : "Available once the coach asks a question."}
+          className="btn-quiet h-11 px-4 text-[13px]"
+        >
+          {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
+          {hint.loading ? "Thinking…" : "I'm stuck"}
+        </Button>
+      )}
+      <Button onClick={end} disabled={ending} className="btn-danger h-11 px-5 text-[13px]">
+        <PhoneOff data-icon="inline-start" /> {ending ? "Ending…" : "End call"}
+      </Button>
+    </div>
+  );
+  const transcript = (
+    <aside className={cn("glass flex min-h-[320px] flex-col overflow-hidden rounded-[14px]", coding ? "min-h-[260px] flex-1" : "max-h-[70vh] lg:max-h-none")}>
+      <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
+        <p className="text-[13px] font-semibold">Live transcript</p>
+        <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
+      </div>
+      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
+        {lines.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+            <div className="flex h-6 items-end gap-1">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className="animate-wave w-1 rounded-full bg-ink/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
+              ))}
+            </div>
+            <p className="text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
+          </div>
+        ) : (
+          lines.map((l) =>
+            l.you ? (
+              <div key={l.id} className="flex justify-end">
+                <p className="max-w-[85%] rounded-2xl rounded-br-md bg-gradient-to-b from-[#7170ff]/30 to-[#7170ff]/15 px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-[#7170ff]/30">
+                  {l.text}
+                </p>
+              </div>
+            ) : (
+              <div key={l.id} className="flex items-start gap-2.5">
+                <VoiceOrb size={22} rings={false} className="mt-0.5 shrink-0" />
+                <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">
+                  {l.text}
+                </p>
+              </div>
+            ),
+          )
+        )}
+      </div>
+    </aside>
+  );
+
+  if (coding) {
+    return (
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <CodingPanel ref={codingRef} sessionId={sessionId} problem={coding.problem} saved={coding.saved} room={room} agentReady={live} />
+        <div className="flex min-h-0 flex-col gap-4">
+          <section className="product-frame flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 pt-3.5">
+              {livePill}
+              <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
+            </div>
+            <div className="flex items-center gap-4 px-4 py-4">
+              <div className="live-orb shrink-0" data-state={agent ? state : "connecting"}>
+                <VoiceOrb size={64} rings={false} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
+                <p className="mt-0.5 flex items-center gap-2 text-[12.5px] text-[var(--text-3)]">
+                  <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
+                  {state === "listening" ? "Listening to you" : label}
+                </p>
+              </div>
+              <BarVisualizer state={state} barCount={5} track={audioTrack} className="wave-bars ml-auto flex h-8 w-16 items-center justify-center gap-1" />
+            </div>
+            {hint.current && (
+              <div className="px-4 pb-3">
+                <HintCard data={hint.current} onClose={hint.dismiss} />
+              </div>
+            )}
+            {hint.error && <p className="px-4 pb-3 text-[12px] text-danger-text">{hint.error}</p>}
+            {controls}
+          </section>
+          {transcript}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_400px]">
       <section className="product-frame relative flex min-h-[560px] flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-4">
-          <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
-            <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
-            {live ? "Live" : "Connecting"}
-            <span className="tabular-nums text-[var(--text-3)]">{elapsed}</span>
-          </span>
-          {canHint && <span className="text-[11.5px] text-[var(--text-4)]">{hint.current ? `${hint.current.hintsLeft} hint${hint.current.hintsLeft === 1 ? "" : "s"} left` : ""}</span>}
+          {livePill}
+          <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
         </div>
-
         <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 py-8">
           <div className="live-orb" data-state={agent ? state : "connecting"}>
             <VoiceOrb size={190} className="max-sm:scale-75" />
@@ -290,72 +410,9 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
           {hint.error && <p className="text-[12px] text-danger-text">{hint.error}</p>}
         </div>
 
-        <div className="flex items-center justify-center gap-3 border-t border-ink/[0.06] bg-deep/40 px-5 py-4 backdrop-blur">
-          <button
-            type="button"
-            onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-            aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
-            aria-pressed={!isMicrophoneEnabled}
-            className={cn(
-              "flex size-11 items-center justify-center rounded-full transition-colors",
-              isMicrophoneEnabled ? "bg-ink/[0.07] text-foreground ring-1 ring-ink/10 hover:bg-ink/[0.12]" : "bg-[#eb5757]/15 text-danger-text ring-1 ring-[#eb5757]/40",
-            )}
-          >
-            {isMicrophoneEnabled ? <Mic className="size-[18px]" /> : <MicOff className="size-[18px]" />}
-          </button>
-          {canHint && (
-            <Button
-              variant="ghost"
-              onClick={() => void hint.ask()}
-              disabled={!question || hint.loading}
-              title={question ? "Get a sentence to start your answer. The coach will wait." : "Available once the coach asks a question."}
-              className="btn-quiet h-11 px-4 text-[13px]"
-            >
-              {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
-              {hint.loading ? "Thinking…" : "I'm stuck"}
-            </Button>
-          )}
-          <Button onClick={end} disabled={ending} className="btn-danger h-11 px-5 text-[13px]">
-            <PhoneOff data-icon="inline-start" /> {ending ? "Ending…" : "End call"}
-          </Button>
-        </div>
+        {controls}
       </section>
-
-      <aside className="glass flex max-h-[70vh] min-h-[320px] flex-col overflow-hidden rounded-[14px] lg:max-h-none">
-        <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
-          <p className="text-[13px] font-semibold">Live transcript</p>
-          <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
-        </div>
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
-          {lines.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-              <div className="flex h-6 items-end gap-1">
-                {[0, 1, 2, 3].map((i) => (
-                  <span key={i} className="animate-wave w-1 rounded-full bg-ink/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
-                ))}
-              </div>
-              <p className="text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
-            </div>
-          ) : (
-            lines.map((l) =>
-              l.you ? (
-                <div key={l.id} className="flex justify-end">
-                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-gradient-to-b from-[#7170ff]/30 to-[#7170ff]/15 px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-[#7170ff]/30">
-                    {l.text}
-                  </p>
-                </div>
-              ) : (
-                <div key={l.id} className="flex items-start gap-2.5">
-                  <VoiceOrb size={22} rings={false} className="mt-0.5 shrink-0" />
-                  <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">
-                    {l.text}
-                  </p>
-                </div>
-              ),
-            )
-          )}
-        </div>
-      </aside>
+      {transcript}
     </div>
   );
 }

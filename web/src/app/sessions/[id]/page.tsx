@@ -248,6 +248,7 @@ function ReportView({
       </Card>
 
       {placement && <PlacementResult language={report.language} />}
+      {report.technical && <SolutionCard result={report.technical} />}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <Card className="gap-5 p-6">
@@ -394,4 +395,35 @@ function ReportView({
 
 function Count({ n }: { n: number }) {
   return <span className="ml-1 rounded-full bg-ink/[0.07] px-1.5 text-[10.5px] tabular-nums text-[var(--text-3)]">{n}</span>;
+}
+
+function SolutionCard({ result }: { result: NonNullable<Report["technical"]> }) {
+  const { passed, total, fatalError } = result;
+  const solved = passed !== null && !fatalError && passed === total;
+  const status =
+    passed === null ? "Tests were not run" : fatalError ? "The code did not run" : `${passed} of ${total} tests passed`;
+  return (
+    <Card className="mt-6 gap-4 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[14px] font-semibold">Your solution · {result.problemTitle}</h2>
+          <p className="mt-1 text-[12.5px] text-[var(--text-3)]">
+            The scores above are about how you explained it. This is the code you ended with.
+          </p>
+        </div>
+        <span
+          className={cn(
+            "chip",
+            solved ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+          )}
+        >
+          {status}
+        </span>
+      </div>
+      {fatalError && <p className="text-[12.5px] text-danger-text">{fatalError}</p>}
+      <pre className="max-h-[360px] overflow-auto rounded-lg border border-ink/[0.06] bg-ink/[0.03] p-4 font-mono text-[12.5px] leading-relaxed">
+        <code>{result.code}</code>
+      </pre>
+    </Card>
+  );
 }

@@ -22,6 +22,7 @@ export interface PracticeSession {
   completedAt?: string;
   transcriptSegments?: number;
   report: Report | null;
+  problemId?: string | null;
 }
 
 export interface TranscriptSegment {
@@ -31,7 +32,50 @@ export interface TranscriptSegment {
   end: number;
 }
 
+export interface Problem {
+  id: string;
+  title: string;
+  difficulty: "easy" | "medium";
+  functionName: string;
+  statement: string;
+  examples: { input: string; output: string; note?: string }[];
+  starterCode: string;
+  tests: { args: unknown[]; expected: unknown }[];
+  compare?: "exact" | "unordered";
+}
+
+export interface TestResult {
+  passed: boolean;
+  input: string;
+  expected: string;
+  actual: string;
+  error?: string;
+}
+
+export interface TestRun {
+  passed: number;
+  total: number;
+  results: TestResult[];
+  fatalError?: string;
+}
+
+export interface CodeSnapshot {
+  code: string;
+  run: TestRun | null;
+  savedAt: string;
+}
+
+export interface TechnicalResult {
+  problemId: string;
+  problemTitle: string;
+  code: string;
+  passed: number | null;
+  total: number;
+  fatalError?: string;
+}
+
 export interface Report {
+  technical?: TechnicalResult;
   metrics: {
     totalWords: number;
     speakingTimeSec: number;

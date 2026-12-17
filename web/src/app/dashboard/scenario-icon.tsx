@@ -1,4 +1,4 @@
-import { Briefcase, Gauge, GraduationCap, Mic, Users } from "lucide-react";
+import { Briefcase, Code2, Gauge, GraduationCap, Mic, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** light = icon colour on white, dark = icon colour on near-black. Muted, not neon. */
@@ -6,6 +6,7 @@ type Tone = { icon: React.ElementType; light: string; dark: string };
 
 const tones: Record<string, Tone> = {
   "job-interview": { icon: Briefcase, light: "#ea580c", dark: "#fb923c" },
+  "tech-interview": { icon: Code2, light: "#4d7c0f", dark: "#a3e635" },
   "client-call": { icon: Users, light: "#059669", dark: "#34d399" },
   viva: { icon: GraduationCap, light: "#e11d48", dark: "#fb7185" },
   placement: { icon: Gauge, light: "#a16207", dark: "#facc15" },

@@ -39,6 +39,16 @@ const scenarios = [
     ],
     skills: ["Answer structure", "Pauses", "Grammar"],
   },
+  {
+    id: "tech", label: "Technical interview", role: "Senior engineer",
+    blurb: "Solve a coding problem in a live editor while you explain your thinking. The interviewer reads your code and runs the tests, but never hands you the answer.",
+    lines: [
+      ["AI", "Before you code, how would you approach it?"],
+      ["You", "I'll push each opening bracket onto a stack and check it on close."],
+      ["AI", "Good. Your tests fail on \"([)]\". Look at line 5. What happens there?"],
+    ],
+    skills: ["Thinking out loud", "Problem solving", "Complexity"],
+  },
 ];
 
 export function Scenarios() {

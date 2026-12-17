@@ -44,9 +44,9 @@ Reference: github.com/hiteshchoudhary/leetcode-livekit-voice-agent (no licence a
 - [x] **Behaviour tests:** the real coach model meets tricky learners and a judge model checks it stays in role, short, and never corrects grammar mid-call (`pnpm eval` in agent/)
 
 ## Step 6 — Technical interview (talk through code)
-- [ ] Code editor beside the voice call; JavaScript problems with tests that run in the browser
-- [ ] Interviewer sees your code and test results live, can point at a line, and never gives the full solution
-- [ ] Report scores the solution AND how clearly you explained your thinking
+- [x] Code editor beside the voice call; JavaScript problems with tests that run in the browser
+- [x] Interviewer sees your code and test results live, can point at a line, and never gives the full solution
+- [x] Report scores the solution AND how clearly you explained your thinking
 - [ ] Later: Python/Java through a sandbox service
 
 ## Done

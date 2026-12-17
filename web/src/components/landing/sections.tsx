@@ -7,7 +7,7 @@ import { SectionHeading } from "./section-heading";
 
 export function HowItWorks() {
   const steps = [
-    { title: "Pick a scenario", text: "Choose a job interview, client call or viva, and the role you want to practise for." },
+    { title: "Pick a scenario", text: "Choose a job interview, technical interview, client call or viva, and the role you want to practise for." },
     { title: "Talk out loud", text: "Have a real voice conversation. The AI stays in character, asks follow-ups and lets you interrupt." },
     { title: "Read your report", text: "See your pace, filler words, pauses, grammar fixes and the three things to practise next." },
   ];
