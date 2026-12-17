@@ -37,6 +37,18 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 - [ ] **Before and after recordings:** first answer next to the latest one (needs audio storage)
 - [ ] **Shareable report card:** a summary image to post on LinkedIn
 
+## Step 5 — Smarter live coach (ideas from Ducky, rebuilt in TypeScript)
+Reference: github.com/hiteshchoudhary/leetcode-livekit-voice-agent (no licence at the top level, so ideas only, no copied code).
+- [x] **Coach notices when you freeze:** after a silence (15s at A2, 10s at C1) it puts a hint on screen and says the starter, at most once per question and 3 times per call. Not in the level check.
+- [x] **Coach knows what is on your screen:** when you press "I'm stuck", the coach is told which starter you saw
+- [x] **Behaviour tests:** the real coach model meets tricky learners and a judge model checks it stays in role, short, and never corrects grammar mid-call (`pnpm eval` in agent/)
+
+## Step 6 — Technical interview (talk through code)
+- [ ] Code editor beside the voice call; JavaScript problems with tests that run in the browser
+- [ ] Interviewer sees your code and test results live, can point at a line, and never gives the full solution
+- [ ] Report scores the solution AND how clearly you explained your thinking
+- [ ] Later: Python/Java through a sandbox service
+
 ## Done
 - [x] Landing page, Clerk sign-in
 - [x] API: scenarios, sessions, transcript intake, speech-metrics report, LiveKit token

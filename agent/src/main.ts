@@ -4,6 +4,10 @@ import { TransformStream } from "node:stream/web";
 import { config } from "./config.js";
 import { speakwiseApi } from "./api.js";
 import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } from "./transcript.js";
+import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
+import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
+
+import { RPC_SHOW_HINT, TOPIC_EVENT } from "./bridge.js";
 
 type SttOutput = stt.SpeechEvent | string;
 
@@ -13,6 +17,13 @@ class CoachAgent extends voice.Agent {
     private readonly onFinalWords: (words: readonly RawWord[]) => void,
   ) {
     super({ instructions });
+  }
+
+  /** Private notes for the next reply only (for example, a hint the learner just read), so history stays clean. */
+  readonly pendingNotes: string[] = [];
+
+  override async onUserTurnCompleted(turnCtx: llm.ChatContext) {
+    for (const content of this.pendingNotes.splice(0)) turnCtx.addMessage({ role: "system", content });
   }
 
   override async sttNode(...args: Parameters<voice.Agent["sttNode"]>) {
@@ -98,10 +109,70 @@ export default defineAgent({
 
     session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("session closed"));
 
-    await session.start({
-      agent: new CoachAgent(brief.instructions, (words) => userWords.add(words)),
-      room: ctx.room,
+    const coach = new CoachAgent(brief.instructions, (words) => userWords.add(words));
+    const canHelp = brief.scenario.id !== "placement";
+    const silence = new SilenceWatcher(nudgeAfterSec(brief.englishLevel));
+
+    session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
+      if (ev.newState === "speaking") silence.learnerSpoke();
     });
+    session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
+      if (ev.newState === "speaking") silence.coachStartedSpeaking();
+      else if (ev.oldState === "speaking") silence.coachFinishedSpeaking();
+    });
+
+    // The learner's browser tells the coach what is on their screen.
+    ctx.room.registerTextStreamHandler(TOPIC_EVENT, (reader: TextStreamReader) => {
+      void (async () => {
+        try {
+          const event = JSON.parse(await reader.readAll()) as { type?: string; starter?: string };
+          if (event.type === "hint_shown" && event.starter) {
+            silence.learnerAskedForHint();
+            coach.pendingNotes.push(hintSeenNote(event.starter));
+          }
+        } catch (err) {
+          logger.warn({ err }, "bad event from the browser");
+        }
+      })();
+    });
+
+    /** Ask the learner's browser to show a hint card; returns its starter, or null if it can't. */
+    async function showHintOnScreen(): Promise<string | null> {
+      const learner = [...ctx.room.remoteParticipants.values()].find((p) => p.kind !== ParticipantKind.AGENT);
+      if (!ctx.room.localParticipant || !learner) return null;
+      try {
+        const raw = await ctx.room.localParticipant.performRpc({
+          destinationIdentity: learner.identity,
+          method: RPC_SHOW_HINT,
+          payload: JSON.stringify({ reason: "silence" }),
+          responseTimeout: 15_000,
+        });
+        return (JSON.parse(raw) as { starter?: string | null }).starter ?? null;
+      } catch (err) {
+        logger.info({ err }, "could not show a hint on screen; nudging by voice only");
+        return null;
+      }
+    }
+
+    let nudging = false;
+    const canSpeakNow = () => !nudging && session.agentState === "listening" && session.userState !== "speaking";
+    const watcher = setInterval(() => {
+      const silentSec = silence.check(canSpeakNow());
+      if (silentSec === null) return;
+      nudging = true;
+      logger.info({ silentSec, nudge: silence.nudgesUsed }, "learner went quiet; nudging");
+      void showHintOnScreen()
+        .then((starter) => {
+          // They may have started talking while the hint loaded.
+          if (session.userState === "speaking") return;
+          session.generateReply({ instructions: nudgeInstructions(silentSec, starter) });
+        })
+        .finally(() => (nudging = false));
+    }, 1_000);
+    ctx.addShutdownCallback(async () => clearInterval(watcher));
+    if (!canHelp) clearInterval(watcher);
+
+    await session.start({ agent: coach, room: ctx.room });
     await ctx.connect();
 
     session.say(brief.openingLine);

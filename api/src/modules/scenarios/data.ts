@@ -78,3 +78,13 @@ export const scenarios: Scenario[] = [
 export function getScenario(id: string): Scenario | undefined {
   return scenarios.find((s) => s.id === id);
 }
+
+/** The coach's full instructions for one call. Shared with the agent's behaviour tests. */
+export function buildAgentInstructions(scenario: Scenario, opts: { targetRole: string; level: string; styleInstructions?: string }): string {
+  return (
+    scenario.agentPrompt.replaceAll("{targetRole}", opts.targetRole).replaceAll("{level}", opts.level) +
+    " You are speaking out loud, so use plain spoken sentences with no lists, markdown, emojis or symbols." +
+    " The candidate is practising spoken English; do not correct their grammar during the call." +
+    (opts.styleInstructions ? " " + opts.styleInstructions : "")
+  );
+}

@@ -1,0 +1,6 @@
+/** How the coach and the learner's browser talk besides voice. Keep in sync with web/src/app/practice/[id]/coach-bridge.ts. */
+
+/** Browser → coach events, such as "the learner opened a hint". */
+export const TOPIC_EVENT = "speakwise.event";
+/** Coach → browser RPC that shows a hint card and returns its sentence starter. */
+export const RPC_SHOW_HINT = "speakwise.showHint";

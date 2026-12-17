@@ -24,6 +24,7 @@ import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { api, type Hint, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { sendCoachEvent, useCoachHintRequests } from "./coach-bridge";
 
 type Conn = { serverUrl: string; token: string };
 
@@ -184,16 +185,17 @@ function useElapsed(running: boolean) {
   return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-type HintState = { question: string; hint: Hint; hintsLeft: number };
+type HintState = { question: string; hint: Hint; hintsLeft: number; fromCoach: boolean };
 
-function useHint(sessionId: string, question: string | null, said: string) {
+function useHint(sessionId: string, question: string | null, said: string, onShown: (starter: string) => void) {
   const { getToken } = useAuth();
   const [state, setState] = useState<HintState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function ask() {
-    if (!question) return;
+  /** Gets a hint for the current question. `fromCoach` when the coach noticed a long pause. */
+  async function ask(fromCoach = false): Promise<string | null> {
+    if (!question || loading) return null;
     setLoading(true);
     setError(null);
     try {
@@ -202,9 +204,12 @@ function useHint(sessionId: string, question: string | null, said: string) {
         token: await getToken(),
         body: { question, said: said || undefined },
       });
-      setState({ question, ...res });
+      setState({ question, ...res, fromCoach });
+      if (!fromCoach) onShown(res.hint.starter);
+      return res.hint.starter;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not get a hint");
+      return null;
     } finally {
       setLoading(false);
     }
@@ -239,8 +244,9 @@ function CallView({ sessionId, scenario, onEnd }: { sessionId: string; scenario:
   const lastQuestionIdx = lines.findLastIndex((l) => !l.you);
   const question = lastQuestionIdx >= 0 ? lines[lastQuestionIdx].text : null;
   const saidSince = lines.slice(lastQuestionIdx + 1).filter((l) => l.you).map((l) => l.text).join(" ");
-  const hint = useHint(sessionId, question, saidSince);
   const canHint = scenario.kind !== "placement";
+  const hint = useHint(sessionId, question, saidSince, (starter) => void sendCoachEvent(room, { type: "hint_shown", starter }));
+  useCoachHintRequests(room, async () => (canHint ? hint.ask(true) : null));
 
   const lastText = lines.at(-1)?.text;
   useEffect(() => {
@@ -360,7 +366,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
     <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]" aria-live="polite">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-brand-text uppercase">
-          <Lightbulb className="size-3.5" /> Try starting with
+          <Lightbulb className="size-3.5" /> {data.fromCoach ? "No rush. Try starting with" : "Try starting with"}
         </p>
         <button type="button" onClick={onClose} aria-label="Hide hint" className="text-[var(--text-4)] hover:text-foreground">
           <X className="size-4" />
