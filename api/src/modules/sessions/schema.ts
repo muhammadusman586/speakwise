@@ -28,6 +28,8 @@ export const appendTranscriptBody = z.object({ segments: z.array(segment).min(1)
 export const hintBody = z.object({
   question: z.string().trim().min(1).max(1000),
   said: z.string().trim().max(1000).optional(),
+  /** The coach showed it after a long pause, rather than the learner asking. */
+  fromCoach: z.boolean().optional(),
 });
 
 const testResult = z.object({

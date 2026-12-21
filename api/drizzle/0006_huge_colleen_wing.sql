@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "nudges_used" integer DEFAULT 0 NOT NULL;

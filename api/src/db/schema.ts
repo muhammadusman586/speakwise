@@ -13,6 +13,8 @@ export const sessions = pgTable(
     level: text("level").notNull(),
     englishLevel: text("english_level").$type<EnglishLevel>(),
     hintsUsed: integer("hints_used").notNull().default(0),
+    /** Hints the coach showed after a long pause; kept apart so they don't count as help the learner asked for. */
+    nudgesUsed: integer("nudges_used").notNull().default(0),
     problemId: text("problem_id"),
     /** What a daily drill works on, taken from the learner's latest report. */
     focus: text("focus"),

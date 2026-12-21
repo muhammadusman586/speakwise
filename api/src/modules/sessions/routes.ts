@@ -26,6 +26,8 @@ const userIdOf = (res: Response) => (callerOf(res) as Extract<Caller, { kind: "u
 
 /** "I'm stuck" hints allowed per call, so one call can't run up model costs. */
 export const MAX_HINTS_PER_SESSION = 10;
+/** Separate cap for hints the coach shows after long pauses. */
+export const MAX_NUDGES_PER_SESSION = 10;
 
 const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 const MAX_RECORDING_MB = 40;
@@ -165,9 +167,13 @@ export function sessionsRouter(
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
-    const { question, said } = hintBody.parse(req.body);
-    const used = await store.useHint(session.id, MAX_HINTS_PER_SESSION);
-    if (used === undefined) throw new HttpError(429, "hint_limit", `You can use up to ${MAX_HINTS_PER_SESSION} hints in one call`);
+    const { question, said, fromCoach } = hintBody.parse(req.body);
+    // Coach nudges have their own budget and don't count as hints the learner used.
+    const counted = fromCoach
+      ? await store.useHint(session.id, MAX_NUDGES_PER_SESSION, "coach")
+      : await store.useHint(session.id, MAX_HINTS_PER_SESSION);
+    if (counted === undefined) throw new HttpError(429, "hint_limit", `You can use up to ${MAX_HINTS_PER_SESSION} hints in one call`);
+    const used = fromCoach ? session.hintsUsed : counted;
     const scenario = getScenario(session.scenarioId)!;
     const { explainIn } = await profiles.get(session.userId);
     try {

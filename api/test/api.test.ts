@@ -407,6 +407,16 @@ describe.each(stores)("I'm stuck hints (%s store)", (_name, makeStore, makeProfi
     expect((await request(app).post(`/api/sessions/${id}/hint`).set({ "x-test-user": "user_other" }).send({ question: "Hi?" })).status).toBe(404);
   });
 
+  it("keeps hints the coach shows after a pause out of the learner's count", async () => {
+    const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), hints: fakeHints() });
+    const id = (await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" })).body.session.id;
+    const res = await request(app).post(`/api/sessions/${id}/hint`).set(AS).send({ question: "Why?", fromCoach: true });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ hintsUsed: 0, hintsLeft: MAX_HINTS_PER_SESSION });
+    const session = (await request(app).get(`/api/sessions/${id}`).set(AS)).body.session;
+    expect(session).toMatchObject({ hintsUsed: 0, nudgesUsed: 1 });
+  });
+
   it("stops after the hint limit and after the call ends", async () => {
     const app = makeApp({ auth: fakeAuth, store: makeStore(), profiles: makeProfiles(), hints: fakeHints() });
     const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });

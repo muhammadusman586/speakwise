@@ -98,3 +98,39 @@ export class TranscriptUploader {
     return this.queue;
   }
 }
+
+/** Back-to-back user turns closer than this (or overlapping) are one answer the speech detector split. */
+const MERGE_GAP_SEC = 1.5;
+
+/**
+ * Holds each user turn until the next turn arrives. If the learner paused mid-answer, the voice pipeline can
+ * commit it as two turns, and the first one's end time runs to the end of the whole answer. Joining them keeps
+ * one answer as one segment, with times that don't overlap.
+ */
+export class TurnMerger {
+  private pending: { segment: Segment; raw: RawWord[] } | null = null;
+
+  constructor(private readonly emit: (segment: Segment) => void) {}
+
+  push(segment: Segment, raw: RawWord[] = []) {
+    const held = this.pending;
+    if (segment.speaker === "user" && held && segment.start - held.segment.end < MERGE_GAP_SEC) {
+      const s = held.segment;
+      this.pending = {
+        segment: { ...s, text: `${s.text} ${segment.text}`, start: Math.min(s.start, segment.start), end: Math.max(s.end, segment.end) },
+        raw: [...held.raw, ...raw],
+      };
+      return;
+    }
+    this.flush();
+    if (segment.speaker === "user") this.pending = { segment, raw };
+    else this.emit(segment);
+  }
+
+  /** Sends the held user turn, if any. Call before the call ends. */
+  flush() {
+    const held = this.pending;
+    this.pending = null;
+    if (held) this.emit(attachWords(held.segment, held.raw));
+  }
+}

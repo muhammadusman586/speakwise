@@ -8,6 +8,8 @@ import { sessions, transcriptSegments } from "../../db/schema.js";
 
 export type SessionStatus = "created" | "in_progress" | "completed";
 
+export type HintKind = "learner" | "coach";
+
 export interface Session {
   id: string;
   userId: string;
@@ -16,6 +18,8 @@ export interface Session {
   level: string;
   englishLevel: EnglishLevel | null;
   hintsUsed: number;
+  /** Hints the coach showed after a long pause. */
+  nudgesUsed: number;
   /** The coding problem, for technical interviews. */
   problemId: string | null;
   /** Daily drills only: the tip the drill practises. */
@@ -40,7 +44,8 @@ export interface SessionStore {
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
   complete(id: string, report: Report): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
-  useHint(id: string, max: number): Promise<number | undefined>;
+  /** Counts one learner hint (or coach nudge) if under `max`; returns the new count. */
+  useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
   saveRecording(id: string, info: RecordingInfo): Promise<void>;
@@ -60,6 +65,7 @@ export class PostgresSessionStore implements SessionStore {
       level: row.level,
       englishLevel: row.englishLevel ?? null,
       hintsUsed: row.hintsUsed,
+      nudgesUsed: row.nudgesUsed,
       problemId: row.problemId ?? null,
       focus: row.focus ?? null,
       code: row.code ?? null,
@@ -135,13 +141,14 @@ export class PostgresSessionStore implements SessionStore {
     await this.db.update(sessions).set({ report }).where(eq(sessions.id, id));
   }
 
-  async useHint(id: string, max: number) {
+  async useHint(id: string, max: number, kind: HintKind = "learner") {
     if (!UUID.test(id)) return undefined;
+    const col = kind === "coach" ? sessions.nudgesUsed : sessions.hintsUsed;
     const [row] = await this.db
       .update(sessions)
-      .set({ hintsUsed: sql`${sessions.hintsUsed} + 1` })
-      .where(and(eq(sessions.id, id), ne(sessions.status, "completed"), lt(sessions.hintsUsed, max)))
-      .returning({ count: sessions.hintsUsed });
+      .set(kind === "coach" ? { nudgesUsed: sql`${col} + 1` } : { hintsUsed: sql`${col} + 1` })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed"), lt(col, max)))
+      .returning({ count: col });
     return row?.count;
   }
 
@@ -177,6 +184,7 @@ export class InMemorySessionStore implements SessionStore {
       completedAt: null,
       transcriptSegments: 0,
       hintsUsed: 0,
+      nudgesUsed: 0,
       report: null,
       recording: null,
     };
@@ -223,10 +231,11 @@ export class InMemorySessionStore implements SessionStore {
     if (s) s.report = report;
   }
 
-  async useHint(id: string, max: number) {
+  async useHint(id: string, max: number, kind: HintKind = "learner") {
     const s = this.sessions.get(id);
-    if (!s || s.status === "completed" || s.hintsUsed >= max) return undefined;
-    return ++s.hintsUsed;
+    if (!s || s.status === "completed") return undefined;
+    if (kind === "coach") return s.nudgesUsed >= max ? undefined : ++s.nudgesUsed;
+    return s.hintsUsed >= max ? undefined : ++s.hintsUsed;
   }
 
   async saveCode(id: string, code: CodeSnapshot) {

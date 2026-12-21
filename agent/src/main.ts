@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { TransformStream } from "node:stream/web";
 import { config } from "./config.js";
 import { speakwiseApi } from "./api.js";
-import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } from "./transcript.js";
+import { TranscriptUploader, TurnMerger, WordBuffer, toSegment, type RawWord } from "./transcript.js";
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
 import { ParticipantKind, RoomEvent, type TextStreamReader } from "@livekit/rtc-node";
 
@@ -92,6 +92,8 @@ export default defineAgent({
       (err) => logger.warn({ err }, "could not save a transcript segment"),
     );
 
+    const turns = new TurnMerger((segment) => uploader.push(segment));
+
     session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {
       if (!(ev.item instanceof llm.ChatMessage)) return;
       const segment = toSegment(
@@ -105,10 +107,11 @@ export default defineAgent({
         callStartMs,
       );
       if (!segment) return;
-      uploader.push(segment.speaker === "user" ? attachWords(segment, userWords.take()) : segment);
+      turns.push(segment, segment.speaker === "user" ? userWords.take() : []);
     });
 
     ctx.addShutdownCallback(async () => {
+      turns.flush();
       await uploader.flush();
       try {
         await speakwiseApi.complete(sessionId);

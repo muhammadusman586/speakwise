@@ -250,7 +250,7 @@ function useHint(sessionId: string, question: string | null, said: string, onSho
       const res = await api<{ hint: Hint; hintsLeft: number }>(`/api/sessions/${sessionId}/hint`, {
         method: "POST",
         token: await getToken(),
-        body: { question, said: said || undefined },
+        body: { question, said: said || undefined, fromCoach },
       });
       setState({ question, ...res, fromCoach });
       if (!fromCoach) onShown(res.hint.starter);
