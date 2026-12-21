@@ -1,6 +1,5 @@
 import { ApiError } from "@/lib/api";
 
-/** Turns a failed call start into a short message a learner can act on. The raw error is logged by the caller. */
 export function callStartError(e: unknown): string {
   const name = e instanceof Error ? e.name : null;
   switch (name) {

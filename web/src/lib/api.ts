@@ -198,7 +198,6 @@ export type LanguageFeedback =
   | { status: "skipped"; reason: string }
   | ({ status: "ready"; generatedAt: string } & LanguageAnalysis);
 
-/** An API response that was not 2xx; keeps the status and error code for callers that branch on them. */
 export class ApiError extends Error {
   constructor(public status: number, public code: string | null, message: string) {
     super(message);
