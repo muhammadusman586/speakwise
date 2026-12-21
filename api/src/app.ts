@@ -16,6 +16,8 @@ import { LiveKitInferenceLlm } from "./modules/coach/llm.js";
 import { LlmHintCoach, type HintCoach } from "./modules/coach/hint.js";
 import { InMemoryProfileStore, type ProfileStore } from "./modules/profile/store.js";
 import { profileRouter } from "./modules/profile/routes.js";
+import { notebookRouter } from "./modules/notebook/routes.js";
+import { InMemoryNotebookStore, type NotebookStore } from "./modules/notebook/store.js";
 import { mentorRouter } from "./modules/mentor/routes.js";
 import { InMemoryMentorStore, type MentorStore } from "./modules/mentor/store.js";
 import { DiskRecordingFiles, type RecordingFiles } from "./modules/recordings/files.js";
@@ -44,6 +46,7 @@ export function createApp(
     jobs?: BackgroundJobs;
     recordings?: RecordingFiles;
     mentors?: MentorStore;
+    notebook?: NotebookStore;
   } = {},
 ) {
   const store = deps.store ?? new InMemorySessionStore();
@@ -76,6 +79,7 @@ export function createApp(
   app.use("/api/scenarios", scenariosRouter);
   app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles, recordings }));
   app.use("/api/me/profile", profileRouter(profiles, auth));
+  app.use("/api/notebook", notebookRouter(auth, deps.notebook ?? new InMemoryNotebookStore(store)));
   app.use("/api/mentor", mentorRouter(auth, mentors));
   app.use("/api/agent", agentRouter(store, mentors));
 
