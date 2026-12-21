@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CodeSnapshot, RecordingInfo, Report, Word } from "../modules/analysis/types.js";
 import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
@@ -72,4 +72,14 @@ export const mentorAttempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [index("mentor_attempts_user_idx").on(t.userId, t.createdAt.desc())],
+);
+
+export const notebookDismissals = pgTable(
+  "notebook_dismissals",
+  {
+    userId: text("user_id").notNull(),
+    itemId: text("item_id").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
 );

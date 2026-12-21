@@ -6,6 +6,8 @@ AI voice coach that helps students and professionals practise spoken English for
 - `web/` — Next.js 16 + shadcn (Base UI) + Tailwind 4 + Clerk. Landing page, sign-in/sign-up, dashboard.
 - `api/` — Node + Express 5 + TypeScript + Clerk. Scenarios, practice sessions, transcript intake, speech-metrics reports, LiveKit room tokens.
 
+The [mistake notebook on desktop](docs/notebook-desktop.png) and [on mobile](docs/notebook-mobile.png) groups corrections across calls. Open a count to revisit the reports, practise the phrase aloud, or mark it **Got it** to hide it.
+
 ## Run locally
 Needs Postgres (14+) running locally.
 ```bash
@@ -27,6 +29,9 @@ Env: `web/.env.local` (Clerk keys, `NEXT_PUBLIC_API_URL`), `api/.env` (see `api/
 | POST | /api/sessions/:id/transcript | user or agent (`x-agent-key`) | Append transcript segments |
 | POST | /api/sessions/:id/complete | user or agent | Score the call and build the report |
 | GET | /api/sessions/:id/report | user | The report |
+| GET | /api/notebook | user | Active corrections grouped by category and normalised target phrase, most calls first |
+| PUT | /api/notebook/:id/got-it | user | Hide a correction across calls. Send `{ "sessionId": "…" }` from one of its examples |
+| DELETE | /api/notebook/:id/got-it | user | Restore a hidden correction |
 
 Report metrics: words per minute, filler words, hedging phrases, long pauses, slow starts, clarity (speech-to-text confidence), scores 0–100 and three practice tips. Grammar and answer structure are scored later by the language model.
 

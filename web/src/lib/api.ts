@@ -259,3 +259,14 @@ export async function apiBlob(path: string, opts: { token?: string | null; metho
   }
   return res.blob();
 }
+
+export interface NotebookItem {
+  id: string;
+  kind: "grammar" | "words" | "pronunciation";
+  original: string | null;
+  corrected: string;
+  detail: string;
+  count: number;
+  lastSeen: string;
+  sessions: { id: string; title: string; completedAt: string }[];
+}

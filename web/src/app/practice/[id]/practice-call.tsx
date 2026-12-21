@@ -55,8 +55,24 @@ export function PracticeCall({
   /** Saves the call recording; set by the call view. */
   const beforeLeave = useRef<(() => Promise<void>) | null>(null);
 
+  const connected = useRef(false);
+  const disconnected = useCallback(() => {
+    if (ended.current) return;
+    setConn(null);
+    setJoining(false);
+    setError(connected.current
+      ? "Connection lost. Check your connection and try again."
+      : "Could not connect to the call. Check your connection and try again.");
+    router.refresh();
+  }, [router]);
+  const roomError = useCallback((e: Error) => {
+    if (!connected.current) disconnected();
+    else if (!ended.current) setError(e.message);
+  }, [disconnected]);
+
   async function join() {
     setJoining(true);
+    connected.current = false;
     setError(null);
     try {
       // Ask for the microphone first so the browser prompt appears before the AI starts talking.
@@ -71,9 +87,10 @@ export function PracticeCall({
     }
   }
 
-  const finish = useCallback(async () => {
+  const finish = useCallback(async (leave: () => Promise<void>) => {
     if (ended.current) return;
     ended.current = true;
+    await leave().catch(() => undefined);
     await beforeLeave.current?.().catch(() => undefined);
     router.push(`/sessions/${sessionId}`);
   }, [router, sessionId]);
@@ -113,11 +130,12 @@ export function PracticeCall({
             connect
             audio
             video={false}
-            onDisconnected={() => void finish()}
-            onError={(e) => setError(e.message)}
+            onConnected={() => { connected.current = true; }}
+            onDisconnected={disconnected}
+            onError={roomError}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <CallView sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
+            <CallView onLost={disconnected} sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
             <RoomAudioRenderer />
             <StartAudio label="Tap to turn on sound" className={cn(buttonVariants({ size: "lg" }), "btn-brand fixed bottom-8 left-1/2 z-50 -translate-x-1/2")} />
             {error && <p className="mt-4 text-center text-sm text-[#eb5757]">{error}</p>}
@@ -194,12 +212,12 @@ function Lobby({
         <div className="mt-8 flex flex-wrap items-center gap-4">
           <Button size="lg" onClick={onJoin} disabled={joining} className="btn-brand h-11 px-6 text-[14px]">
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
-            {joining ? "Connecting…" : "Start the call"}
+            {joining ? "Connecting…" : error ? "Retry" : "Start the call"}
           </Button>
           <p className="text-[12px] text-[var(--text-4)]">Your browser will ask to use the microphone.</p>
           <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
         </div>
-        {error && <p className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
+        {error && <p role="alert" className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
 
       <div className="animate-rise order-1 flex flex-col items-center [animation-delay:120ms] lg:order-2">
@@ -271,6 +289,7 @@ function useHint(sessionId: string, question: string | null, said: string, onSho
 const UPLOAD_TIMEOUT_MS = 15_000;
 
 function CallView({
+  onLost,
   sessionId,
   scenario,
   coding,
@@ -280,7 +299,8 @@ function CallView({
   sessionId: string;
   scenario: Scenario;
   coding?: CodingSetup;
-  onEnd: () => Promise<void>;
+  onLost: () => void;
+  onEnd: (leave: () => Promise<void>) => Promise<void>;
   beforeLeaveRef: React.RefObject<(() => Promise<void>) | null>;
 }) {
   const codingRef = useRef<CodingPanelHandle>(null);
@@ -334,6 +354,29 @@ function CallView({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [lines.length, lastText]);
 
+  // A coach departure can also be a network change. Confirm completion before leaving.
+  const hadCoach = useRef(false);
+  useEffect(() => {
+    if (live) hadCoach.current = true;
+    if (agent || ending || connection !== ConnectionState.Connected) return;
+    const timeout = setTimeout(onLost, 20_000);
+    if (!hadCoach.current) return () => clearTimeout(timeout);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      try {
+        const { session } = await api<{ session: { status: string } }>(`/api/sessions/${sessionId}`, { token: await getToken() });
+        if (cancelled) return;
+        if (session.status === "completed") return void endRef.current();
+      } catch {
+        // The network may still be recovering.
+      }
+      if (!cancelled) timer = setTimeout(check, 3000);
+    }
+    timer = setTimeout(check, 1500);
+    return () => { cancelled = true; clearTimeout(timer); clearTimeout(timeout); };
+  }, [agent, connection, ending, getToken, live, onLost, sessionId]);
+
   // A timed drill: the coach says goodbye, then tells us to hang up.
   const endRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
@@ -353,17 +396,19 @@ function CallView({
   async function end() {
     if (ending) return;
     setEnding(true);
-    await codingRef.current?.saveNow();
-    await room.disconnect();
-    await onEnd();
+    await onEnd(async () => {
+      await codingRef.current?.saveNow().catch(() => undefined);
+      await room.disconnect();
+    });
   }
 
-  const label = agent ? stateLabel[state] ?? state : stateLabel.disconnected;
+  const reconnecting = connection === ConnectionState.Reconnecting || connection === ConnectionState.SignalReconnecting;
+  const label = reconnecting ? "Reconnecting…" : agent ? stateLabel[state] ?? state : stateLabel.disconnected;
 
   const livePill = (
     <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
       <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
-      {live ? "Live" : "Connecting"}
+      {live ? "Live" : reconnecting ? "Reconnecting" : "Connecting"}
       <span className="tabular-nums text-[var(--text-3)]">
         {scenario.timeLimitSec ? `${clock(Math.max(0, scenario.timeLimitSec - elapsed))} left` : clock(elapsed)}
       </span>
@@ -457,7 +502,7 @@ function CallView({
                 <p className="text-[15px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
                 <p className="mt-0.5 flex items-center gap-2 text-[12.5px] text-[var(--text-3)]">
                   <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
-                  {state === "listening" ? "Listening to you" : label}
+                  {!reconnecting && state === "listening" ? "Listening to you" : label}
                 </p>
               </div>
               <BarVisualizer state={state} barCount={5} track={audioTrack} className="wave-bars ml-auto flex h-8 w-16 items-center justify-center gap-1" />
@@ -492,7 +537,7 @@ function CallView({
             <p className="text-[17px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
             <p className="mt-1 flex items-center justify-center gap-2 text-[13px] text-[var(--text-3)]">
               <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
-              {state === "listening" ? "Listening to you" : label}
+              {!reconnecting && state === "listening" ? "Listening to you" : label}
             </p>
           </div>
           <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-8 w-full max-w-[220px] sm:h-12 items-center justify-center gap-1.5" />
