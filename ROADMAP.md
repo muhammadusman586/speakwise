@@ -23,7 +23,7 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 - [x] **Urdu or Roman Urdu explanations:** grammar tips in the learner's own language (optional setting)
 
 ## Step 3 — Practice beyond the call
-- [ ] **Mistake notebook:** repeated errors collected in one place
+- [x] **Mistake notebook:** repeated errors collected in one place
 - [x] **Daily 3-minute drill:** a timed call with Zara on the top focus from your last report; ends by itself and keeps the streak going
 - [ ] New scenarios:
   - [ ] IELTS speaking mock test with a band estimate

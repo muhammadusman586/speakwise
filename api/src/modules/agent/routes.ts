@@ -43,7 +43,10 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
       problemBrief: problem && interviewerBrief(problem),
       focus: session.focus,
     });
+    const transcript = await store.getTranscript(session.id);
     res.json({
+      elapsedSec: transcript.at(-1)?.end ?? 0,
+      recentTurns: transcript.slice(-6).map(({ speaker, text }) => ({ speaker, text: text.slice(-500) })),
       sessionId: session.id,
       scenario: { id: scenario.id, title: scenario.title, aiRole: scenario.aiRole, durationMin: scenario.defaultDurationMin },
       timeLimitSec: scenario.timeLimitSec ?? null,

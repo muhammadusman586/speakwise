@@ -218,6 +218,7 @@ export async function api<T>(path: string, opts: { token?: string | null; method
     const err = await res.json().catch(() => null);
     throw new ApiError(res.status, err?.error?.code ?? null, err?.error?.message ?? `Request failed (${res.status})`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -263,4 +264,15 @@ export async function apiBlob(path: string, opts: { token?: string | null; metho
     throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
   }
   return res.blob();
+}
+
+export interface NotebookItem {
+  id: string;
+  kind: "grammar" | "words" | "pronunciation";
+  original: string | null;
+  corrected: string;
+  detail: string;
+  count: number;
+  lastSeen: string;
+  sessions: { id: string; title: string; completedAt: string }[];
 }
