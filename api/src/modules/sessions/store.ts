@@ -51,6 +51,20 @@ export interface SessionStore {
   saveRecording(id: string, info: RecordingInfo): Promise<void>;
 }
 
+// Keep a restarted batch's gaps and word timings relative to the first shifted turn.
+// A later overlap within the same batch advances the offset again.
+function continueTimeline(segments: TranscriptSegment[], lastEnd: number) {
+  let offset = 0;
+  return segments.map((segment) => {
+    offset = Math.max(offset, lastEnd - segment.start);
+    const start = Math.max(lastEnd, segment.start + offset);
+    lastEnd = Math.max(start, segment.end + offset);
+    if (!offset) return segment;
+    const words = segment.words?.map((w) => ({ ...w, start: w.start + offset, end: w.end + offset }));
+    return { ...segment, start, end: lastEnd, ...(words ? { words } : {}) };
+  });
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class PostgresSessionStore implements SessionStore {
@@ -121,6 +135,10 @@ export class PostgresSessionStore implements SessionStore {
         .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
         .returning({ count: sessions.transcriptCount });
       if (!row) return undefined;
+      // Read the tail after acquiring the session lock, including any previous writer's commit.
+      const [tail] = await tx.select({ end: transcriptSegments.endSec }).from(transcriptSegments)
+        .where(eq(transcriptSegments.sessionId, id)).orderBy(desc(transcriptSegments.id)).limit(1);
+      segments = continueTimeline(segments, tail?.end ?? 0);
       await tx.insert(transcriptSegments).values(
         segments.map((s) => ({ sessionId: id, speaker: s.speaker, text: s.text, startSec: s.start, endSec: s.end, words: s.words ?? null })),
       );
@@ -213,6 +231,7 @@ export class InMemorySessionStore implements SessionStore {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
     const list = this.transcripts.get(id)!;
+    segments = continueTimeline(segments, list.at(-1)?.end ?? 0);
     list.push(...segments);
     s.status = "in_progress";
     s.transcriptSegments = list.length;

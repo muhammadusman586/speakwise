@@ -158,6 +158,45 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     expect((await request(app).post(`/api/sessions/${id}/transcript`).set("x-agent-key", "wrong").send(seg)).status).toBe(401);
   });
 
+  it("continues restarted batches, words, replay and report on the same clock", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
+    const id = body.session.id;
+    const path = `/api/sessions/${id}`;
+    const agent = { "x-agent-key": "test-agent-key" };
+    const brief = async () => (await request(app).get(`/api/agent/sessions/${id}`).set(agent).expect(200)).body;
+    expect(await brief()).toMatchObject({ elapsedSec: 0, recentTurns: [] });
+    const append = (start: number) => request(app).post(path + "/transcript").set(agent).send({ segments: [
+      { speaker: "agent", text: "Why?", start, end: start + 2 },
+      { speaker: "user", text: "I like it", start: start + 2.5, end: start + 7,
+        words: [{ word: "I", start: start + 2.5, end: start + 3 }] },
+    ] }).expect(202);
+    await append(0);
+    await append(30);
+    const resumed = await brief();
+    expect(resumed.elapsedSec).toBe(37);
+    expect(resumed.recentTurns.at(-1)).toEqual({ speaker: "user", text: "I like it" });
+    await append(0);
+    const transcript = await store.getTranscript(id);
+    expect(transcript.map(s => s.start)).toEqual([0, 2.5, 30, 32.5, 37, 39.5]);
+    expect(transcript.at(-1)?.words?.[0]).toMatchObject({ start: 39.5, end: 40 });
+    const recordingApp = makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings: new MemoryRecordingFiles() });
+    await request(recordingApp).put(path + "/recording?offsetSec=-37&durationSec=7").set(AS)
+      .set("content-type", "audio/webm").send(Buffer.from("rejoined")).expect(201);
+    const result = await request(app).post(path + "/complete").set(AS).expect(200);
+    expect(result.body.report.metrics).toMatchObject({ totalWords: 9, speakingTimeSec: 13.5, pauses: { avgResponseDelaySec: 0.5 } });
+    const replay = (await request(app).get(path + "/replay").set(AS).expect(200)).body;
+    expect(replay.durationSec).toBe(44);
+    expect(replay.segments.map((s: { start: number }) => s.start)).toEqual([0, 2.5, 30, 32.5, 37, 39.5]);
+  });
+
+  it("serializes competing transcript uploads and fixes overlaps inside a batch", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
+    const id = body.session.id;
+    const turn = { speaker: "user" as const, text: "hello", start: 0, end: 2 };
+    await Promise.all([store.appendTranscript(id, [turn, turn]), store.appendTranscript(id, [turn])]);
+    expect((await store.getTranscript(id)).map(t => t.start)).toEqual([0, 2, 4]);
+  });
+
   it("gives the agent its role-play brief only with the agent key", async () => {
     const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "client-call", targetRole: "Backend Developer", level: "mid" });
     const id = body.session.id;
