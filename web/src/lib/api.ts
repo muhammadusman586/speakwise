@@ -212,6 +212,7 @@ export async function api<T>(path: string, opts: { token?: string | null; method
     const err = await res.json().catch(() => null);
     throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
