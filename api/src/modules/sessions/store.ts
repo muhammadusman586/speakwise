@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
@@ -8,6 +8,8 @@ import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
 export type SessionStatus = "created" | "in_progress" | "ending" | "completed";
+
+const emptyCutoff = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 export type HintKind = "learner" | "coach";
 
@@ -110,7 +112,16 @@ export class PostgresSessionStore implements SessionStore {
   }
 
   async listByUser(userId: string) {
-    const rows = await this.db.select().from(sessions).where(eq(sessions.userId, userId)).orderBy(desc(sessions.createdAt));
+    const rows = await this.db.select().from(sessions).where(and(
+      eq(sessions.userId, userId),
+      or(
+        isNotNull(sessions.report),
+        gte(sessions.createdAt, emptyCutoff()),
+        sql`exists (select 1 from ${transcriptSegments}
+          where ${transcriptSegments.sessionId} = ${sessions.id}
+          and ${transcriptSegments.speaker} = 'user' and ${transcriptSegments.text} ~ '[^[:space:]]')`,
+      ),
+    )).orderBy(desc(sessions.createdAt));
     return rows.map((r) => this.toSession(r));
   }
 
@@ -255,8 +266,12 @@ export class InMemorySessionStore implements SessionStore {
   }
 
   async listByUser(userId: string) {
+    const cutoff = emptyCutoff().toISOString();
     return [...this.sessions.values()]
       .filter((s) => s.userId === userId)
+      .filter((s) => s.report ||
+        s.createdAt >= cutoff || this.transcripts.get(s.id)?.some((t) => t.speaker === "user" && t.text.trim())
+      )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((s) => ({ ...s }));
   }

@@ -39,7 +39,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <div>
           <p className="eyebrow">Your calls</p>
           <h2 className="title mt-2 text-[30px]">History</h2>
-          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Open any finished call to see its report, or pick up an unfinished one.</p>
+          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Calls without learner speech or a report are hidden after 24 hours.</p>
         </div>
         <ApiError message={error} />
 
