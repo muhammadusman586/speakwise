@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PracticeSession, Scenario } from "@/lib/api";
+import { DeleteCall } from "@/components/app/delete-call";
 import { scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { ScenarioIcon } from "./scenario-icon";
@@ -14,7 +15,7 @@ const statusLabel: Record<PracticeSession["status"], string> = {
 
 const minutes = (sec: number) => (sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`);
 
-export function SessionTable({ sessions, scenarios }: { sessions: PracticeSession[]; scenarios: Scenario[] }) {
+export function SessionTable({ sessions, scenarios, deletable = false }: { deletable?: boolean; sessions: PracticeSession[]; scenarios: Scenario[] }) {
   const titleFor = (id: string) => scenarios.find((s) => s.id === id)?.title ?? id;
 
   return (
@@ -34,8 +35,8 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
           const href = s.status === "completed" ? `/sessions/${s.id}` : `/practice/${s.id}`;
           const r = s.report;
           return (
-            <TableRow key={s.id} className="group relative border-ink/[0.06] hover:bg-ink/[0.025]">
-              <TableCell className="pl-4">
+            <TableRow key={s.id} className="group relative has-[[data-deleting-call]]:hidden border-ink/[0.06] hover:bg-ink/[0.025]">
+              <TableCell className="pl-4 whitespace-normal [overflow-wrap:anywhere]">
                 <Link href={href} className="flex items-center gap-3 after:absolute after:inset-0">
                   <ScenarioIcon id={s.scenarioId} className="size-8" />
                   <span>
@@ -57,7 +58,7 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
                 )}
               </TableCell>
               <TableCell>
-                <ChevronRight className="size-4 text-[var(--text-4)] transition-transform group-hover:translate-x-0.5" />
+                {deletable ? <DeleteCall sessionId={s.id} /> : <ChevronRight className="size-4 text-[var(--text-4)] transition-transform group-hover:translate-x-0.5" />}
               </TableCell>
             </TableRow>
           );
