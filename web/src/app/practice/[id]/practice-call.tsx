@@ -27,6 +27,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { TOPIC_END, sendCoachEvent, useCoachHintRequests, useIgnoreStreamAbortOnLeave } from "./coach-bridge";
 import { CodingPanel, type CodingPanelHandle } from "./coding-panel";
 import { useCallRecorder } from "./call-recorder";
+import { callStartError } from "./call-errors";
 
 export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 
@@ -81,8 +82,8 @@ export function PracticeCall({
       const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: {} });
       setConn(res);
     } catch (e) {
-      const denied = e instanceof DOMException && e.name === "NotAllowedError";
-      setError(denied ? "Microphone access was blocked. Allow it in your browser's address bar and try again." : e instanceof Error ? e.message : "Could not start the call");
+      console.warn("Could not start the call", e);
+      setError(callStartError(e));
       setJoining(false);
     }
   }
