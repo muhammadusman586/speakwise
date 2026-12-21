@@ -128,6 +128,7 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     const created = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
     const res = await request(app).post(`/api/sessions/${created.body.session.id}/token`).set(AS).send({});
     expect(res.status).toBe(503);
+    expect(res.body.error.message).not.toMatch(/LIVEKIT/);
   });
 
   it("returns 404 for unknown sessions and routes", async () => {

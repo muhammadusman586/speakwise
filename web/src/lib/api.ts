@@ -198,6 +198,13 @@ export type LanguageFeedback =
   | { status: "skipped"; reason: string }
   | ({ status: "ready"; generatedAt: string } & LanguageAnalysis);
 
+/** An API response that was not 2xx; keeps the status and error code for callers that branch on them. */
+export class ApiError extends Error {
+  constructor(public status: number, public code: string | null, message: string) {
+    super(message);
+  }
+}
+
 export async function api<T>(path: string, opts: { token?: string | null; method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? "GET",
@@ -210,7 +217,7 @@ export async function api<T>(path: string, opts: { token?: string | null; method
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
-    throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, err?.error?.code ?? null, err?.error?.message ?? `Request failed (${res.status})`);
   }
   return res.json() as Promise<T>;
 }

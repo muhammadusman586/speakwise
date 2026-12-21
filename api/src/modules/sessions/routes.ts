@@ -149,7 +149,8 @@ export function sessionsRouter(
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!config.livekitEnabled) {
-      throw new HttpError(503, "voice_not_configured", "Voice calls are not configured. Set the LIVEKIT_* variables.");
+      logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
+      throw new HttpError(503, "voice_not_configured", "Voice calls are unavailable right now");
     }
     const { name } = tokenBody.parse(req.body ?? {});
     const scenario = getScenario(session.scenarioId)!;
