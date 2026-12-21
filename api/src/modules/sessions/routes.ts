@@ -58,7 +58,8 @@ export function sessionsRouter(
     const pending: Report = { ...report, language: { status: "pending", startedAt: new Date().toISOString() } };
     await store.saveReport(sessionId, pending);
     jobs.run(`language:${sessionId}`, async () => {
-      const session = (await store.get(sessionId))!;
+      const session = await store.get(sessionId);
+      if (!session) return;
       const scenario = getScenario(session.scenarioId)!;
       const profile = await profiles.get(session.userId);
       let next: Report;
@@ -121,6 +122,11 @@ export function sessionsRouter(
 
   router.get("/:id", user, async (req, res) => {
     res.json({ session: await load(req.params.id as string, res) });
+  });
+
+  router.delete("/:id", user, async (req, res) => {
+    if (!(await store.deleteOwned(req.params.id as string, userIdOf(res), recordings))) throw notFound("Session");
+    res.status(204).end();
   });
 
   router.get("/:id/problem", user, async (req, res) => {
@@ -216,7 +222,7 @@ export function sessionsRouter(
     const report: Report = { ...buildReport(transcript), ...(technical ? { technical } : {}) };
     if (!(await store.complete(session.id, report))) {
       // Another request (user or agent) finished it first; return the stored report.
-      res.json({ report: (await store.get(session.id))!.report });
+      res.json({ report: (await load(session.id, res)).report });
       return;
     }
     res.json({ report: await startLanguageAnalysis(session.id, report) });
@@ -246,9 +252,8 @@ export function sessionsRouter(
         throw new HttpError(415, "bad_recording", "Send the call audio as audio/webm, audio/mp4 or audio/ogg");
       }
       const { offsetSec, durationSec } = recordingQuery.parse(req.query);
-      await recordings.save(session.id, req.body);
       const info = { mime, bytes: req.body.length, offsetSec, durationSec, savedAt: new Date().toISOString() };
-      await store.saveRecording(session.id, info);
+      if (!(await store.saveRecording(session.id, info, recordings, req.body))) throw notFound("Session");
       res.status(201).json({ recording: info });
     },
   );
@@ -257,7 +262,7 @@ export function sessionsRouter(
     const session = await load(req.params.id as string, res);
     const data = session.recording ? await recordings.read(session.id) : null;
     if (!session.recording || !data) throw notFound("Recording");
-    res.set("Cache-Control", "private, max-age=3600").type(session.recording.mime).send(data);
+    res.set("Cache-Control", "private, no-store").type(session.recording.mime).send(data);
   });
 
   router.get("/:id/replay", user, async (req, res) => {

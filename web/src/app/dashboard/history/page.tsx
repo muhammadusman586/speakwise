@@ -73,7 +73,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             </nav>
           </div>
           {rows.length ? (
-            <SessionTable sessions={rows} scenarios={scenarios} />
+            <SessionTable deletable sessions={rows} scenarios={scenarios} />
           ) : (
             <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
               <VoiceOrb size={56} rings={false} />

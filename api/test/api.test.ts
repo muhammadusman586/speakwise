@@ -11,7 +11,10 @@ import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
 import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
-import { MemoryRecordingFiles } from "../src/modules/recordings/files.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DiskRecordingFiles, MemoryRecordingFiles } from "../src/modules/recordings/files.js";
 import { InMemoryMentorStore } from "../src/modules/mentor/store.js";
 
 const makeApp = (deps: Parameters<typeof createApp>[0] = {}) => createApp({ hints: null, coach: null, ...deps });
@@ -76,6 +79,57 @@ if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db), () => ne
 describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const store = makeStore();
   const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles() });
+
+  it("only lets the owner delete a call and removes its audio, transcript and report", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "speakwise-delete-"));
+    try {
+      const recordings = new DiskRecordingFiles(dir);
+      const client = request(makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings }));
+      const created = await client.post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
+      const id = created.body.session.id;
+      const path = `/api/sessions/${id}`;
+      await client.post(`${path}/transcript`).set(AS).send({
+        segments: [{ speaker: "user", text: "I build web apps.", start: 0, end: 3 }],
+      }).expect(202);
+      await client.post(`${path}/complete`).set(AS).expect(200);
+      const audio = Buffer.from("call audio");
+      const upload = await client.put(`${path}/recording?durationSec=3`).set(AS).type("audio/webm").send(audio).expect(201);
+
+      await client.delete(path).expect(401);
+      await client.delete(path).set("x-agent-key", "test-agent-key").expect(401);
+      await client.delete(path).set("x-test-user", "user_bob").expect(404);
+      expect(await recordings.read(id)).toEqual(audio);
+      expect(await store.getTranscript(id)).toHaveLength(1);
+      await client.get(`${path}/report`).set(AS).expect(200);
+
+      await client.delete(path).set(AS).expect(204);
+      expect(await recordings.read(id)).toBeNull();
+      expect(await store.getTranscript(id)).toEqual([]);
+      expect(await store.get(id)).toBeUndefined();
+      // A PUT that passed its initial owner check before deletion must not recreate audio.
+      expect(await store.saveRecording(id, upload.body.recording, recordings, audio)).toBe(false);
+      expect(await recordings.read(id)).toBeNull();
+      for (const suffix of ["", "/transcript", "/report", "/replay", "/recording"]) {
+        await client.get(path + suffix).set(AS).expect(404);
+      }
+      await client.delete(path).set(AS).expect(404);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rolls back a deletion if recording removal fails and permits retry", async () => {
+    const recordings = new MemoryRecordingFiles();
+    const client = request(makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings }));
+    const created = await client.post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
+    const path = `/api/sessions/${created.body.session.id}`;
+    const remove = recordings.remove.bind(recordings);
+    recordings.remove = async () => { throw new Error("disk unavailable"); };
+    await client.delete(path).set(AS).expect(500);
+    await client.get(path).set(AS).expect(200);
+    recordings.remove = remove;
+    await client.delete(path).set(AS).expect(204);
+  });
 
   it("health check", async () => {
     const res = await request(app).get("/health");

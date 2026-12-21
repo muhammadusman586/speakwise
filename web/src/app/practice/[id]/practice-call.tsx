@@ -215,6 +215,7 @@ function Lobby({
             {joining ? "Connecting…" : error ? "Retry" : "Start the call"}
           </Button>
           <p className="text-[12px] text-[var(--text-4)]">Your browser will ask to use the microphone.</p>
+          <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
         </div>
         {error && <p role="alert" className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
