@@ -32,7 +32,7 @@ export const MAX_NUDGES_PER_SESSION = 10;
 const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 const MAX_RECORDING_MB = 40;
 const recordingQuery = z.object({
-  offsetSec: z.coerce.number().min(-30).max(600).default(0),
+  offsetSec: z.coerce.number().min(-4 * 3600).max(600).default(0),
   durationSec: z.coerce.number().min(0).max(4 * 3600),
 });
 
