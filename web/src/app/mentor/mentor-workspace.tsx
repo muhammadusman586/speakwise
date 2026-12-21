@@ -33,17 +33,17 @@ import {
   useIgnoreStreamAbortOnLeave,
 } from "@/app/practice/[id]/coach-bridge";
 import { MentorEditor, type MentorEditorHandle } from "./mentor-editor";
+import { dropLegacyMentorStorage, mentorStorageKey } from "@/lib/mentor-storage";
 
 type Conn = { serverUrl: string; token: string };
 type Saved = { problemId?: string; code: Record<string, string>; solved: string[] };
 
-const STORAGE_KEY = "speakwise.mentor.v1";
-
 const noop = () => () => {};
 
-function loadSaved(): Saved {
+function loadSaved(key: string): Saved {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<Saved>;
+    dropLegacyMentorStorage();
+    const raw = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<Saved>;
     return { problemId: raw.problemId, code: raw.code ?? {}, solved: raw.solved ?? [] };
   } catch {
     return { code: {}, solved: [] };
@@ -51,7 +51,8 @@ function loadSaved(): Saved {
 }
 
 export function MentorWorkspace({ problems, initialProgress }: { problems: Problem[]; initialProgress: MentorProgress | null }) {
-  const { getToken } = useAuth();
+  const { getToken, userId } = useAuth();
+  const storageKey = userId ? mentorStorageKey(userId) : null;
   const [conn, setConn] = useState<Conn | null>(null);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
   // Saved work lives in localStorage, so the workspace renders in the browser only.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const [problemId, setProblemId] = useState(() => {
-    const saved = typeof window === "undefined" ? undefined : loadSaved().problemId;
+    const saved = typeof window === "undefined" || !storageKey ? undefined : loadSaved(storageKey).problemId;
     return problems.some((p) => p.id === saved) ? saved! : problems[0]!.id;
   });
 
@@ -124,8 +125,8 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
         </div>
       </header>
       <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col p-4 md:p-6">
-        {mounted ? (
-          <Workspace problems={problems} progress={progress} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
+        {mounted && storageKey ? (
+          <Workspace storageKey={storageKey} problems={problems} progress={progress} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="size-5 animate-spin text-[var(--text-3)]" />
@@ -139,6 +140,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
 }
 
 type WorkspaceProps = {
+  storageKey: string;
   problems: Problem[];
   progress: MentorProgress | null;
   problemId: string;
@@ -149,12 +151,12 @@ type WorkspaceProps = {
   onJoin: () => void;
 };
 
-function Workspace({ problems, progress, problemId, setProblemId, connected, joining, error, onJoin }: WorkspaceProps) {
+function Workspace({ storageKey, problems, progress, problemId, setProblemId, connected, joining, error, onJoin }: WorkspaceProps) {
   const room = useRoomContext();
   const { agent } = useVoiceAssistant();
   const live = connected && !!agent;
   const editorRef = useRef<MentorEditorHandle>(null);
-  const [initial] = useState(loadSaved);
+  const [initial] = useState(() => loadSaved(storageKey));
   const [codes, setCodes] = useState<Record<string, string>>(initial.code);
   const [solved, setSolved] = useState<string[]>(initial.solved);
   const [runs, setRuns] = useState<Record<string, TestRun>>({});
@@ -166,9 +168,9 @@ function Workspace({ problems, progress, problemId, setProblemId, connected, joi
   const run = runs[problem.id] ?? null;
 
   useEffect(() => {
-    const t = setTimeout(() => localStorage.setItem(STORAGE_KEY, JSON.stringify({ problemId, code: codes, solved } satisfies Saved)), 500);
+    const t = setTimeout(() => localStorage.setItem(storageKey, JSON.stringify({ problemId, code: codes, solved } satisfies Saved)), 500);
     return () => clearTimeout(t);
-  }, [problemId, codes, solved]);
+  }, [storageKey, problemId, codes, solved]);
 
   const latest = useRef({ problem, code });
   useEffect(() => {
