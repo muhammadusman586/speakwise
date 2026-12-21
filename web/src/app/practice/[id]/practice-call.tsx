@@ -191,12 +191,13 @@ function Lobby({
           ))}
         </ul>
 
-        <div className="mt-8 flex flex-wrap items-center gap-4">
+        {/* On phones the start button stays pinned to the bottom so it is visible without scrolling. */}
+        <div className="mt-8 flex flex-wrap items-center gap-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-md:-mx-4 md:max-lg:-mx-6 max-lg:border-t max-lg:border-ink/[0.06] max-lg:bg-background/80 max-md:px-4 md:max-lg:px-6 max-lg:py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-xl">
           <Button size="lg" onClick={onJoin} disabled={joining} className="btn-brand h-11 px-6 text-[14px]">
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
             {joining ? "Connecting…" : "Start the call"}
           </Button>
-          <p className="text-[12px] text-[var(--text-4)]">Your browser will ask to use the microphone.</p>
+          <p className="text-[12px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
         </div>
         {error && <p className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
