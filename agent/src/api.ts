@@ -7,6 +7,8 @@ export interface SessionBrief {
   scenario: { id: string; title: string; aiRole: string; durationMin: number };
   instructions: string;
   openingLine: string;
+  elapsedSec?: number;
+  recentTurns?: Pick<Segment, "speaker" | "text">[];
   englishLevel: string | null;
   /** Set for technical interviews. */
   problem?: { id: string; title: string; functionName: string; testCount: number } | null;

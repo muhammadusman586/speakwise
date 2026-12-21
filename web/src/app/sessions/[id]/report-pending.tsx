@@ -26,7 +26,6 @@ export function ReportPending({ sessionId }: { sessionId: string }) {
         const token = await getToken();
         const { session } = await api<{ session: PracticeSession }>(`/api/sessions/${sessionId}`, { token });
         if (session.status === "completed") return router.refresh();
-        // A direct visit to the report must never finish a live or reconnecting call.
         if (session.status !== "ending") return router.replace(`/practice/${sessionId}`);
         if (Date.now() - started > 15_000) {
           await api(`/api/sessions/${sessionId}/complete`, { method: "POST", token });

@@ -5,6 +5,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
 import { themeScript } from "@/lib/theme-script";
+import { ClearOnSignOut } from "@/components/app/clear-on-sign-out";
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <ClerkProvider appearance={{ theme: shadcn }}>
+          <ClearOnSignOut />
           {children}
         </ClerkProvider>
       </body>

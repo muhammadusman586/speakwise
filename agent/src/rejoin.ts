@@ -1,4 +1,3 @@
-/** Keep this job's conversation, editor and drill clock alive across a page reload. */
 export class RejoinWindow {
   private timeout?: ReturnType<typeof setTimeout>;
   private ended = false;
