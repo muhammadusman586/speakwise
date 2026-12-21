@@ -3,6 +3,7 @@ import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
 import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
+import type { RecordingFiles } from "../recordings/files.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
@@ -48,7 +49,8 @@ export interface SessionStore {
   useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
-  saveRecording(id: string, info: RecordingInfo): Promise<void>;
+  saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer): Promise<boolean>;
+  deleteOwned(id: string, userId: string, files: RecordingFiles): Promise<boolean>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,8 +163,27 @@ export class PostgresSessionStore implements SessionStore {
     return rows.length > 0;
   }
 
-  async saveRecording(id: string, info: RecordingInfo) {
-    await this.db.update(sessions).set({ recording: info }).where(eq(sessions.id, id));
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
+    // Hold the row lock through the write so an upload cannot outlive deletion.
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.update(sessions).set({ recording: info }).where(eq(sessions.id, id)).returning({ id: sessions.id });
+      if (!row) return false;
+      await files.save(row.id, audio);
+      return true;
+    });
+  }
+
+  async deleteOwned(id: string, userId: string, files: RecordingFiles) {
+    if (!UUID.test(id)) return false;
+    return this.db.transaction(async (tx) => {
+      // Reports live on the session and transcript segments cascade on delete.
+      const [row] = await tx.delete(sessions)
+        .where(and(eq(sessions.id, id), eq(sessions.userId, userId)))
+        .returning({ id: sessions.id });
+      if (!row) return false;
+      await files.remove(row.id);
+      return true;
+    });
   }
 }
 
@@ -245,8 +266,22 @@ export class InMemorySessionStore implements SessionStore {
     return true;
   }
 
-  async saveRecording(id: string, info: RecordingInfo) {
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
     const s = this.sessions.get(id);
-    if (s) s.recording = info;
+    if (!s) return false;
+    await files.save(id, audio);
+    if (!this.sessions.has(id)) {
+      await files.remove(id);
+      return false;
+    }
+    s.recording = info;
+    return true;
+  }
+
+  async deleteOwned(id: string, userId: string, files: RecordingFiles) {
+    if (this.sessions.get(id)?.userId !== userId) return false;
+    await files.remove(id);
+    this.transcripts.delete(id);
+    return this.sessions.delete(id);
   }
 }
