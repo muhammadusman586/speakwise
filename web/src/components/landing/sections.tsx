@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, AudioLines, MessageSquareQuote, PenLine, RotateCcw } from "lucide-react";
+import { ArrowRight, AudioLines, Code2, MessageSquareQuote, PenLine, Play, RotateCcw } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Container, DotMark, Kicker } from "./frame";
@@ -117,6 +117,59 @@ const features = [
         <div className="flex-1 rounded-md border border-emerald-600/30 bg-emerald-500/8 p-4">
           <p className="text-[12px] text-muted-foreground">Retry</p>
           <p className="display mt-1 text-4xl text-emerald-600 dark:text-emerald-400">81</p>
+        </div>
+      </Panel>
+    ),
+  },
+  {
+    icon: Play,
+    tab: "Call replay",
+    title: "Hear the exact moment",
+    text: "Every call is recorded. Tap a filler word or a weak answer in the report and the replay jumps right to it.",
+    point: "Markers on the timeline for every slip",
+    visual: (
+      <Panel className="p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"><Play className="size-4 fill-current" /></span>
+          <div className="relative h-2 flex-1 rounded-full bg-secondary">
+            <span className="absolute inset-y-0 left-0 w-[38%] rounded-full bg-emerald-500/70" />
+            {[22, 38, 61, 80].map((x, i) => (
+              <span key={x} className={cn("absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-card", i % 2 ? "bg-amber-500" : "bg-[#eb5757]")} style={{ left: `${x}%` }} />
+            ))}
+          </div>
+          <span className="font-mono text-[11px] text-muted-foreground">01:12</span>
+        </div>
+        <div className="mt-5 rounded-md border bg-background px-3 py-2.5 text-[13.5px]">
+          “So, <span className="rounded bg-amber-500/15 px-1 text-amber-700 dark:text-amber-300">basically</span>, I led the move to the new billing system.”
+        </div>
+      </Panel>
+    ),
+  },
+  {
+    icon: Code2,
+    tab: "Code mentor",
+    title: "Solve coding problems out loud",
+    text: "Talk through a problem with a voice mentor that reads your code, runs the tests and gives hints, not answers.",
+    point: "Tracks the patterns you have mastered",
+    visual: (
+      <Panel className="overflow-hidden">
+        <pre className="overflow-x-auto border-b bg-background px-4 py-3 font-mono text-[12px] leading-relaxed text-muted-foreground">{`function pairSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    if (seen.has(target - nums[i])) return [seen.get(target - nums[i]), i];
+    seen.set(nums[i], i);
+  }
+}`}</pre>
+        <div className="flex flex-col gap-3 p-4">
+          <div className="flex items-center justify-between text-[12.5px]">
+            <span className="text-muted-foreground">Tests</span>
+            <span className="font-mono text-lime-700 dark:text-lime-400">4 of 4 passed</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {["Hash map", "Stack", "Sliding window"].map((p, i) => (
+              <span key={p} className={cn("rounded-md border px-2.5 py-1 text-[12px]", i < 2 ? "border-lime-600/30 bg-lime-500/10 text-lime-700 dark:text-lime-400" : "bg-background text-muted-foreground")}>{p}</span>
+            ))}
+          </div>
         </div>
       </Panel>
     ),
