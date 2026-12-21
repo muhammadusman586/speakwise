@@ -397,7 +397,7 @@ function ProblemList({
   const next = progress?.next && progress.next.problemId !== current ? progress.next : null;
 
   return (
-    <nav className="product-frame flex max-h-[340px] flex-col overflow-hidden lg:max-h-none" aria-label="Problems">
+    <nav className="product-frame flex max-h-[440px] flex-col overflow-hidden lg:max-h-none" aria-label="Problems">
       <div className="border-b border-ink/[0.06] px-4 py-3">
         <p className="flex items-baseline justify-between text-[12px] font-medium text-[var(--text-3)]">
           Problems <span className="tabular-nums text-[var(--text-4)]">{solvedCount} of {problems.length} solved</span>

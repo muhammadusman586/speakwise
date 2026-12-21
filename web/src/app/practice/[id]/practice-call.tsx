@@ -401,7 +401,7 @@ function CallView({
     </div>
   );
   const transcript = (
-    <aside className={cn("glass flex min-h-[320px] flex-col overflow-hidden rounded-[14px]", coding ? "min-h-[260px] flex-1" : "max-h-[70vh] lg:max-h-none")}>
+    <aside className={cn("glass flex min-h-[320px] flex-col overflow-hidden rounded-[14px]", coding ? "min-h-[260px] flex-1" : "max-h-[60vh] lg:max-h-none")}>
       <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
         <p className="text-[13px] font-semibold">Live transcript</p>
         <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
@@ -477,14 +477,15 @@ function CallView({
 
   return (
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_400px]">
-      <section className="product-frame relative flex min-h-[560px] flex-col overflow-hidden">
+      <section className="product-frame relative flex flex-col overflow-hidden sm:min-h-[560px]">
         <div className="flex items-center justify-between px-5 pt-4">
           {livePill}
           <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 px-5 py-8">
-          <div className="live-orb" data-state={agent ? state : "connecting"}>
-            <VoiceOrb size={190} className="max-sm:scale-75" />
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-4 sm:gap-6 sm:py-8">
+          {/* Smaller on phones, so the live transcript stays in view. */}
+          <div className="live-orb max-sm:-my-12 max-sm:scale-[0.55]" data-state={agent ? state : "connecting"}>
+            <VoiceOrb size={190} />
           </div>
           <div className="text-center">
             <p className="text-[17px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
@@ -493,7 +494,7 @@ function CallView({
               {state === "listening" ? "Listening to you" : label}
             </p>
           </div>
-          <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-12 w-full max-w-[220px] items-center justify-center gap-1.5" />
+          <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-8 w-full max-w-[220px] sm:h-12 items-center justify-center gap-1.5" />
           {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
           {hint.error && <p className="text-[12px] text-danger-text">{hint.error}</p>}
         </div>
