@@ -11,7 +11,10 @@ export const TOPIC_EVENT = "speakwise.event";
 /** Coach → browser: show a hint card now and return its sentence starter. */
 export const RPC_SHOW_HINT = "speakwise.showHint";
 
-export type CoachEvent = { type: "hint_shown"; starter: string } | { type: "tests_run"; run: TestRun };
+export type CoachEvent =
+  | { type: "hint_shown"; starter: string }
+  | { type: "tests_run"; run: TestRun }
+  | { type: "problem_opened"; problemId: string };
 
 export function sendCoachEvent(room: Room, event: CoachEvent) {
   return room.localParticipant.sendText(JSON.stringify(event), { topic: TOPIC_EVENT }).catch(() => undefined);
@@ -62,3 +65,8 @@ export function useCoachEditorRequests(
     };
   }, [room]);
 }
+
+/** Coach → browser (code mentor): show one line as a suggestion accepted with Tab. */
+export const RPC_SUGGEST_LINE = "speakwise.suggestLine";
+/** Coach → browser (code mentor): open another problem. */
+export const RPC_OPEN_PROBLEM = "speakwise.openProblem";

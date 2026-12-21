@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { SessionStore } from "../sessions/store.js";
 import { buildAgentInstructions, getScenario } from "../scenarios/data.js";
-import { getProblem, interviewerBrief } from "../problems/data.js";
+import { getProblem, interviewerBrief, problems } from "../problems/data.js";
 import { HttpError, notFound } from "../../lib/errors.js";
 import { requireAgent } from "../../lib/auth.js";
 import { voiceStyle, type VoiceStyle } from "../profile/levels.js";
@@ -39,6 +39,11 @@ export function agentRouter(store: SessionStore) {
         maxEndpointingDelayMs: style.maxEndpointingDelayMs,
       },
     });
+  });
+
+  /** Every problem with its private notes, for the code mentor (it can switch problems mid-call). */
+  router.get("/mentor/problems", (_req, res) => {
+    res.json({ problems });
   });
 
   return router;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
-import { Flame, History, LayoutDashboard, Mic, Settings2 } from "lucide-react";
+import { Code2, Flame, History, LayoutDashboard, Mic, Settings2 } from "lucide-react";
 import { VoiceOrb } from "./voice-orb";
 import {
   Sidebar,
@@ -23,6 +23,7 @@ import {
 const nav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/practice", label: "Practice", icon: Mic },
+  { href: "/mentor", label: "Code mentor", icon: Code2 },
   { href: "/dashboard/history", label: "History", icon: History },
   { href: "/dashboard/settings", label: "Level & language", icon: Settings2 },
 ];

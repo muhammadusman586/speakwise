@@ -173,6 +173,115 @@ export const problems: Problem[] = [
       optimal: "Two passes with a count map: O(n) time, O(1) extra space for a fixed alphabet.",
     },
   },
+  {
+    id: "stair-ways",
+    title: "Ways up the stairs",
+    difficulty: "easy",
+    functionName: "stairWays",
+    statement:
+      "You climb a staircase with n steps. Each move takes you up 1 or 2 steps. Return how many different ways there are to reach the top.",
+    examples: [
+      { input: "n = 3", output: "3", note: "1+1+1, 1+2, 2+1" },
+      { input: "n = 1", output: "1" },
+    ],
+    starterCode: "function stairWays(n) {\n  \n}\n",
+    tests: [
+      { args: [1], expected: 1 },
+      { args: [2], expected: 2 },
+      { args: [3], expected: 3 },
+      { args: [5], expected: 8 },
+      { args: [10], expected: 89 },
+      { args: [40], expected: 165580141 },
+    ],
+    notes: {
+      insight:
+        "The last move is either 1 step or 2 steps, so ways(n) = ways(n - 1) + ways(n - 2). Build it up from the bottom keeping only the last two values.",
+      pitfalls: [
+        "Plain recursion without memory repeats work and is exponential; n = 40 becomes very slow",
+        "Wrong base cases, for example returning 0 for n = 1",
+        "Off-by-one errors when building the table",
+      ],
+      hintLadder: [
+        "If you are standing on the top step, where could your last move have started?",
+        "Think of it as reusing answers to smaller staircases: dynamic programming.",
+        "Keep two numbers for the previous two staircases and add them as you go up to n.",
+      ],
+      optimal: "Bottom-up with two variables: O(n) time, O(1) space.",
+    },
+  },
+  {
+    id: "longest-unique-run",
+    title: "Longest run without repeats",
+    difficulty: "medium",
+    functionName: "longestUniqueRun",
+    statement:
+      "Given a string, return the length of the longest stretch of consecutive characters in which no character appears twice.",
+    examples: [
+      { input: 's = "abcabcbb"', output: "3", note: '"abc"' },
+      { input: 's = "bbbb"', output: "1" },
+      { input: 's = ""', output: "0" },
+    ],
+    starterCode: "function longestUniqueRun(s) {\n  \n}\n",
+    tests: [
+      { args: ["abcabcbb"], expected: 3 },
+      { args: ["bbbb"], expected: 1 },
+      { args: [""], expected: 0 },
+      { args: ["pwwkew"], expected: 3 },
+      { args: ["abba"], expected: 2 },
+      { args: ["dvdf"], expected: 3 },
+    ],
+    notes: {
+      insight:
+        "Slide a window over the string. Remember the last index of each character; when the new character was seen inside the window, move the window's start just past that earlier position.",
+      pitfalls: [
+        "Checking every substring is cubic or quadratic",
+        "Moving the start backwards (for example on \"abba\"); the start must only move forward",
+        "Forgetting the empty string",
+      ],
+      hintLadder: [
+        "When you meet a character you have already seen in your current stretch, what must you drop?",
+        "Consider a sliding window with two pointers and a map of where each character was last seen.",
+        "Move the right end one step at a time; if the character's last position is inside the window, jump the left end past it; track the best width.",
+      ],
+      optimal: "Sliding window with a map: O(n) time, O(k) space for k distinct characters.",
+    },
+  },
+  {
+    id: "merge-meetings",
+    title: "Merge meeting times",
+    difficulty: "medium",
+    functionName: "mergeMeetings",
+    statement:
+      "Given a list of meetings as [start, end] pairs in any order, merge the ones that overlap or touch and return the merged list sorted by start time.",
+    examples: [
+      { input: "meetings = [[1, 3], [2, 6], [8, 10]]", output: "[[1, 6], [8, 10]]" },
+      { input: "meetings = [[4, 5], [1, 4]]", output: "[[1, 5]]", note: "touching meetings merge" },
+    ],
+    starterCode: "function mergeMeetings(meetings) {\n  \n}\n",
+    tests: [
+      { args: [[[1, 3], [2, 6], [8, 10]]], expected: [[1, 6], [8, 10]] },
+      { args: [[[4, 5], [1, 4]]], expected: [[1, 5]] },
+      { args: [[[5, 7]]], expected: [[5, 7]] },
+      { args: [[[1, 10], [2, 3], [4, 5]]], expected: [[1, 10]] },
+      { args: [[[6, 8], [1, 2], [3, 4]]], expected: [[1, 2], [3, 4], [6, 8]] },
+      { args: [[]], expected: [] },
+    ],
+    notes: {
+      insight:
+        "Sort by start time. Walk the list keeping the last merged meeting; if the next one starts at or before its end, extend the end to the larger of the two, otherwise start a new meeting.",
+      pitfalls: [
+        "Forgetting to sort first",
+        "Setting the end to the next meeting's end instead of the larger end, which breaks [[1, 10], [2, 3]]",
+        "Treating touching meetings like [1, 4] and [4, 5] as separate",
+      ],
+      hintLadder: [
+        "If the meetings were in order of start time, how would you spot an overlap?",
+        "Sort first, then you only need to compare each meeting with the last merged one.",
+        "Sort by start; for each meeting, either stretch the last merged end with Math.max or push a new meeting.",
+      ],
+      optimal: "Sort then one pass: O(n log n) time, O(n) space for the output.",
+    },
+  },
 ];
 
 export function getProblem(id: string): Problem | undefined {

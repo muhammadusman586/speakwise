@@ -10,3 +10,7 @@ export const TOPIC_EDITOR = "speakwise.editor";
 export const RPC_HIGHLIGHT_LINE = "speakwise.highlightLine";
 /** Coach → browser RPC that runs the learner's tests and returns the results. */
 export const RPC_RUN_TESTS = "speakwise.runTests";
+/** Coach → browser RPC (code mentor) that shows one line of code as a suggestion the learner accepts with Tab. */
+export const RPC_SUGGEST_LINE = "speakwise.suggestLine";
+/** Coach → browser RPC (code mentor) that opens another practice problem. */
+export const RPC_OPEN_PROBLEM = "speakwise.openProblem";

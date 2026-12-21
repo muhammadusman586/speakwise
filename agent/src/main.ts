@@ -10,6 +10,7 @@ import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
 import { RPC_SHOW_HINT, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
 import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, type TestRun } from "./editor.js";
 import { codingTools } from "./coding-tools.js";
+import { runMentor } from "./mentor/session.js";
 
 type SttOutput = stt.SpeechEvent | string;
 
@@ -57,7 +58,9 @@ export const AGENT_NAME = "speakwise-coach";
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     const logger = log().child({ room: ctx.room.name });
-    const { sessionId } = JSON.parse(ctx.job.metadata || "{}") as { sessionId?: string };
+    const meta = JSON.parse(ctx.job.metadata || "{}") as { sessionId?: string; mode?: string; problemId?: string };
+    if (meta.mode === "mentor") return runMentor(ctx, meta.problemId);
+    const { sessionId } = meta;
     if (!sessionId) {
       logger.error("job has no sessionId in its metadata; leaving");
       return;

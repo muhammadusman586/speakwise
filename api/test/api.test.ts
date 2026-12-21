@@ -427,6 +427,31 @@ describe.each(stores)("I'm stuck hints (%s store)", (_name, makeStore, makeProfi
   });
 });
 
+describe("code mentor", () => {
+  it("lists problems without the private notes, and only to signed-in users", async () => {
+    const app = makeApp({ auth: fakeAuth });
+    expect((await request(app).get("/api/mentor/problems")).status).toBe(401);
+    const res = await request(app).get("/api/mentor/problems").set(AS);
+    expect(res.status).toBe(200);
+    expect(res.body.problems.length).toBeGreaterThanOrEqual(6);
+    expect(res.body.problems[0].tests.length).toBeGreaterThan(0);
+    expect(res.body.problems.every((p: object) => !("notes" in p))).toBe(true);
+  });
+
+  it("gives the agent every problem with its notes", async () => {
+    const app = makeApp({ auth: fakeAuth });
+    expect((await request(app).get("/api/agent/mentor/problems")).status).toBe(401);
+    const res = await request(app).get("/api/agent/mentor/problems").set("x-agent-key", "test-agent-key");
+    expect(res.status).toBe(200);
+    expect(res.body.problems[0].notes.hintLadder.length).toBeGreaterThan(0);
+  });
+
+  it("needs sign-in for a call", async () => {
+    const app = makeApp({ auth: fakeAuth });
+    expect((await request(app).post("/api/mentor/token").send({})).status).toBe(401);
+  });
+});
+
 describe.runIf(pg)("Postgres persistence", () => {
   it("keeps sessions after the app restarts", async () => {
     const first = makeApp({ auth: fakeAuth, store: new PostgresSessionStore(pg!.db) });

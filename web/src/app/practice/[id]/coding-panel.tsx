@@ -4,57 +4,18 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { useAuth } from "@clerk/nextjs";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
-import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
-import { StateEffect, StateField } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { editorLook, highlightField, setHighlight, useDarkMode } from "@/components/code/editor-kit";
 import type { Room } from "livekit-client";
 import { CheckCircle2, ChevronDown, Loader2, MessageSquareText, Play, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, type CodeSnapshot, type Problem, type TestRun } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { runTests } from "./runner";
+import { runTests } from "@/lib/code-runner";
 import { sendCoachEvent, sendEditorState, useCoachEditorRequests } from "./coach-bridge";
 
 /** Seconds the interviewer's highlight stays before fading. */
 const HIGHLIGHT_MS = 10_000;
-
-const setHighlight = StateEffect.define<number | null>();
-const highlightField = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(deco, tr) {
-    deco = deco.map(tr.changes);
-    for (const e of tr.effects) {
-      if (!e.is(setHighlight)) continue;
-      if (e.value === null || e.value > tr.state.doc.lines) return Decoration.none;
-      const line = tr.state.doc.line(e.value);
-      return Decoration.set([Decoration.line({ class: "cm-coach-line" }).range(line.from)]);
-    }
-    return deco;
-  },
-  provide: (f) => EditorView.decorations.from(f),
-});
-
-const editorLook = EditorView.theme({
-  "&": { backgroundColor: "transparent", fontSize: "13.5px", height: "100%" },
-  ".cm-gutters": { backgroundColor: "transparent", border: "none", color: "var(--text-4)" },
-  ".cm-content": { fontFamily: "var(--font-geist-mono), ui-monospace, monospace", padding: "12px 0" },
-  ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "rgb(127 127 127 / 0.07)" },
-  ".cm-coach-line": { backgroundColor: "rgb(245 158 11 / 0.16)", boxShadow: "inset 3px 0 0 #f59e0b" },
-  "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { overflow: "auto" },
-});
-
-function useDarkMode() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const el = document.documentElement;
-    const read = () => setDark(el.classList.contains("dark"));
-    read();
-    const obs = new MutationObserver(read);
-    obs.observe(el, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-  return dark;
-}
 
 export type CodingPanelHandle = { saveNow: () => Promise<void> };
 

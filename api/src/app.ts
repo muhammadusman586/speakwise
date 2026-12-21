@@ -16,6 +16,7 @@ import { LiveKitInferenceLlm } from "./modules/coach/llm.js";
 import { LlmHintCoach, type HintCoach } from "./modules/coach/hint.js";
 import { InMemoryProfileStore, type ProfileStore } from "./modules/profile/store.js";
 import { profileRouter } from "./modules/profile/routes.js";
+import { mentorRouter } from "./modules/mentor/routes.js";
 
 export function defaultCoach(): LanguageCoach | null {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return null;
@@ -69,6 +70,7 @@ export function createApp(
   app.use("/api/scenarios", scenariosRouter);
   app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles }));
   app.use("/api/me/profile", profileRouter(profiles, auth));
+  app.use("/api/mentor", mentorRouter(auth));
   app.use("/api/agent", agentRouter(store));
 
   app.use(notFoundHandler);

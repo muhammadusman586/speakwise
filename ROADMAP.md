@@ -49,6 +49,12 @@ Reference: github.com/hiteshchoudhary/leetcode-livekit-voice-agent (no licence a
 - [x] Report scores the solution AND how clearly you explained your thinking
 - [ ] Later: Python/Java through a sandbox service
 
+## Step 7 — Code mentor (separate from communication practice)
+- [x] /mentor: pick from 7 JavaScript problems, code with a voice mentor (Kai); work is saved in the browser
+- [x] Hint ladder: question → idea → pseudocode → dictate one line (ghost text, Tab to accept)
+- [x] Kai can point at a line, run the tests, open another problem, and checks in when you go quiet
+- [ ] Later: more problems, Python, keep mentor history on the server
+
 ## Done
 - [x] Landing page, Clerk sign-in
 - [x] API: scenarios, sessions, transcript intake, speech-metrics report, LiveKit token
