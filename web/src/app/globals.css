@@ -285,6 +285,41 @@
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 .animate-rise { animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes fade-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-fade-swap { animation: fade-swap 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+/* Pieces of a feature visual appear one after another; set --i on each. */
+.step-in { animation: fade-swap 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 160ms + 200ms); }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.grow-x { transform-origin: left; animation: grow-x 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 250ms); }
+/* Scroll reveal: hidden until the section is on screen, then its pieces play. */
+.reveal:not([data-shown]) { opacity: 0; transform: translateY(16px); }
+.reveal { transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reveal:not([data-shown]) .step-in, .reveal:not([data-shown]) .grow-x { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal:not([data-shown]) { opacity: 1; transform: none; transition: none; }
+  .step-in, .grow-x, .animate-fade-swap { animation: none; }
+}
+/* Cards with a soft light that follows the mouse (see CursorGlow). */
+@layer components { .glow { position: relative; isolation: isolate; } }
+.glow::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--brand) 14%, transparent), transparent 70%);
+  opacity: 0; transition: opacity 0.3s;
+}
+.glow:hover::after { opacity: 1; }
+/* Scenario cards flip on hover (mouse), focus or tap. */
+.flip-inner { transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+.flip-inner[data-open], .flip:focus-visible .flip-inner { transform: rotateY(180deg); }
+@media (hover: hover) { .flip:hover .flip-inner { transform: rotateY(180deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner { transform: none !important; transition: none; }
+  .flip-back { transform: none; opacity: 0; transition: none; }
+  .flip-inner[data-open] .flip-back, .flip:focus-visible .flip-back { opacity: 1; }
+  @media (hover: hover) { .flip:hover .flip-back { opacity: 1; } }
+}
+@keyframes tab-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .product-frame {
   border-radius: 14px;

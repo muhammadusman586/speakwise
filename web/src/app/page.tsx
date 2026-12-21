@@ -1,12 +1,14 @@
 import { Announcement, Navbar } from "@/components/landing/navbar";
 import { Hero } from "@/components/landing/hero";
 import { Divider, PageFrame } from "@/components/landing/frame";
-import { Features, HowItWorks, ReportPreview } from "@/components/landing/sections";
-import { Cta, Faq, Footer, Pricing, Scenarios, Testimonials } from "@/components/landing/more-sections";
+import { Features, HowItWorks } from "@/components/landing/sections";
+import { Cta, Faq, Footer, Pricing, Scenarios } from "@/components/landing/more-sections";
+import { CursorGlow } from "@/components/landing/cursor-glow";
 
 export default function Home() {
   return (
     <PageFrame>
+      <CursorGlow />
       <Announcement />
       <Navbar />
       <main className="flex-1">
@@ -16,11 +18,7 @@ export default function Home() {
         <Divider />
         <Features />
         <Divider />
-        <ReportPreview />
-        <Divider />
         <Scenarios />
-        <Divider />
-        <Testimonials />
         <Divider />
         <Pricing />
         <Divider />

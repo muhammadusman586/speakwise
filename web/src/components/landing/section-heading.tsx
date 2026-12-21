@@ -1,4 +1,5 @@
 import { Kicker } from "./frame";
+import { Reveal } from "./reveal";
 
 export function SectionHeading({
   kicker,
@@ -12,13 +13,13 @@ export function SectionHeading({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <Reveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div className="flex max-w-2xl flex-col gap-4">
         <Kicker>{kicker}</Kicker>
         <h2 className="title text-4xl text-balance sm:text-[44px]">{title}</h2>
         {description && <p className="max-w-xl text-lg text-muted-foreground text-pretty">{description}</p>}
       </div>
       {children}
-    </div>
+    </Reveal>
   );
 }

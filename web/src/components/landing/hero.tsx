@@ -3,6 +3,7 @@ import { ArrowRight, Mic, PhoneOff, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Container } from "./frame";
+import { HeroShowcase } from "./hero-showcase";
 
 const wave = [6, 12, 20, 14, 26, 18, 32, 22, 14, 28, 36, 24, 16, 30, 20, 12, 24, 34, 18, 26, 14, 22, 10, 18, 8];
 
@@ -133,6 +134,68 @@ function ProductShot() {
   );
 }
 
+const code = [
+  "function isValid(s) {",
+  "  const stack = [];",
+  "  const pairs = { ')': '(', ']': '[', '}': '{' };",
+  "  for (const ch of s) {",
+  "    if (pairs[ch]) stack.pop();",
+  "    else stack.push(ch);",
+  "  }",
+  "  return stack.length === 0;",
+  "}",
+];
+
+function CodeShot() {
+  return (
+    <div className="product-frame p-[7px]">
+      <div className="overflow-hidden rounded-[10px] border border-ink/[0.06] bg-surface">
+        <div className="flex h-11 items-center justify-between border-b border-ink/[0.06] px-4">
+          <div className="flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-ink/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" />
+          </div>
+          <p className="text-[12.5px] text-[var(--text-3)]">
+            Code mentor <span className="mx-1.5 text-[var(--text-4)]">/</span>
+            <span className="text-[var(--text-2)]">Valid brackets</span>
+          </p>
+          <span className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-3)]">
+            <span className="size-1.5 animate-pulse rounded-full bg-[#eb5757]" /> 06:41
+          </span>
+        </div>
+
+        <div className="grid md:min-h-[473px] md:grid-cols-[1.15fr_1fr]">
+          <div className="flex flex-col border-ink/[0.06] text-left md:border-r">
+            <pre className="flex-1 overflow-x-auto py-6 font-mono text-[13px] leading-[2]">
+              {code.map((line, n) => (
+                <div key={n} className={cn("flex pr-4", n === 4 && "bg-amber-400/10")}>
+                  <span className="w-10 shrink-0 pr-3 text-right text-[var(--text-4)] select-none">{n + 1}</span>
+                  <span className={n === 4 ? "text-amber-700 dark:text-amber-200" : "text-[var(--text-2)]"}>{line}</span>
+                </div>
+              ))}
+            </pre>
+            <div className="flex items-center justify-between border-t border-ink/[0.06] px-5 py-3 font-mono text-[12px]">
+              <span className="text-[var(--text-3)]">Tests</span>
+              <span className="text-amber-600 dark:text-amber-300">3 of 4 passed · fails on &quot;([)]&quot;</span>
+            </div>
+          </div>
+          <div className="flex flex-col gap-5 p-6 text-left">
+            <Line who="Mentor">Your test fails on &quot;([)]&quot;. Look at line 5. What do you pop, and do you check it?</Line>
+            <Line who="You" you>Oh, I pop without comparing. I should check it matches the opening bracket.</Line>
+            <div className="ml-9 flex items-start gap-2.5 rounded-lg border border-[#7170ff]/25 bg-[#7170ff]/[0.07] p-3">
+              <Sparkles className="mt-0.5 size-3.5 shrink-0 text-brand-text" />
+              <p className="text-[13px] leading-relaxed text-[var(--text-2)]">
+                Hint, not the answer. Pattern: <span className="text-foreground">Stack</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Hero() {
   return (
     <section className="relative isolate pt-20 pb-10 sm:pt-28">
@@ -144,15 +207,14 @@ export function Hero() {
           className="animate-rise flex items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] backdrop-blur transition-colors hover:border-ink/20"
         >
           <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[11.5px] font-medium text-brand-text">New</span>
-          The coach now helps when you freeze
+          Code mentor: solve problems out loud
           <ArrowRight className="size-3.5 text-[var(--text-3)]" />
         </Link>
         <h1 className="display text-gradient animate-rise mt-8 max-w-[920px] text-[46px] [animation-delay:80ms] sm:text-[72px] lg:text-[80px]">
           Practise the conversations that get you hired
         </h1>
         <p className="animate-rise mt-6 max-w-[560px] text-[17px] leading-relaxed text-[var(--text-3)] [animation-delay:160ms] sm:text-[19px]">
-          Interviews, client calls and your viva. Practise out loud with an AI that plays the other side, then see exactly
-          what to fix: fillers, pace, pauses and grammar.
+          Talk through interviews, client calls and coding problems with an AI. Get told exactly what to fix.
         </p>
         <div className="animate-rise mt-10 flex flex-wrap justify-center gap-3 [animation-delay:240ms]">
           <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand h-11 px-5 text-[15px]")}>
@@ -164,24 +226,11 @@ export function Hero() {
         </div>
         <p className="animate-rise mt-5 text-[13px] text-[var(--text-4)] [animation-delay:300ms]">Free plan · No card needed · Works in your browser</p>
 
-        <div className="animate-rise relative mt-20 w-full max-w-[1080px] [animation-delay:400ms]">
+        <div className="animate-rise relative mt-16 w-full max-w-[1080px] [animation-delay:400ms]">
           <div aria-hidden className="absolute -inset-x-20 -top-24 -z-10 h-72 bg-[radial-gradient(ellipse_at_center,#7170ff40,transparent_65%)] blur-2xl" />
-          <ProductShot />
+          <HeroShowcase speaking={<ProductShot />} coding={<CodeShot />} />
         </div>
 
-        <div className="mt-20 grid w-full max-w-[1080px] grid-cols-2 gap-y-8 sm:grid-cols-4">
-          {[
-            ["6", "speaking skills scored"],
-            ["4", "real-world scenarios"],
-            ["120–160", "wpm target pace"],
-            ["3", "free calls every month"],
-          ].map(([n, l]) => (
-            <div key={l} className="flex flex-col items-center">
-              <p className="text-[30px] font-semibold tracking-[-0.03em]">{n}</p>
-              <p className="mt-1 text-[13px] text-[var(--text-3)]">{l}</p>
-            </div>
-          ))}
-        </div>
       </Container>
     </section>
   );
