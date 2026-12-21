@@ -6,10 +6,13 @@ import { HttpError } from "../../lib/errors.js";
 import { config } from "../../config.js";
 import { createRoomToken } from "../voice/token.js";
 import { requireUser, type AuthProvider, type Caller } from "../../lib/auth.js";
+import type { MentorStore } from "./store.js";
+import { buildProgress } from "./progress.js";
 
 /**
  * Code mentor: open-ended coding practice with a voice mentor beside the editor.
- * Separate from the practice calls: no session record and no report.
+ * Separate from the practice calls: no session record or report, only one
+ * attempt row per problem worked on, which feeds the progress view.
  */
 const tokenBody = z.object({
   problemId: z.string().max(60).optional(),
@@ -18,12 +21,17 @@ const tokenBody = z.object({
 
 const userIdOf = (res: Response) => (res.locals.caller as Extract<Caller, { kind: "user" }>).userId;
 
-export function mentorRouter(auth: AuthProvider) {
+export function mentorRouter(auth: AuthProvider, mentors: MentorStore) {
   const router = Router();
   const user = requireUser(auth);
 
   router.get("/problems", user, (_req, res) => {
     res.json({ problems: problems.map(toPublicProblem) });
+  });
+
+  router.get("/progress", user, async (_req, res) => {
+    const attempts = await mentors.list(userIdOf(res));
+    res.json({ progress: buildProgress(problems, attempts) });
   });
 
   router.post("/token", user, async (req, res) => {
@@ -32,12 +40,13 @@ export function mentorRouter(auth: AuthProvider) {
     }
     const { problemId, name } = tokenBody.parse(req.body ?? {});
     const problem = (problemId && getProblem(problemId)) || problems[0]!;
+    const userId = userIdOf(res);
     const roomName = `mentor-${randomUUID()}`;
     const token = await createRoomToken({
       roomName,
-      identity: `user-${userIdOf(res)}-${randomUUID().slice(0, 8)}`,
+      identity: `user-${userId}-${randomUUID().slice(0, 8)}`,
       name,
-      agentMetadata: { mode: "mentor", problemId: problem.id },
+      agentMetadata: { mode: "mentor", problemId: problem.id, userId },
     });
     res.json({ serverUrl: config.LIVEKIT_URL, roomName, token });
   });

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigserial, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigserial, boolean, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CodeSnapshot, RecordingInfo, Report, Word } from "../modules/analysis/types.js";
 import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
@@ -50,3 +50,22 @@ export const userProfiles = pgTable("user_profiles", {
   explainIn: text("explain_in").$type<ExplainLanguage>().notNull().default("en"),
   updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
 });
+
+/** One problem worked on in one code mentor call. */
+export const mentorAttempts = pgTable(
+  "mentor_attempts",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: text("user_id").notNull(),
+    problemId: text("problem_id").notNull(),
+    solved: boolean("solved").notNull(),
+    linesDictated: integer("lines_dictated").notNull().default(0),
+    checkIns: integer("check_ins").notNull().default(0),
+    testRuns: integer("test_runs").notNull().default(0),
+    bestPassed: integer("best_passed").notNull().default(0),
+    totalTests: integer("total_tests").notNull().default(0),
+    timeSec: integer("time_sec").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("mentor_attempts_user_idx").on(t.userId, t.createdAt.desc())],
+);

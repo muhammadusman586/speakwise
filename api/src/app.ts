@@ -17,6 +17,7 @@ import { LlmHintCoach, type HintCoach } from "./modules/coach/hint.js";
 import { InMemoryProfileStore, type ProfileStore } from "./modules/profile/store.js";
 import { profileRouter } from "./modules/profile/routes.js";
 import { mentorRouter } from "./modules/mentor/routes.js";
+import { InMemoryMentorStore, type MentorStore } from "./modules/mentor/store.js";
 import { DiskRecordingFiles, type RecordingFiles } from "./modules/recordings/files.js";
 
 export function defaultCoach(): LanguageCoach | null {
@@ -42,6 +43,7 @@ export function createApp(
     hints?: HintCoach | null;
     jobs?: BackgroundJobs;
     recordings?: RecordingFiles;
+    mentors?: MentorStore;
   } = {},
 ) {
   const store = deps.store ?? new InMemorySessionStore();
@@ -51,6 +53,7 @@ export function createApp(
   const coach = deps.coach === undefined ? defaultCoach() : deps.coach;
   const jobs = deps.jobs ?? new BackgroundJobs();
   const recordings = deps.recordings ?? new DiskRecordingFiles(config.RECORDINGS_DIR);
+  const mentors = deps.mentors ?? new InMemoryMentorStore();
   const app = express();
 
   app.disable("x-powered-by");
@@ -73,8 +76,8 @@ export function createApp(
   app.use("/api/scenarios", scenariosRouter);
   app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles, recordings }));
   app.use("/api/me/profile", profileRouter(profiles, auth));
-  app.use("/api/mentor", mentorRouter(auth));
-  app.use("/api/agent", agentRouter(store));
+  app.use("/api/mentor", mentorRouter(auth, mentors));
+  app.use("/api/agent", agentRouter(store, mentors));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

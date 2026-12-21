@@ -58,8 +58,8 @@ export const AGENT_NAME = "speakwise-coach";
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     const logger = log().child({ room: ctx.room.name });
-    const meta = JSON.parse(ctx.job.metadata || "{}") as { sessionId?: string; mode?: string; problemId?: string };
-    if (meta.mode === "mentor") return runMentor(ctx, meta.problemId);
+    const meta = JSON.parse(ctx.job.metadata || "{}") as { sessionId?: string; mode?: string; problemId?: string; userId?: string };
+    if (meta.mode === "mentor") return runMentor(ctx, meta.problemId, meta.userId);
     const { sessionId } = meta;
     if (!sessionId) {
       logger.error("job has no sessionId in its metadata; leaving");

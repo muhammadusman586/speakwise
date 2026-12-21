@@ -19,6 +19,21 @@ export const IDLE_NUDGE_SEC = 35;
 export const MAX_NUDGES_PER_PROBLEM = 3;
 const MAX_CODE_CHARS = 6_000;
 
+/** What happened on one problem in this call, sent to the API when the learner moves on or leaves. */
+export interface AttemptStats {
+  problemId: string;
+  solved: boolean;
+  linesDictated: number;
+  checkIns: number;
+  testRuns: number;
+  bestPassed: number;
+  totalTests: number;
+  timeSec: number;
+}
+
+/** Less than this on a problem, with no tests run and no help, is just browsing. */
+const MIN_ATTEMPT_SEC = 45;
+
 export class MentorState {
   problemId: string;
   code = "";
@@ -27,6 +42,16 @@ export class MentorState {
   /** True once the browser has sent its first editor snapshot. */
   hasEditor = false;
   nudgesThisProblem = 0;
+  linesDictated = 0;
+  testRuns = 0;
+  bestPassed = 0;
+  totalTests = 0;
+  solvedThisProblem = false;
+  /** One line per problem about the learner's past attempts, from the API. */
+  history: Record<string, string> = {};
+  /** Called with the finished problem's stats when the learner moves on. */
+  onAttemptDone?: (stats: AttemptStats) => void;
+  private problemStartedMs: number;
   private nudgedSinceActivity = false;
   private lastActivityMs: number;
 
@@ -37,6 +62,7 @@ export class MentorState {
   ) {
     this.problemId = problems.some((p) => p.id === problemId) ? problemId! : problems[0]!.id;
     this.lastActivityMs = now();
+    this.problemStartedMs = now();
   }
 
   get problem(): MentorProblem {
@@ -58,12 +84,47 @@ export class MentorState {
     this.nudgedSinceActivity = false;
   }
 
+  /** A test run, from the learner's button or the mentor's tool. */
+  recordRun(run: TestRun) {
+    this.lastRun = run;
+    this.testRuns += 1;
+    if (!run.fatalError) {
+      this.bestPassed = Math.max(this.bestPassed, run.passed);
+      this.totalTests = run.total;
+      if (run.total > 0 && run.passed === run.total) this.solvedThisProblem = true;
+    }
+  }
+
+  /**
+   * Stats for the problem worked on so far, or null when it was only glanced at.
+   * Resets the counters, so each problem is reported once.
+   */
+  takeAttempt(): AttemptStats | null {
+    const timeSec = Math.round((this.now() - this.problemStartedMs) / 1000);
+    const worked = this.testRuns > 0 || this.linesDictated > 0 || (this.hasEditor && timeSec >= MIN_ATTEMPT_SEC);
+    const stats: AttemptStats = {
+      problemId: this.problemId,
+      solved: this.solvedThisProblem,
+      linesDictated: this.linesDictated,
+      checkIns: this.nudgesThisProblem,
+      testRuns: this.testRuns,
+      bestPassed: this.bestPassed,
+      totalTests: this.totalTests,
+      timeSec,
+    };
+    this.lastRun = null;
+    this.nudgesThisProblem = this.linesDictated = this.testRuns = this.bestPassed = this.totalTests = 0;
+    this.solvedThisProblem = false;
+    this.problemStartedMs = this.now();
+    return worked ? stats : null;
+  }
+
   /** Returns true when the problem actually changed. Unknown ids are ignored. */
   switchProblem(id: string): boolean {
     if (id === this.problemId || !this.problems.some((p) => p.id === id)) return false;
+    const done = this.takeAttempt();
+    if (done) this.onAttemptDone?.(done);
     this.problemId = id;
-    this.lastRun = null;
-    this.nudgesThisProblem = 0;
     this.activity();
     return true;
   }
@@ -105,6 +166,7 @@ export class MentorState {
       "[Live editor state. Private context; the learner did not say this.]",
       `Problem: ${p.title} (id ${p.id}, ${p.difficulty}). Function: ${p.functionName}.`,
       `Statement: ${p.statement}`,
+      ...(this.history[p.id] ? [`Learner history: ${this.history[p.id]}`] : []),
       "Private mentor notes, never read out word for word:",
       `  Key insight: ${p.notes.insight}`,
       `  Common pitfalls: ${p.notes.pitfalls.join("; ")}`,

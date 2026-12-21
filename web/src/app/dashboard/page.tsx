@@ -15,6 +15,7 @@ import { SessionTable } from "./session-table";
 import { StartButton } from "./start-button";
 import { LevelCard } from "./level-card";
 import { ScenarioIcon } from "./scenario-icon";
+import { MentorCard } from "./mentor-card";
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -50,7 +51,7 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 }
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, profile, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
   const s = dashboardStats(sessions);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
   const suggested = scenarios.find((sc) => s.weakest && sc.focusSkills.includes(s.weakest.key)) ?? scenarios[0];
@@ -293,6 +294,10 @@ export default async function OverviewPage() {
               ))}
             </CardContent>
           </Card>
+        </section>
+
+        <section className="grid gap-5 md:grid-cols-2">
+          <MentorCard progress={mentor} />
         </section>
 
         <Card className="pb-0" data-name="recent">

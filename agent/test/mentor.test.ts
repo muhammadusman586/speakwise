@@ -103,6 +103,45 @@ describe("mentor state", () => {
   });
 });
 
+describe("mentor attempts", () => {
+  it("reports a worked problem when the learner moves on, then starts fresh", () => {
+    const c = clock();
+    const s = new MentorState(problems, "one", c.now);
+    const done: unknown[] = [];
+    s.onAttemptDone = (a) => done.push(a);
+    s.updateEditor({ code: "x" });
+    s.recordRun({ passed: 1, total: 3, results: [] });
+    s.linesDictated = 1;
+    s.recordRun(passing);
+    c.advance(120);
+    s.switchProblem("two");
+    expect(done).toEqual([
+      { problemId: "one", solved: true, linesDictated: 1, checkIns: 0, testRuns: 2, bestPassed: 3, totalTests: 3, timeSec: 120 },
+    ]);
+    expect(s.lastRun).toBeNull();
+    expect(s.testRuns).toBe(0);
+  });
+
+  it("skips problems that were only glanced at", () => {
+    const c = clock();
+    const s = new MentorState(problems, "one", c.now);
+    const done: unknown[] = [];
+    s.onAttemptDone = (a) => done.push(a);
+    s.updateEditor({ code: "x" });
+    c.advance(10);
+    s.switchProblem("two");
+    expect(done).toEqual([]);
+    c.advance(60);
+    expect(s.takeAttempt()).toMatchObject({ problemId: "two", solved: false, timeSec: 60 });
+  });
+
+  it("puts the learner's history in the context", () => {
+    const s = new MentorState(problems, "one");
+    s.history = { one: "They tried this one before." };
+    expect(s.contextBlock()).toContain("Learner history: They tried this one before.");
+  });
+});
+
 describe("dictated line", () => {
   it("keeps only the first real line", () => {
     expect(singleLine("\n  const seen = new Map();\n  for (;;) {}\n")).toBe("  const seen = new Map();");

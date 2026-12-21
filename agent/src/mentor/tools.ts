@@ -26,6 +26,7 @@ export function mentorTools(state: MentorState, callBrowser: CallBrowser) {
         if (!line) return "That line was empty. Say what you meant out loud.";
         try {
           await callBrowser(RPC_SUGGEST_LINE, { line: Math.min(line_number, Math.max(1, state.lineCount)), code: line }, 5_000);
+          state.linesDictated += 1;
           return "The line is suggested in their editor; they press Tab to accept it. Mention it naturally, for example 'try this on line two', and do not read the code twice.";
         } catch {
           return "The editor is not reachable. Say the single line out loud instead.";
@@ -55,7 +56,7 @@ export function mentorTools(state: MentorState, callBrowser: CallBrowser) {
       execute: async () => {
         try {
           const run = JSON.parse(await callBrowser(RPC_RUN_TESTS, {}, 10_000)) as TestRun;
-          state.lastRun = run;
+          state.recordRun(run);
           return testRunReply(run);
         } catch {
           return "The tests could not run from here. Ask them to press Run tests.";

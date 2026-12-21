@@ -8,7 +8,7 @@ import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
 import { speakwiseApi } from "../api.js";
 import { TOPIC_EDITOR, TOPIC_EVENT } from "../bridge.js";
 import type { TestRun } from "../editor.js";
-import { MentorState, greetingInstructions, idleNudgeInstructions, mentorInstructions, problemOpenedInstructions, testRunReply } from "./state.js";
+import { type AttemptStats, MentorState, greetingInstructions, idleNudgeInstructions, mentorInstructions, problemOpenedInstructions, testRunReply } from "./state.js";
 import { mentorTools } from "./tools.js";
 
 export class MentorAgent extends voice.Agent {
@@ -23,11 +23,34 @@ export class MentorAgent extends voice.Agent {
   }
 }
 
-export async function runMentor(ctx: JobContext, problemId?: string) {
+export async function runMentor(ctx: JobContext, problemId?: string, userId?: string) {
   const logger = log().child({ room: ctx.room.name, mode: "mentor" });
   const { problems } = await speakwiseApi.mentorProblems();
   const state = new MentorState(problems, problemId);
   logger.info({ problemId: state.problemId }, "starting code mentor call");
+
+  // Progress: what they did before shapes the help, and each problem worked on is saved.
+  if (userId) {
+    try {
+      state.history = (await speakwiseApi.mentorHistory(userId)).briefs;
+    } catch (err) {
+      logger.warn({ err }, "could not load the learner's mentor history");
+    }
+  }
+  const saving = new Set<Promise<unknown>>();
+  const saveAttempt = (stats: AttemptStats | null) => {
+    if (!userId || !stats) return;
+    const p = speakwiseApi
+      .saveMentorAttempt({ userId, ...stats })
+      .catch((err) => logger.warn({ err, problemId: stats.problemId }, "could not save the mentor attempt"))
+      .finally(() => saving.delete(p));
+    saving.add(p);
+  };
+  state.onAttemptDone = saveAttempt;
+  ctx.addShutdownCallback(async () => {
+    saveAttempt(state.takeAttempt());
+    await Promise.allSettled([...saving]);
+  });
 
   const session = new voice.AgentSession({
     stt: new inference.STT({ model: "assemblyai/assemblyai-stt-3-7-realtime-agent", language: "en" }),
@@ -67,7 +90,7 @@ export async function runMentor(ctx: JobContext, problemId?: string) {
         const event = JSON.parse(await reader.readAll()) as { type?: string; run?: TestRun; problemId?: string };
         state.activity();
         if (event.type === "tests_run" && event.run) {
-          state.lastRun = event.run;
+          state.recordRun(event.run);
           if (canSpeakNow()) session.generateReply({ instructions: `${testRunReply(event.run)}\n\n${state.contextBlock()}` });
         } else if (event.type === "problem_opened" && event.problemId) {
           // Editor snapshots may already have switched it, so always greet the new problem.

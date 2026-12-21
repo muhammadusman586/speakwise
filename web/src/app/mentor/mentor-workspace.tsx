@@ -20,7 +20,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { api, type Problem, type TestRun } from "@/lib/api";
+import { HELP_LABEL, api, type MentorProgress, type Problem, type TestRun } from "@/lib/api";
 import { runTests } from "@/lib/code-runner";
 import { cn } from "@/lib/utils";
 import {
@@ -49,17 +49,28 @@ function loadSaved(): Saved {
   }
 }
 
-export function MentorWorkspace({ problems }: { problems: Problem[] }) {
+export function MentorWorkspace({ problems, initialProgress }: { problems: Problem[]; initialProgress: MentorProgress | null }) {
   const { getToken } = useAuth();
   const [conn, setConn] = useState<Conn | null>(null);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(initialProgress);
   // Saved work lives in localStorage, so the workspace renders in the browser only.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const [problemId, setProblemId] = useState(() => {
     const saved = typeof window === "undefined" ? undefined : loadSaved().problemId;
     return problems.some((p) => p.id === saved) ? saved! : problems[0]!.id;
   });
+
+  // The mentor saves each attempt as the call closes, so look again shortly after leaving.
+  async function refreshProgress() {
+    await new Promise((r) => setTimeout(r, 2500));
+    try {
+      setProgress((await api<{ progress: MentorProgress }>("/api/mentor/progress", { token: await getToken() })).progress);
+    } catch {
+      // Keep what we have.
+    }
+  }
 
   async function join() {
     setJoining(true);
@@ -83,7 +94,10 @@ export function MentorWorkspace({ problems }: { problems: Problem[] }) {
       connect={!!conn}
       audio={!!conn}
       video={false}
-      onDisconnected={() => setConn(null)}
+      onDisconnected={() => {
+        setConn(null);
+        void refreshProgress();
+      }}
       onError={(e) => setError(e.message)}
       className="relative isolate flex min-h-dvh flex-col lg:h-dvh"
     >
@@ -109,7 +123,7 @@ export function MentorWorkspace({ problems }: { problems: Problem[] }) {
       </header>
       <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col p-4 md:p-6">
         {mounted ? (
-          <Workspace problems={problems} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
+          <Workspace problems={problems} progress={progress} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="size-5 animate-spin text-[var(--text-3)]" />
@@ -124,6 +138,7 @@ export function MentorWorkspace({ problems }: { problems: Problem[] }) {
 
 type WorkspaceProps = {
   problems: Problem[];
+  progress: MentorProgress | null;
   problemId: string;
   setProblemId: (id: string) => void;
   connected: boolean;
@@ -132,7 +147,7 @@ type WorkspaceProps = {
   onJoin: () => void;
 };
 
-function Workspace({ problems, problemId, setProblemId, connected, joining, error, onJoin }: WorkspaceProps) {
+function Workspace({ problems, progress, problemId, setProblemId, connected, joining, error, onJoin }: WorkspaceProps) {
   const room = useRoomContext();
   const { agent } = useVoiceAssistant();
   const live = connected && !!agent;
@@ -219,32 +234,7 @@ function Workspace({ problems, problemId, setProblemId, connected, joining, erro
 
   return (
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)_360px]">
-      <nav className="product-frame flex flex-col overflow-hidden" aria-label="Problems">
-        <p className="border-b border-ink/[0.06] px-4 py-3 text-[12px] font-medium text-[var(--text-3)]">
-          Problems <span className="text-[var(--text-4)]">· {solved.length} of {problems.length} solved</span>
-        </p>
-        <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
-          {problems.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => openFromList(p.id)}
-                aria-current={p.id === problemId}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
-                  p.id === problemId ? "bg-ink/[0.07] font-medium" : "text-[var(--text-2)] hover:bg-ink/[0.04]",
-                )}
-              >
-                <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full ring-1", solved.includes(p.id) ? "bg-emerald-500 text-white ring-emerald-500" : "ring-ink/15")}>
-                  {solved.includes(p.id) && <Check className="size-2.5" strokeWidth={3} />}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                <span className={cn("text-[10.5px] capitalize", p.difficulty === "easy" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{p.difficulty}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <ProblemList problems={problems} progress={progress} localSolved={solved} current={problemId} onOpen={openFromList} />
 
       <MentorEditor
         ref={editorRef}
@@ -384,4 +374,102 @@ function VoicePanel() {
       </aside>
     </div>
   );
+}
+
+function ProblemList({
+  problems,
+  progress,
+  localSolved,
+  current,
+  onOpen,
+}: {
+  problems: Problem[];
+  progress: MentorProgress | null;
+  localSolved: string[];
+  current: string;
+  onOpen: (id: string) => void;
+}) {
+  const rowOf = (id: string) => progress?.problems.find((r) => r.problemId === id);
+  const statusOf = (id: string) => (localSolved.includes(id) ? "solved" : (rowOf(id)?.status ?? "new"));
+  const solvedCount = problems.filter((p) => statusOf(p.id) === "solved").length;
+  const next = progress?.next && progress.next.problemId !== current ? progress.next : null;
+
+  return (
+    <nav className="product-frame flex max-h-[340px] flex-col overflow-hidden lg:max-h-none" aria-label="Problems">
+      <div className="border-b border-ink/[0.06] px-4 py-3">
+        <p className="flex items-baseline justify-between text-[12px] font-medium text-[var(--text-3)]">
+          Problems <span className="tabular-nums text-[var(--text-4)]">{solvedCount} of {problems.length} solved</span>
+        </p>
+        <div className="mt-2 flex gap-1" role="img" aria-label={`${solvedCount} of ${problems.length} solved`}>
+          {problems.map((p) => (
+            <span
+              key={p.id}
+              className={cn(
+                "h-1 flex-1 rounded-full",
+                statusOf(p.id) === "solved" ? "bg-emerald-500" : statusOf(p.id) === "tried" ? "bg-amber-400" : "bg-ink/10",
+              )}
+            />
+          ))}
+        </div>
+      </div>
+      <ul className="flex-1 space-y-0.5 overflow-y-auto p-2">
+        {problems.map((p) => {
+          const status = statusOf(p.id);
+          const row = rowOf(p.id);
+          const help = row?.help ? HELP_LABEL[row.help] : null;
+          const tip = status === "solved" ? (help ?? "Solved") : status === "tried" && row ? `Tried · ${row.bestPassed} of ${row.totalTests} tests` : "Not tried yet";
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(p.id)}
+                aria-current={p.id === current}
+                title={tip}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
+                  p.id === current ? "bg-ink/[0.07] font-medium" : "text-[var(--text-2)] hover:bg-ink/[0.04]",
+                )}
+              >
+                <StatusDot status={status} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{p.title}</span>
+                  <span className="block truncate text-[11px] font-normal text-[var(--text-4)]">{p.pattern}</span>
+                </span>
+                <span className={cn("text-[10.5px] capitalize", p.difficulty === "easy" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{p.difficulty}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {next && (
+        <button
+          type="button"
+          onClick={() => onOpen(next.problemId)}
+          className="m-2 mt-0 rounded-lg border border-ink/[0.08] bg-ink/[0.03] px-3 py-2.5 text-left transition-colors hover:border-ink/20"
+        >
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-3)]">
+            <Target className="size-3" /> Up next
+          </span>
+          <span className="mt-0.5 block truncate text-[13px] font-medium">{next.title}</span>
+          <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--text-3)]">{next.reason}</span>
+        </button>
+      )}
+    </nav>
+  );
+}
+
+function StatusDot({ status }: { status: "new" | "tried" | "solved" }) {
+  if (status === "solved")
+    return (
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white ring-1 ring-emerald-500">
+        <Check className="size-2.5" strokeWidth={3} />
+      </span>
+    );
+  if (status === "tried")
+    return (
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-amber-400">
+        <span className="size-1.5 rounded-full bg-amber-400" />
+      </span>
+    );
+  return <span className="size-4 shrink-0 rounded-full ring-1 ring-ink/15" />;
 }

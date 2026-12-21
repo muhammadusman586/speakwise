@@ -12,6 +12,7 @@ import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
 import { MemoryRecordingFiles } from "../src/modules/recordings/files.js";
+import { InMemoryMentorStore } from "../src/modules/mentor/store.js";
 
 const makeApp = (deps: Parameters<typeof createApp>[0] = {}) => createApp({ hints: null, coach: null, ...deps });
 
@@ -450,6 +451,48 @@ describe("code mentor", () => {
   it("needs sign-in for a call", async () => {
     const app = makeApp({ auth: fakeAuth });
     expect((await request(app).post("/api/mentor/token").send({})).status).toBe(401);
+  });
+
+  const AGENT = { "x-agent-key": "test-agent-key" };
+  const attempt = (over: object = {}) => ({
+    userId: "user_alice", problemId: "pair-sum", solved: false, linesDictated: 0, checkIns: 0,
+    testRuns: 1, bestPassed: 2, totalTests: 5, timeSec: 300, ...over,
+  });
+
+  it("records attempts from the agent only, and checks them", async () => {
+    const app = makeApp({ auth: fakeAuth, mentors: new InMemoryMentorStore() });
+    expect((await request(app).post("/api/agent/mentor/attempts").send(attempt())).status).toBe(401);
+    expect((await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt({ problemId: "nope" }))).status).toBe(404);
+    expect((await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt({ testRuns: -1 }))).status).toBe(400);
+    expect((await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt())).status).toBe(201);
+  });
+
+  it("shows progress to the learner, with what to do next", async () => {
+    const app = makeApp({ auth: fakeAuth, mentors: new InMemoryMentorStore() });
+    const empty = await request(app).get("/api/mentor/progress").set(AS);
+    expect(empty.status).toBe(200);
+    expect(empty.body.progress.solved).toBe(0);
+    expect(empty.body.progress.next.problemId).toBe("pair-sum");
+
+    await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt());
+    const tried = (await request(app).get("/api/mentor/progress").set(AS)).body.progress;
+    expect(tried.problems[0]).toMatchObject({ status: "tried", bestPassed: 2 });
+    expect(tried.next.problemId).toBe("pair-sum");
+    expect(tried.next.reason).toMatch(/2 of 5/);
+
+    await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt({ solved: true, bestPassed: 5, linesDictated: 1 }));
+    const solved = (await request(app).get("/api/mentor/progress").set(AS)).body.progress;
+    expect(solved.solved).toBe(1);
+    expect(solved.problems[0]).toMatchObject({ status: "solved", help: "dictated", attempts: 2 });
+    expect(solved.next.problemId).not.toBe("pair-sum");
+
+    // Someone else's attempts do not show.
+    await request(app).post("/api/agent/mentor/attempts").set(AGENT).send(attempt({ userId: "other", problemId: "balanced-brackets", solved: true }));
+    expect((await request(app).get("/api/mentor/progress").set(AS)).body.progress.solved).toBe(1);
+
+    const history = await request(app).get("/api/agent/mentor/history?userId=user_alice").set(AGENT);
+    expect(history.body.briefs["pair-sum"]).toMatch(/dictated line/);
+    expect(history.body.briefs["balanced-brackets"]).toMatch(/new to them/);
   });
 });
 

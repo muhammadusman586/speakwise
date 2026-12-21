@@ -1,6 +1,6 @@
 import { config } from "./config.js";
 import type { Segment } from "./transcript.js";
-import type { MentorProblem } from "./mentor/state.js";
+import type { AttemptStats, MentorProblem } from "./mentor/state.js";
 
 export interface SessionBrief {
   sessionId: string;
@@ -33,5 +33,9 @@ export const speakwiseApi = {
   appendTranscript: (sessionId: string, segments: Segment[]) =>
     call(`/api/sessions/${sessionId}/transcript`, { method: "POST", body: JSON.stringify({ segments }) }),
   mentorProblems: () => call<{ problems: MentorProblem[] }>("/api/agent/mentor/problems"),
+  mentorHistory: (userId: string) =>
+    call<{ briefs: Record<string, string> }>(`/api/agent/mentor/history?userId=${encodeURIComponent(userId)}`),
+  saveMentorAttempt: (attempt: AttemptStats & { userId: string }) =>
+    call("/api/agent/mentor/attempts", { method: "POST", body: JSON.stringify(attempt) }),
   complete: (sessionId: string) => call(`/api/sessions/${sessionId}/complete`, { method: "POST" }),
 };

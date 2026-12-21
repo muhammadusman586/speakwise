@@ -22,6 +22,8 @@ export interface Problem {
   id: string;
   title: string;
   difficulty: "easy" | "medium";
+  /** The technique the problem teaches, used to suggest what to practise next. */
+  pattern: string;
   functionName: string;
   statement: string;
   examples: { input: string; output: string; note?: string }[];
@@ -37,6 +39,7 @@ export const problems: Problem[] = [
     id: "pair-sum",
     title: "Pair that adds up",
     difficulty: "easy",
+    pattern: "Hash map",
     functionName: "pairSum",
     statement:
       "Given an array of numbers and a target, return the positions (indices) of the two different items that add up to the target. There is always exactly one answer.",
@@ -73,6 +76,7 @@ export const problems: Problem[] = [
     id: "balanced-brackets",
     title: "Balanced brackets",
     difficulty: "easy",
+    pattern: "Stack",
     functionName: "isBalanced",
     statement:
       "Given a string made only of the characters ( ) [ ] { }, return true if every opening bracket is closed by the same type of bracket in the right order, otherwise false.",
@@ -110,6 +114,7 @@ export const problems: Problem[] = [
     id: "best-trade",
     title: "Best single trade",
     difficulty: "easy",
+    pattern: "One pass",
     functionName: "bestTrade",
     statement:
       "You get a list of daily prices. Buy on one day and sell on a later day. Return the largest profit you can make, or 0 if no profit is possible.",
@@ -144,6 +149,7 @@ export const problems: Problem[] = [
     id: "first-unique",
     title: "First unique character",
     difficulty: "easy",
+    pattern: "Counting",
     functionName: "firstUnique",
     statement: "Given a string of lowercase letters, return the index of the first character that appears only once, or -1 if there is none.",
     examples: [
@@ -177,6 +183,7 @@ export const problems: Problem[] = [
     id: "stair-ways",
     title: "Ways up the stairs",
     difficulty: "easy",
+    pattern: "Dynamic programming",
     functionName: "stairWays",
     statement:
       "You climb a staircase with n steps. Each move takes you up 1 or 2 steps. Return how many different ways there are to reach the top.",
@@ -213,6 +220,7 @@ export const problems: Problem[] = [
     id: "longest-unique-run",
     title: "Longest run without repeats",
     difficulty: "medium",
+    pattern: "Sliding window",
     functionName: "longestUniqueRun",
     statement:
       "Given a string, return the length of the longest stretch of consecutive characters in which no character appears twice.",
@@ -250,6 +258,7 @@ export const problems: Problem[] = [
     id: "merge-meetings",
     title: "Merge meeting times",
     difficulty: "medium",
+    pattern: "Sorting intervals",
     functionName: "mergeMeetings",
     statement:
       "Given a list of meetings as [start, end] pairs in any order, merge the ones that overlap or touch and return the merged list sorted by start time.",

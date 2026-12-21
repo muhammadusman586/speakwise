@@ -36,6 +36,7 @@ export interface Problem {
   id: string;
   title: string;
   difficulty: "easy" | "medium";
+  pattern: string;
   functionName: string;
   statement: string;
   examples: { input: string; output: string; note?: string }[];
@@ -43,6 +44,37 @@ export interface Problem {
   tests: { args: unknown[]; expected: unknown }[];
   compare?: "exact" | "unordered";
 }
+
+export type HelpLevel = "own" | "check-ins" | "dictated";
+
+export interface ProblemProgress {
+  problemId: string;
+  title: string;
+  pattern: string;
+  difficulty: Problem["difficulty"];
+  status: "new" | "tried" | "solved";
+  attempts: number;
+  bestPassed: number;
+  totalTests: number;
+  help: HelpLevel | null;
+  bestTimeSec: number | null;
+  lastAt: string | null;
+}
+
+export interface MentorProgress {
+  solved: number;
+  total: number;
+  solvedOnOwn: number;
+  patterns: { pattern: string; solved: boolean }[];
+  problems: ProblemProgress[];
+  next: { problemId: string; title: string; pattern: string; reason: string } | null;
+}
+
+export const HELP_LABEL: Record<HelpLevel, string> = {
+  own: "Solved on your own",
+  "check-ins": "Solved with check-ins",
+  dictated: "Solved with a dictated line",
+};
 
 export interface TestResult {
   passed: boolean;

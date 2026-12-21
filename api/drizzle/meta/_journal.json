@@ -29,6 +29,13 @@
       "when": 1797857695001,
       "tag": "0003_previous_crystal",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797858077964,
+      "tag": "0004_true_lionheart",
+      "breakpoints": true
     }
   ]
 }

@@ -1,15 +1,31 @@
 import { Router } from "express";
+import { z } from "zod";
 import type { SessionStore } from "../sessions/store.js";
 import { buildAgentInstructions, getScenario } from "../scenarios/data.js";
 import { getProblem, interviewerBrief, problems } from "../problems/data.js";
 import { HttpError, notFound } from "../../lib/errors.js";
 import { requireAgent } from "../../lib/auth.js";
 import { voiceStyle, type VoiceStyle } from "../profile/levels.js";
+import type { MentorStore } from "../mentor/store.js";
+import { buildProgress, historyBrief } from "../mentor/progress.js";
+
+const count = z.number().int().min(0).max(10_000);
+const attemptBody = z.object({
+  userId: z.string().min(1).max(200),
+  problemId: z.string().max(60),
+  solved: z.boolean(),
+  linesDictated: count,
+  checkIns: count,
+  testRuns: count,
+  bestPassed: count,
+  totalTests: count,
+  timeSec: z.number().int().min(0).max(4 * 3600),
+});
 
 /** The level check speaks the same way to everyone so levels are comparable. */
 const PLACEMENT_STYLE: VoiceStyle = { instructions: "", speechSpeed: 0.95, minEndpointingDelayMs: 900, maxEndpointingDelayMs: 5000 };
 
-export function agentRouter(store: SessionStore) {
+export function agentRouter(store: SessionStore, mentors: MentorStore) {
   const router = Router();
   router.use(requireAgent);
 
@@ -44,6 +60,22 @@ export function agentRouter(store: SessionStore) {
   /** Every problem with its private notes, for the code mentor (it can switch problems mid-call). */
   router.get("/mentor/problems", (_req, res) => {
     res.json({ problems });
+  });
+
+  /** What the learner has done before, one line per problem, so the mentor can pitch its help. */
+  router.get("/mentor/history", async (req, res) => {
+    const userId = z.string().min(1).max(200).parse(req.query.userId);
+    const progress = buildProgress(problems, await mentors.list(userId));
+    const briefs = Object.fromEntries(problems.map((p) => [p.id, historyBrief(progress, p.id)]));
+    res.json({ briefs });
+  });
+
+  /** One problem worked on in a mentor call. Calls with no real work are not recorded. */
+  router.post("/mentor/attempts", async (req, res) => {
+    const body = attemptBody.parse(req.body);
+    if (!getProblem(body.problemId)) throw notFound("Problem");
+    const attempt = await mentors.add(body);
+    res.status(201).json({ attempt });
   });
 
   return router;
