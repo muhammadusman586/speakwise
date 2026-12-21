@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import express, { Router, type Response } from "express";
 import { z } from "zod";
 import type { RecordingFiles } from "../recordings/files.js";
@@ -32,7 +31,7 @@ export const MAX_NUDGES_PER_SESSION = 10;
 const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 const MAX_RECORDING_MB = 40;
 const recordingQuery = z.object({
-  offsetSec: z.coerce.number().min(-30).max(600).default(0),
+  offsetSec: z.coerce.number().min(-4 * 3600).max(600).default(0),
   durationSec: z.coerce.number().min(0).max(4 * 3600),
 });
 
@@ -145,9 +144,15 @@ export function sessionsRouter(
     res.json({ transcript: await store.getTranscript(session.id) });
   });
 
+  router.post("/:id/end", userOrAgent, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    await store.endCall(session.id);
+    res.json({ ended: true });
+  });
+
   router.post("/:id/token", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
-    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!config.livekitEnabled) {
       throw new HttpError(503, "voice_not_configured", "Voice calls are not configured. Set the LIVEKIT_* variables.");
     }
@@ -155,17 +160,21 @@ export function sessionsRouter(
     const scenario = getScenario(session.scenarioId)!;
     const token = await createRoomToken({
       roomName: session.roomName,
-      identity: `user-${userIdOf(res)}-${randomUUID().slice(0, 8)}`,
+      // RoomIO follows this identity when the browser republishes its microphone.
+      identity: `learner-${session.id}`,
       name,
       metadata: { sessionId: session.id, scenarioId: scenario.id, targetRole: session.targetRole, level: session.level },
-      agentMetadata: { sessionId: session.id },
+      // Keep the room alive beyond the coach's 90-second rejoin window.
+      departureTimeout: 120,
+      agentMetadata: session.status === "created" ? { sessionId: session.id } : undefined,
     });
-    res.json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token });
+    const transcript = (await store.getTranscript(session.id)).map(({ speaker, text, start, end }) => ({ speaker, text, start, end }));
+    res.set("Cache-Control", "no-store").json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token, transcript });
   });
 
   router.post("/:id/hint", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
-    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
     const { question, said, fromCoach } = hintBody.parse(req.body);
     // Coach nudges have their own budget and don't count as hints the learner used.

@@ -29,10 +29,16 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
   const router = Router();
   router.use(requireAgent);
 
+  router.post("/sessions/:id/start", async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    if (!(await store.startCall(id))) throw new HttpError(409, "already_started", "This call has already started or ended");
+    res.json({ started: true });
+  });
+
   router.get("/sessions/:id", async (req, res) => {
     const session = await store.get(req.params.id as string);
     if (!session) throw notFound("Session");
-    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     const scenario = getScenario(session.scenarioId)!;
     const style = scenario.kind === "placement" ? PLACEMENT_STYLE : voiceStyle(session.englishLevel);
     const problem = session.problemId ? getProblem(session.problemId) : undefined;

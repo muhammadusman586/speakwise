@@ -19,7 +19,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
   } catch {
     notFound();
   }
-  if (session.status === "completed") redirect(`/sessions/${id}`);
+  if (session.status === "completed" || session.status === "ending") redirect(`/sessions/${id}`);
 
   const scenario = scenarios.find((s) => s.id === session.scenarioId);
   if (!scenario) notFound();
@@ -30,5 +30,5 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     coding = { problem, saved: code };
   }
 
-  return <PracticeCall sessionId={session.id} scenario={scenario} targetRole={session.targetRole} focus={session.focus ?? null} coding={coding} />;
+  return <PracticeCall key={session.id} resume={session.status === "in_progress"} sessionId={session.id} scenario={scenario} targetRole={session.targetRole} focus={session.focus ?? null} coding={coding} />;
 }

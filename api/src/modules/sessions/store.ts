@@ -6,7 +6,7 @@ import type { EnglishLevel } from "../profile/levels.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
-export type SessionStatus = "created" | "in_progress" | "completed";
+export type SessionStatus = "created" | "in_progress" | "ending" | "completed";
 
 export type HintKind = "learner" | "coach";
 
@@ -41,6 +41,9 @@ export interface SessionStore {
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
+  /** Only one coach may start the conversation. Ending still accepts the final transcript flush. */
+  startCall(id: string): Promise<boolean>;
+  endCall(id: string): Promise<void>;
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
   complete(id: string, report: Report): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
@@ -112,12 +115,23 @@ export class PostgresSessionStore implements SessionStore {
     }));
   }
 
+  async startCall(id: string) {
+    const rows = await this.db.update(sessions).set({ status: "in_progress" })
+      .where(and(eq(sessions.id, id), eq(sessions.status, "created"))).returning({ id: sessions.id });
+    return rows.length > 0;
+  }
+
+  async endCall(id: string) {
+    await this.db.update(sessions).set({ status: "ending" })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed")));
+  }
+
   async appendTranscript(id: string, segments: TranscriptSegment[]) {
     return this.db.transaction(async (tx) => {
       // Lock the row so concurrent appends and completion can't interleave.
       const [row] = await tx
         .update(sessions)
-        .set({ status: "in_progress", transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
+        .set({ status: sql`case when ${sessions.status} = 'created' then 'in_progress' else ${sessions.status} end`, transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
         .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
         .returning({ count: sessions.transcriptCount });
       if (!row) return undefined;
@@ -209,12 +223,24 @@ export class InMemorySessionStore implements SessionStore {
     return [...(this.transcripts.get(id) ?? [])];
   }
 
+  async startCall(id: string) {
+    const s = this.sessions.get(id);
+    if (!s || s.status !== "created") return false;
+    s.status = "in_progress";
+    return true;
+  }
+
+  async endCall(id: string) {
+    const s = this.sessions.get(id);
+    if (s && s.status !== "completed") s.status = "ending";
+  }
+
   async appendTranscript(id: string, segments: TranscriptSegment[]) {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
     const list = this.transcripts.get(id)!;
     list.push(...segments);
-    s.status = "in_progress";
+    if (s.status === "created") s.status = "in_progress";
     s.transcriptSegments = list.length;
     return list.length;
   }

@@ -9,6 +9,7 @@ import { ScenarioIcon } from "./scenario-icon";
 const statusLabel: Record<PracticeSession["status"], string> = {
   created: "Not started",
   in_progress: "Unfinished",
+  ending: "Ended",
   completed: "Completed",
 };
 
@@ -31,7 +32,7 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
       </TableHeader>
       <TableBody>
         {sessions.map((s) => {
-          const href = s.status === "completed" ? `/sessions/${s.id}` : `/practice/${s.id}`;
+          const href = s.status === "completed" || s.status === "ending" ? `/sessions/${s.id}` : `/practice/${s.id}`;
           const r = s.report;
           return (
             <TableRow key={s.id} className="group relative border-ink/[0.06] hover:bg-ink/[0.025]">

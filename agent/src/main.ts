@@ -11,6 +11,7 @@ import { RPC_SHOW_HINT, TOPIC_CLOCK, TOPIC_END, TOPIC_EDITOR, TOPIC_EVENT } from
 import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, type TestRun } from "./editor.js";
 import { codingTools } from "./coding-tools.js";
 import { runMentor } from "./mentor/session.js";
+import { RejoinWindow } from "./rejoin.js";
 import { wrapUpAtSec, wrapUpInstructions } from "./drill.js";
 
 type SttOutput = stt.SpeechEvent | string;
@@ -110,10 +111,14 @@ export default defineAgent({
       turns.push(segment, segment.speaker === "user" ? userWords.take() : []);
     });
 
+    await speakwiseApi.start(sessionId);
+    const rejoin = new RejoinWindow(() => ctx.shutdown("practice ended"));
     ctx.addShutdownCallback(async () => {
+      rejoin.dispose();
       turns.flush();
       await uploader.flush();
       try {
+        await speakwiseApi.end(sessionId);
         await speakwiseApi.complete(sessionId);
         logger.info({ sessionId, segments: uploader.sent }, "report generated");
       } catch (err) {
@@ -184,7 +189,9 @@ export default defineAgent({
       void (async () => {
         try {
           const event = JSON.parse(await reader.readAll()) as { type?: string; starter?: string; run?: TestRun };
-          if (event.type === "hint_shown" && event.starter) {
+          if (event.type === "end") rejoin.end();
+          else if (event.type === "clock") void sendClock();
+          else if (event.type === "hint_shown" && event.starter) {
             silence.learnerAskedForHint();
             coach.pendingNotes.push(hintSeenNote(event.starter));
           } else if (event.type === "tests_run" && event.run && editor) {
@@ -211,7 +218,7 @@ export default defineAgent({
     }
 
     let nudging = false;
-    const canSpeakNow = () => !nudging && session.agentState === "listening" && session.userState !== "speaking";
+    const canSpeakNow = () => !rejoin.away && !nudging && session.agentState === "listening" && session.userState !== "speaking";
     const watcher = setInterval(() => {
       const idleSec = idle?.check(canSpeakNow()) ?? null;
       if (idleSec !== null) {
@@ -226,7 +233,7 @@ export default defineAgent({
       void showHintOnScreen()
         .then((starter) => {
           // They may have started talking while the hint loaded.
-          if (session.userState === "speaking") return;
+          if (rejoin.away || session.userState === "speaking") return;
           session.generateReply({ instructions: nudgeInstructions(silentSec, starter) });
         })
         .finally(() => (nudging = false));
@@ -234,26 +241,40 @@ export default defineAgent({
     ctx.addShutdownCallback(async () => clearInterval(watcher));
     if (!canHelp) clearInterval(watcher);
 
-    await session.start({ agent: coach, room: ctx.room });
-    await ctx.connect();
-
     // Tell the browser where call time 0 is, so its recording lines up with the transcript.
     const sendClock = () =>
       ctx.room.localParticipant
         ?.sendText(JSON.stringify({ sinceStartMs: Date.now() - callStartMs }), { topic: TOPIC_CLOCK })
         .catch((err: unknown) => logger.info({ err }, "could not send the call clock"));
-    void sendClock();
-    ctx.room.on(RoomEvent.ParticipantConnected, () => void sendClock());
+    ctx.room.on(RoomEvent.ParticipantDisconnected, (p) => {
+      if (p.kind === ParticipantKind.AGENT) return;
+      rejoin.leave();
+      turns.flush();
+    });
+    ctx.room.on(RoomEvent.ParticipantConnected, (p) => {
+      if (p.kind === ParticipantKind.AGENT) return;
+      rejoin.join();
+      void sendClock();
+    });
 
+    // Bound startup too, in case the browser left before the worker connected.
+    rejoin.leave();
+    await session.start({ agent: coach, room: ctx.room, inputOptions: { closeOnDisconnect: false } });
+    await ctx.connect();
+    void sendClock();
+    if ([...ctx.room.remoteParticipants.values()].some((p) => p.kind !== ParticipantKind.AGENT)) rejoin.join();
     session.say(brief.openingLine);
 
     if (brief.timeLimitSec) {
-      const endCall = (reason: string) =>
-        ctx.room.localParticipant?.sendText(JSON.stringify({ reason }), { topic: TOPIC_END }).catch((err: unknown) => logger.info({ err }, "could not end the call"));
+      const endCall = async (reason: string) => {
+        await ctx.room.localParticipant?.sendText(JSON.stringify({ reason }), { topic: TOPIC_END }).catch((err: unknown) => logger.info({ err }, "could not end the call"));
+        rejoin.end();
+      };
       const wrapAtMs = callStartMs + wrapUpAtSec(brief.timeLimitSec) * 1000;
       const wrapTimer = setTimeout(() => {
         void (async () => {
           clearInterval(watcher);
+          if (rejoin.away) return rejoin.end();
           // Let them finish the sentence they are in, briefly.
           for (let i = 0; i < 15 && session.userState === "speaking"; i++) await new Promise((r) => setTimeout(r, 1000));
           logger.info({ sessionId }, "time is up; wrapping up the drill");

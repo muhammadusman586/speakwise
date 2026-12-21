@@ -10,6 +10,7 @@ export async function createRoomToken(opts: {
   name?: string;
   metadata?: object;
   agentMetadata?: object;
+  departureTimeout?: number;
 }) {
   const at = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, {
     identity: opts.identity,
@@ -20,6 +21,7 @@ export async function createRoomToken(opts: {
   at.addGrant({ roomJoin: true, room: opts.roomName, canPublish: true, canSubscribe: true, canPublishData: true });
   if (opts.agentMetadata) {
     at.roomConfig = new RoomConfiguration({
+      departureTimeout: opts.departureTimeout,
       agents: [new RoomAgentDispatch({ agentName: AGENT_NAME, metadata: JSON.stringify(opts.agentMetadata) })],
     });
   }
