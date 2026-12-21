@@ -66,7 +66,7 @@ export function PracticeCall({
       const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: {} });
       setConn(res);
     } catch (e) {
-      console.error("Could not start the call", e);
+      console.warn("Could not start the call", e);
       setError(callStartError(e));
       setJoining(false);
     }
