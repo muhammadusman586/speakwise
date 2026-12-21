@@ -2,6 +2,7 @@ import { type JobContext, ServerOptions, cli, defineAgent, inference, llm, log, 
 import { fileURLToPath } from "node:url";
 import { TransformStream } from "node:stream/web";
 import { config } from "./config.js";
+import { prepareCall } from "./continuation.js";
 import { speakwiseApi } from "./api.js";
 import { TranscriptUploader, TurnMerger, WordBuffer, toSegment, type RawWord } from "./transcript.js";
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
@@ -21,8 +22,9 @@ class CoachAgent extends voice.Agent {
     private readonly onFinalWords: (words: readonly RawWord[]) => void,
     private readonly liveContext: () => string | null = () => null,
     tools?: ReturnType<typeof codingTools>,
+    chatCtx?: llm.ChatContext,
   ) {
-    super({ instructions, tools });
+    super({ instructions, tools, chatCtx });
   }
 
   /** Private notes for the next reply only (for example, a hint the learner just read), so history stays clean. */
@@ -67,7 +69,7 @@ export default defineAgent({
       return;
     }
 
-    const brief = await speakwiseApi.brief(sessionId);
+    const { brief, callStartMs, messages } = prepareCall(await speakwiseApi.brief(sessionId), Date.now());
     const style = brief.voice ?? { speechSpeed: 1, minEndpointingDelayMs: 500, maxEndpointingDelayMs: 3000 };
     logger.info({ sessionId, scenario: brief.scenario.id, englishLevel: brief.englishLevel, style }, "starting practice call");
 
@@ -85,7 +87,6 @@ export default defineAgent({
       },
     });
 
-    const callStartMs = Date.now();
     const userWords = new WordBuffer();
     const uploader = new TranscriptUploader(
       (segments) => speakwiseApi.appendTranscript(sessionId, segments),
@@ -138,11 +139,14 @@ export default defineAgent({
     // Technical interview: the interviewer sees the editor and can point at lines and run tests.
     const editor = brief.problem ? new EditorState(brief.problem.title) : null;
     const idle = editor ? new IdleCheckIn() : null;
+    const chatCtx = new llm.ChatContext();
+    for (const message of messages) chatCtx.addMessage(message);
     const coach = new CoachAgent(
       brief.instructions,
       (words) => userWords.add(words),
       () => editor?.contextBlock() ?? null,
       editor ? codingTools(editor, callBrowser) : undefined,
+      chatCtx,
     );
     const canHelp = brief.scenario.id !== "placement";
     // Reading a problem takes longer than answering a question, so wait longer before stepping in.

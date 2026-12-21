@@ -59,7 +59,7 @@ const faqs = [
   ["Is this a chatbot?", "No. It is a live voice call: you speak and the AI replies out loud in real time."],
   ["Do I need a good accent?", "No. It scores clarity, pace, fillers, pauses, grammar and structure, not how native you sound."],
   ["What do I need?", "A microphone and a browser. Nothing to install."],
-  ["Is my voice recorded?", "Yes, so you can replay it. You can delete any call and its recording at any time."],
+  ["Is my voice recorded?", "Yes, for replay. Delete a call from History or its report to remove the audio, transcript and report."],
 ];
 
 export function Faq() {
