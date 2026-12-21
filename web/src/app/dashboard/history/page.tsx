@@ -39,7 +39,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <div>
           <p className="eyebrow">Your calls</p>
           <h2 className="title mt-2 text-[30px]">History</h2>
-          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Open any finished call to see its report, or pick up an unfinished one.</p>
+          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Finished calls open reports. Unfinished calls open the lobby. Empty calls disappear after 24 hours.</p>
         </div>
         <ApiError message={error} />
 
@@ -73,7 +73,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             </nav>
           </div>
           {rows.length ? (
-            <SessionTable sessions={rows} scenarios={scenarios} />
+            <SessionTable dismissible sessions={rows} scenarios={scenarios} />
           ) : (
             <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
               <VoiceOrb size={56} rings={false} />

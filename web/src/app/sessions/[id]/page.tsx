@@ -13,6 +13,7 @@ import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
+import { UnscoredCall } from "./unscored-call";
 import { ReportPending } from "./report-pending";
 import { CallReplay } from "@/components/learn/call-replay";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -71,7 +72,11 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         {session.status !== "completed" || !session.report ? (
           <>
             <h1 className="display text-gradient mt-4 text-[40px] sm:text-[48px]">Your feedback</h1>
-            <ReportPending sessionId={session.id} />
+            {transcript.some((t) => t.speaker === "user" && t.text.trim()) ? (
+              <ReportPending sessionId={session.id} />
+            ) : (
+              <UnscoredCall scenarioId={session.scenarioId} createdAt={session.createdAt} />
+            )}
           </>
         ) : (
           <ReportView

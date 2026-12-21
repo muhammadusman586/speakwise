@@ -25,6 +25,7 @@ export const sessions = pgTable(
     report: jsonb("report").$type<Report>(),
     recording: jsonb("recording").$type<RecordingInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [index("sessions_user_created_idx").on(t.userId, t.createdAt.desc())],

@@ -50,6 +50,13 @@
       "when": 1797859233695,
       "tag": "0006_huge_colleen_wing",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797879262429,
+      "tag": "0007_dismiss_sessions",
+      "breakpoints": true
     }
   ]
 }

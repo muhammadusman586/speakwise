@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
@@ -7,6 +7,8 @@ import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
 export type SessionStatus = "created" | "in_progress" | "completed";
+
+const emptyCutoff = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 export type HintKind = "learner" | "coach";
 
@@ -40,6 +42,7 @@ export interface SessionStore {
   create(input: NewSession): Promise<Session>;
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
+  dismiss(id: string, userId: string): Promise<boolean>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
   complete(id: string, report: Report): Promise<boolean>;
@@ -92,8 +95,26 @@ export class PostgresSessionStore implements SessionStore {
   }
 
   async listByUser(userId: string) {
-    const rows = await this.db.select().from(sessions).where(eq(sessions.userId, userId)).orderBy(desc(sessions.createdAt));
+    const rows = await this.db.select().from(sessions).where(and(
+      eq(sessions.userId, userId),
+      or(
+        eq(sessions.status, "completed"),
+        and(isNull(sessions.dismissedAt), or(
+          gte(sessions.createdAt, emptyCutoff()),
+          sql`exists (select 1 from ${transcriptSegments}
+            where ${transcriptSegments.sessionId} = ${sessions.id}
+            and ${transcriptSegments.speaker} = 'user' and ${transcriptSegments.text} ~ '[^[:space:]]')`,
+        )),
+      ),
+    )).orderBy(desc(sessions.createdAt));
     return rows.map((r) => this.toSession(r));
+  }
+
+  async dismiss(id: string, userId: string) {
+    const rows = await this.db.update(sessions).set({ dismissedAt: new Date() })
+      .where(and(eq(sessions.id, id), eq(sessions.userId, userId), ne(sessions.status, "completed")))
+      .returning({ id: sessions.id });
+    return rows.length > 0;
   }
 
   async getTranscript(id: string) {
@@ -168,6 +189,7 @@ export class PostgresSessionStore implements SessionStore {
 
 export class InMemorySessionStore implements SessionStore {
   private sessions = new Map<string, Session>();
+  private dismissed = new Set<string>();
   private transcripts = new Map<string, TranscriptSegment[]>();
 
   async create(input: NewSession) {
@@ -199,10 +221,21 @@ export class InMemorySessionStore implements SessionStore {
   }
 
   async listByUser(userId: string) {
+    const cutoff = emptyCutoff().toISOString();
     return [...this.sessions.values()]
       .filter((s) => s.userId === userId)
+      .filter((s) => s.status === "completed" || (!this.dismissed.has(s.id) && (
+        s.createdAt >= cutoff || this.transcripts.get(s.id)?.some((t) => t.speaker === "user" && t.text.trim())
+      )))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((s) => ({ ...s }));
+  }
+
+  async dismiss(id: string, userId: string) {
+    const s = this.sessions.get(id);
+    if (!s || s.userId !== userId || s.status === "completed") return false;
+    this.dismissed.add(id);
+    return true;
   }
 
   async getTranscript(id: string) {

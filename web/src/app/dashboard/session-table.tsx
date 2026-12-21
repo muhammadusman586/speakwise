@@ -4,6 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { PracticeSession, Scenario } from "@/lib/api";
 import { scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
+import { DismissCall } from "./dismiss-call";
 import { ScenarioIcon } from "./scenario-icon";
 
 const statusLabel: Record<PracticeSession["status"], string> = {
@@ -14,7 +15,7 @@ const statusLabel: Record<PracticeSession["status"], string> = {
 
 const minutes = (sec: number) => (sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`);
 
-export function SessionTable({ sessions, scenarios }: { sessions: PracticeSession[]; scenarios: Scenario[] }) {
+export function SessionTable({ sessions, scenarios, dismissible }: { dismissible?: boolean; sessions: PracticeSession[]; scenarios: Scenario[] }) {
   const titleFor = (id: string) => scenarios.find((s) => s.id === id)?.title ?? id;
 
   return (
@@ -57,7 +58,11 @@ export function SessionTable({ sessions, scenarios }: { sessions: PracticeSessio
                 )}
               </TableCell>
               <TableCell>
-                <ChevronRight className="size-4 text-[var(--text-4)] transition-transform group-hover:translate-x-0.5" />
+                {dismissible && s.status !== "completed" ? (
+                  <DismissCall id={s.id} title={titleFor(s.scenarioId)} />
+                ) : (
+                  <ChevronRight className="size-4 text-[var(--text-4)] transition-transform group-hover:translate-x-0.5" />
+                )}
               </TableCell>
             </TableRow>
           );

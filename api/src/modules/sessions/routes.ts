@@ -123,6 +123,14 @@ export function sessionsRouter(
     res.json({ session: await load(req.params.id as string, res) });
   });
 
+  router.post("/:id/dismiss", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    if (!(await store.dismiss(session.id, userIdOf(res)))) {
+      throw new HttpError(409, "session_completed", "Finished calls cannot be dismissed");
+    }
+    res.json({ dismissed: true });
+  });
+
   router.get("/:id/problem", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
     const problem = session.problemId ? getProblem(session.problemId) : undefined;
@@ -209,7 +217,7 @@ export function sessionsRouter(
       return;
     }
     const transcript = await store.getTranscript(session.id);
-    if (!transcript.some((s) => s.speaker === "user")) {
+    if (!transcript.some((s) => s.speaker === "user" && s.text.trim())) {
       throw new HttpError(422, "empty_transcript", "Nothing was said in this session, so there is nothing to score");
     }
     const technical = technicalResult(session);
