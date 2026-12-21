@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, Gauge, LifeBuoy, Lightbulb, RotateCcw } from "lucide-react";
+import { DeleteCall } from "@/components/app/delete-call";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
@@ -13,7 +14,6 @@ import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
-import { UnscoredCall } from "./unscored-call";
 import { ReportPending } from "./report-pending";
 import { CallReplay } from "@/components/learn/call-replay";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -40,12 +40,13 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
   const date = new Date(session.createdAt).toLocaleString("en-PK", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col has-[[data-deleting-call]]:[&>main]:hidden">
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px]" />
       <header className="sticky top-0 z-20 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center justify-between px-4 md:px-6">
           <Logo />
           <div className="flex items-center gap-2">
+            <DeleteCall sessionId={session.id} fromReport />
             <ThemeToggle />
             <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
               <ArrowLeft data-icon="inline-start" /> Dashboard
@@ -72,11 +73,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         {session.status !== "completed" || !session.report ? (
           <>
             <h1 className="display text-gradient mt-4 text-[40px] sm:text-[48px]">Your feedback</h1>
-            {transcript.some((t) => t.speaker === "user" && t.text.trim()) ? (
-              <ReportPending sessionId={session.id} />
-            ) : (
-              <UnscoredCall scenarioId={session.scenarioId} createdAt={session.createdAt} />
-            )}
+            <ReportPending sessionId={session.id} />
           </>
         ) : (
           <ReportView

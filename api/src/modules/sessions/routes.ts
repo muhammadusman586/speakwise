@@ -32,7 +32,7 @@ export const MAX_NUDGES_PER_SESSION = 10;
 const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
 const MAX_RECORDING_MB = 40;
 const recordingQuery = z.object({
-  offsetSec: z.coerce.number().min(-30).max(600).default(0),
+  offsetSec: z.coerce.number().min(-4 * 3600).max(600).default(0),
   durationSec: z.coerce.number().min(0).max(4 * 3600),
 });
 
@@ -58,7 +58,8 @@ export function sessionsRouter(
     const pending: Report = { ...report, language: { status: "pending", startedAt: new Date().toISOString() } };
     await store.saveReport(sessionId, pending);
     jobs.run(`language:${sessionId}`, async () => {
-      const session = (await store.get(sessionId))!;
+      const session = await store.get(sessionId);
+      if (!session) return;
       const scenario = getScenario(session.scenarioId)!;
       const profile = await profiles.get(session.userId);
       let next: Report;
@@ -123,12 +124,9 @@ export function sessionsRouter(
     res.json({ session: await load(req.params.id as string, res) });
   });
 
-  router.post("/:id/dismiss", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
-    if (!(await store.dismiss(session.id, userIdOf(res)))) {
-      throw new HttpError(409, "session_completed", "Finished calls cannot be dismissed");
-    }
-    res.json({ dismissed: true });
+  router.delete("/:id", user, async (req, res) => {
+    if (!(await store.deleteOwned(req.params.id as string, userIdOf(res), recordings))) throw notFound("Session");
+    res.status(204).end();
   });
 
   router.get("/:id/problem", user, async (req, res) => {
@@ -157,7 +155,8 @@ export function sessionsRouter(
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!config.livekitEnabled) {
-      throw new HttpError(503, "voice_not_configured", "Voice calls are not configured. Set the LIVEKIT_* variables.");
+      logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
+      throw new HttpError(503, "voice_not_configured", "Voice calls are unavailable right now");
     }
     const { name } = tokenBody.parse(req.body ?? {});
     const scenario = getScenario(session.scenarioId)!;
@@ -217,14 +216,14 @@ export function sessionsRouter(
       return;
     }
     const transcript = await store.getTranscript(session.id);
-    if (!transcript.some((s) => s.speaker === "user" && s.text.trim())) {
+    if (!transcript.some((s) => s.speaker === "user")) {
       throw new HttpError(422, "empty_transcript", "Nothing was said in this session, so there is nothing to score");
     }
     const technical = technicalResult(session);
     const report: Report = { ...buildReport(transcript), ...(technical ? { technical } : {}) };
     if (!(await store.complete(session.id, report))) {
       // Another request (user or agent) finished it first; return the stored report.
-      res.json({ report: (await store.get(session.id))!.report });
+      res.json({ report: (await load(session.id, res)).report });
       return;
     }
     res.json({ report: await startLanguageAnalysis(session.id, report) });
@@ -254,9 +253,8 @@ export function sessionsRouter(
         throw new HttpError(415, "bad_recording", "Send the call audio as audio/webm, audio/mp4 or audio/ogg");
       }
       const { offsetSec, durationSec } = recordingQuery.parse(req.query);
-      await recordings.save(session.id, req.body);
       const info = { mime, bytes: req.body.length, offsetSec, durationSec, savedAt: new Date().toISOString() };
-      await store.saveRecording(session.id, info);
+      if (!(await store.saveRecording(session.id, info, recordings, req.body))) throw notFound("Session");
       res.status(201).json({ recording: info });
     },
   );
@@ -265,7 +263,7 @@ export function sessionsRouter(
     const session = await load(req.params.id as string, res);
     const data = session.recording ? await recordings.read(session.id) : null;
     if (!session.recording || !data) throw notFound("Recording");
-    res.set("Cache-Control", "private, max-age=3600").type(session.recording.mime).send(data);
+    res.set("Cache-Control", "private, no-store").type(session.recording.mime).send(data);
   });
 
   router.get("/:id/replay", user, async (req, res) => {

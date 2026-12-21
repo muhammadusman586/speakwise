@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { CodeSnapshot, RecordingInfo, Report, Word } from "../modules/analysis/types.js";
 import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
@@ -25,7 +25,6 @@ export const sessions = pgTable(
     report: jsonb("report").$type<Report>(),
     recording: jsonb("recording").$type<RecordingInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-    dismissedAt: timestamp("dismissed_at", { withTimezone: true, mode: "date" }),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
   },
   (t) => [index("sessions_user_created_idx").on(t.userId, t.createdAt.desc())],
@@ -44,7 +43,11 @@ export const transcriptSegments = pgTable(
     endSec: real("end_sec").notNull(),
     words: jsonb("words").$type<Word[]>(),
   },
-  (t) => [index("transcript_segments_session_idx").on(t.sessionId, t.id)],
+  (t) => [
+    index("transcript_segments_session_idx").on(t.sessionId, t.id),
+    index("transcript_learner_speech_idx").on(t.sessionId)
+      .where(sql`${t.speaker} = 'user' and ${t.text} ~ '[^[:space:]]'`),
+  ],
 );
 
 export const userProfiles = pgTable("user_profiles", {
@@ -73,4 +76,14 @@ export const mentorAttempts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [index("mentor_attempts_user_idx").on(t.userId, t.createdAt.desc())],
+);
+
+export const notebookDismissals = pgTable(
+  "notebook_dismissals",
+  {
+    userId: text("user_id").notNull(),
+    itemId: text("item_id").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
 );

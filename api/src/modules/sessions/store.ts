@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
+import type { RecordingFiles } from "../recordings/files.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
@@ -42,7 +43,6 @@ export interface SessionStore {
   create(input: NewSession): Promise<Session>;
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
-  dismiss(id: string, userId: string): Promise<boolean>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
   complete(id: string, report: Report): Promise<boolean>;
@@ -51,7 +51,22 @@ export interface SessionStore {
   useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
-  saveRecording(id: string, info: RecordingInfo): Promise<void>;
+  saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer): Promise<boolean>;
+  deleteOwned(id: string, userId: string, files: RecordingFiles): Promise<boolean>;
+}
+
+// Keep a restarted batch's gaps and word timings relative to the first shifted turn.
+// A later overlap within the same batch advances the offset again.
+function continueTimeline(segments: TranscriptSegment[], lastEnd: number) {
+  let offset = 0;
+  return segments.map((segment) => {
+    offset = Math.max(offset, lastEnd - segment.start);
+    const start = Math.max(lastEnd, segment.start + offset);
+    lastEnd = Math.max(start, segment.end + offset);
+    if (!offset) return segment;
+    const words = segment.words?.map((w) => ({ ...w, start: w.start + offset, end: w.end + offset }));
+    return { ...segment, start, end: lastEnd, ...(words ? { words } : {}) };
+  });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,23 +113,14 @@ export class PostgresSessionStore implements SessionStore {
     const rows = await this.db.select().from(sessions).where(and(
       eq(sessions.userId, userId),
       or(
-        eq(sessions.status, "completed"),
-        and(isNull(sessions.dismissedAt), or(
-          gte(sessions.createdAt, emptyCutoff()),
-          sql`exists (select 1 from ${transcriptSegments}
-            where ${transcriptSegments.sessionId} = ${sessions.id}
-            and ${transcriptSegments.speaker} = 'user' and ${transcriptSegments.text} ~ '[^[:space:]]')`,
-        )),
+        isNotNull(sessions.report),
+        gte(sessions.createdAt, emptyCutoff()),
+        sql`exists (select 1 from ${transcriptSegments}
+          where ${transcriptSegments.sessionId} = ${sessions.id}
+          and ${transcriptSegments.speaker} = 'user' and ${transcriptSegments.text} ~ '[^[:space:]]')`,
       ),
     )).orderBy(desc(sessions.createdAt));
     return rows.map((r) => this.toSession(r));
-  }
-
-  async dismiss(id: string, userId: string) {
-    const rows = await this.db.update(sessions).set({ dismissedAt: new Date() })
-      .where(and(eq(sessions.id, id), eq(sessions.userId, userId), ne(sessions.status, "completed")))
-      .returning({ id: sessions.id });
-    return rows.length > 0;
   }
 
   async getTranscript(id: string) {
@@ -142,6 +148,10 @@ export class PostgresSessionStore implements SessionStore {
         .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
         .returning({ count: sessions.transcriptCount });
       if (!row) return undefined;
+      // Read the tail after acquiring the session lock, including any previous writer's commit.
+      const [tail] = await tx.select({ end: transcriptSegments.endSec }).from(transcriptSegments)
+        .where(eq(transcriptSegments.sessionId, id)).orderBy(desc(transcriptSegments.id)).limit(1);
+      segments = continueTimeline(segments, tail?.end ?? 0);
       await tx.insert(transcriptSegments).values(
         segments.map((s) => ({ sessionId: id, speaker: s.speaker, text: s.text, startSec: s.start, endSec: s.end, words: s.words ?? null })),
       );
@@ -182,14 +192,32 @@ export class PostgresSessionStore implements SessionStore {
     return rows.length > 0;
   }
 
-  async saveRecording(id: string, info: RecordingInfo) {
-    await this.db.update(sessions).set({ recording: info }).where(eq(sessions.id, id));
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
+    // Hold the row lock through the write so an upload cannot outlive deletion.
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.update(sessions).set({ recording: info }).where(eq(sessions.id, id)).returning({ id: sessions.id });
+      if (!row) return false;
+      await files.save(row.id, audio);
+      return true;
+    });
+  }
+
+  async deleteOwned(id: string, userId: string, files: RecordingFiles) {
+    if (!UUID.test(id)) return false;
+    return this.db.transaction(async (tx) => {
+      // Reports live on the session and transcript segments cascade on delete.
+      const [row] = await tx.delete(sessions)
+        .where(and(eq(sessions.id, id), eq(sessions.userId, userId)))
+        .returning({ id: sessions.id });
+      if (!row) return false;
+      await files.remove(row.id);
+      return true;
+    });
   }
 }
 
 export class InMemorySessionStore implements SessionStore {
   private sessions = new Map<string, Session>();
-  private dismissed = new Set<string>();
   private transcripts = new Map<string, TranscriptSegment[]>();
 
   async create(input: NewSession) {
@@ -224,18 +252,11 @@ export class InMemorySessionStore implements SessionStore {
     const cutoff = emptyCutoff().toISOString();
     return [...this.sessions.values()]
       .filter((s) => s.userId === userId)
-      .filter((s) => s.status === "completed" || (!this.dismissed.has(s.id) && (
+      .filter((s) => s.report ||
         s.createdAt >= cutoff || this.transcripts.get(s.id)?.some((t) => t.speaker === "user" && t.text.trim())
-      )))
+      )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((s) => ({ ...s }));
-  }
-
-  async dismiss(id: string, userId: string) {
-    const s = this.sessions.get(id);
-    if (!s || s.userId !== userId || s.status === "completed") return false;
-    this.dismissed.add(id);
-    return true;
   }
 
   async getTranscript(id: string) {
@@ -246,6 +267,7 @@ export class InMemorySessionStore implements SessionStore {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
     const list = this.transcripts.get(id)!;
+    segments = continueTimeline(segments, list.at(-1)?.end ?? 0);
     list.push(...segments);
     s.status = "in_progress";
     s.transcriptSegments = list.length;
@@ -278,8 +300,22 @@ export class InMemorySessionStore implements SessionStore {
     return true;
   }
 
-  async saveRecording(id: string, info: RecordingInfo) {
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
     const s = this.sessions.get(id);
-    if (s) s.recording = info;
+    if (!s) return false;
+    await files.save(id, audio);
+    if (!this.sessions.has(id)) {
+      await files.remove(id);
+      return false;
+    }
+    s.recording = info;
+    return true;
+  }
+
+  async deleteOwned(id: string, userId: string, files: RecordingFiles) {
+    if (this.sessions.get(id)?.userId !== userId) return false;
+    await files.remove(id);
+    this.transcripts.delete(id);
+    return this.sessions.delete(id);
   }
 }
