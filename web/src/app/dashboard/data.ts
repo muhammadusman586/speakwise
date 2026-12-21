@@ -14,7 +14,7 @@ export const loadDashboardData = cache(async () => {
       api<{ progress: MentorProgress }>("/api/mentor/progress", { token }).then((r) => r.progress, () => null),
     ]);
     return {
-      scenarios: all.filter((s) => s.kind !== "placement"),
+      scenarios: all.filter((s) => s.kind === "practice"),
       allScenarios: all,
       sessions,
       profile: profile as Profile | null,

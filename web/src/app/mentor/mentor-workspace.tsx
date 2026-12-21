@@ -30,6 +30,7 @@ import {
   RPC_SUGGEST_LINE,
   TOPIC_EDITOR,
   sendCoachEvent,
+  useIgnoreStreamAbortOnLeave,
 } from "@/app/practice/[id]/coach-bridge";
 import { MentorEditor, type MentorEditorHandle } from "./mentor-editor";
 
@@ -55,6 +56,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState(initialProgress);
+  useIgnoreStreamAbortOnLeave();
   // Saved work lives in localStorage, so the workspace renders in the browser only.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const [problemId, setProblemId] = useState(() => {

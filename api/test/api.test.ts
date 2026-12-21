@@ -496,6 +496,32 @@ describe("code mentor", () => {
   });
 });
 
+describe("daily drill", () => {
+  it("practises the first tip from the latest report and stops at three minutes", async () => {
+    const app = makeApp({ auth: fakeAuth });
+    const first = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "daily-drill" });
+    expect(first.status).toBe(201);
+    expect(first.body.session.focus).toMatch(/three parts/);
+
+    const call = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
+    await request(app).post(`/api/sessions/${call.body.session.id}/transcript`).set(AS).send({
+      segments: [
+        { speaker: "agent", text: "Tell me about yourself.", start: 0, end: 2 },
+        { speaker: "user", text: "Um, I am, um, a developer and, uh, I build things, um, mostly.", start: 6, end: 12 },
+      ],
+    });
+    const done = await request(app).post(`/api/sessions/${call.body.session.id}/complete`).set(AS);
+    const tip = done.body.report.practiseNext[0];
+
+    const drill = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "daily-drill" });
+    expect(drill.body.session.focus).toBe(tip);
+    const brief = await request(app).get(`/api/agent/sessions/${drill.body.session.id}`).set("x-agent-key", "test-agent-key");
+    expect(brief.body.timeLimitSec).toBe(180);
+    expect(brief.body.focus).toBe(tip);
+    expect(brief.body.instructions).toContain(tip);
+  });
+});
+
 describe("call replay", () => {
   const app = makeApp({ auth: fakeAuth, recordings: new MemoryRecordingFiles() });
   const audio = Buffer.from("fake-webm-bytes");

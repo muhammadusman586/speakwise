@@ -73,3 +73,26 @@ export const RPC_OPEN_PROBLEM = "speakwise.openProblem";
 
 /** Coach → browser: `{ sinceStartMs }`, how long ago call time 0 was. Lines the recording up with the transcript. */
 export const TOPIC_CLOCK = "speakwise.clock";
+
+/** Coach → browser: the call is over (a timed drill ran out). End it and open the report. */
+export const TOPIC_END = "speakwise.end";
+
+/**
+ * Leaving a call while the coach is mid-sentence aborts its live caption stream, and
+ * the captions hook lets that rejection go unhandled ("Room disconnected in the middle
+ * of receiving data"). It is expected when hanging up, so swallow exactly that error.
+ * Capture phase, so it runs before the dev overlay's listener.
+ */
+export function useIgnoreStreamAbortOnLeave() {
+  useEffect(() => {
+    const onRejection = (ev: PromiseRejectionEvent) => {
+      const r = ev.reason as { name?: string; message?: string } | undefined;
+      if (r?.name === "DataStreamError" && /disconnected in the middle/i.test(r.message ?? "")) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener("unhandledrejection", onRejection, { capture: true });
+    return () => window.removeEventListener("unhandledrejection", onRejection, { capture: true });
+  }, []);
+}

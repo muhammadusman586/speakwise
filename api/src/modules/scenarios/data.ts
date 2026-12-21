@@ -1,13 +1,15 @@
-export type ScenarioId = "job-interview" | "tech-interview" | "client-call" | "viva" | "placement";
+export type ScenarioId = "job-interview" | "tech-interview" | "client-call" | "viva" | "placement" | "daily-drill";
 
 export interface Scenario {
   id: ScenarioId;
-  kind: "practice" | "placement";
+  kind: "practice" | "placement" | "drill";
   title: string;
   aiRole: string;
   description: string;
   focusSkills: string[];
   defaultDurationMin: number;
+  /** A hard stop: the coach wraps up and ends the call at this point. */
+  timeLimitSec?: number;
   agentPrompt: string;
   openingLine: string;
 }
@@ -75,6 +77,23 @@ export const scenarios: Scenario[] = [
     openingLine: "Good afternoon. Please begin by summarising your project in a minute or two.",
   },
   {
+    id: "daily-drill",
+    kind: "drill",
+    title: "Daily drill",
+    aiRole: "Speaking coach",
+    description: "Three minutes on the one thing your last report said to work on. Short questions, quick answers, done.",
+    focusSkills: ["fluency", "structure", "confidence"],
+    defaultDurationMin: 3,
+    timeLimitSec: 180,
+    agentPrompt:
+      "You are Zara, an upbeat speaking coach running a three-minute daily drill for a {level} {targetRole}. " +
+      "Today's focus, from their last report: {focus} " +
+      "Ask short, everyday work questions that give them a chance to practise exactly that focus, one at a time, about four or five in total. " +
+      "After each answer, give at most one short sentence of feedback on the focus only, then ask the next question. " +
+      "Keep every turn to one or two sentences; they should do most of the talking. Never mention the time limit; you will be told when to wrap up.",
+    openingLine: "Hi, I'm Zara. Three quick minutes on one thing today. Ready? First question coming up.",
+  },
+  {
     id: "placement",
     kind: "placement",
     title: "Level check",
@@ -101,9 +120,18 @@ export function getScenario(id: string): Scenario | undefined {
 }
 
 /** The coach's full instructions for one call. Shared with the agent's behaviour tests. */
-export function buildAgentInstructions(scenario: Scenario, opts: { targetRole: string; level: string; styleInstructions?: string; problemBrief?: string }): string {
+/** What a drill works on when there is no earlier report to take it from. */
+export const DEFAULT_DRILL_FOCUS = "Answer in three parts: your point, one example, and the result.";
+
+export function buildAgentInstructions(
+  scenario: Scenario,
+  opts: { targetRole: string; level: string; styleInstructions?: string; problemBrief?: string; focus?: string | null },
+): string {
   return (
-    scenario.agentPrompt.replaceAll("{targetRole}", opts.targetRole).replaceAll("{level}", opts.level) +
+    scenario.agentPrompt
+      .replaceAll("{targetRole}", opts.targetRole)
+      .replaceAll("{level}", opts.level)
+      .replaceAll("{focus}", opts.focus || DEFAULT_DRILL_FOCUS) +
     " You are speaking out loud, so use plain spoken sentences with no lists, markdown, emojis or symbols." +
     " The candidate is practising spoken English; do not correct their grammar during the call." +
     (opts.problemBrief ? " " + opts.problemBrief : "") +

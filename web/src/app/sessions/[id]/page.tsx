@@ -61,6 +61,12 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           <span className="hidden text-[var(--text-4)] sm:inline">·</span>
           <span className="hidden sm:inline">{date}</span>
         </div>
+        {session.focus && (
+          <p className="mt-3 inline-flex max-w-full items-start gap-2 rounded-lg border border-ink/[0.08] bg-ink/[0.03] px-3 py-2 text-[13px] text-[var(--text-2)]">
+            <span className="shrink-0 font-medium text-[#c2410c] dark:text-[#fdba74]">Drill focus</span>
+            <span>{session.focus}</span>
+          </p>
+        )}
 
         {session.status !== "completed" || !session.report ? (
           <>

@@ -15,8 +15,8 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from "@livekit/components-react";
-import { ConnectionState } from "livekit-client";
-import { ArrowLeft, Clock, Headphones, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
+import { ConnectionState, type TextStreamReader } from "livekit-client";
+import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
@@ -24,7 +24,7 @@ import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { api, apiBlob, type CodeSnapshot, type Hint, type Problem, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { sendCoachEvent, useCoachHintRequests } from "./coach-bridge";
+import { TOPIC_END, sendCoachEvent, useCoachHintRequests, useIgnoreStreamAbortOnLeave } from "./coach-bridge";
 import { CodingPanel, type CodingPanelHandle } from "./coding-panel";
 import { useCallRecorder } from "./call-recorder";
 
@@ -32,8 +32,21 @@ export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 
 type Conn = { serverUrl: string; token: string };
 
-export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sessionId: string; scenario: Scenario; targetRole: string; coding?: CodingSetup }) {
+export function PracticeCall({
+  sessionId,
+  scenario,
+  targetRole,
+  focus,
+  coding,
+}: {
+  sessionId: string;
+  scenario: Scenario;
+  targetRole: string;
+  focus: string | null;
+  coding?: CodingSetup;
+}) {
   const { getToken } = useAuth();
+  useIgnoreStreamAbortOnLeave();
   const router = useRouter();
   const [conn, setConn] = useState<Conn | null>(null);
   const [joining, setJoining] = useState(false);
@@ -92,7 +105,7 @@ export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sess
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby scenario={scenario} targetRole={targetRole} joining={joining} error={error} onJoin={join} />
+          <Lobby scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -115,9 +128,29 @@ export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sess
   );
 }
 
-function Lobby({ scenario, targetRole, joining, error, onJoin }: { scenario: Scenario; targetRole: string; joining: boolean; error: string | null; onJoin: () => void }) {
+function Lobby({
+  scenario,
+  targetRole,
+  focus,
+  joining,
+  error,
+  onJoin,
+}: {
+  scenario: Scenario;
+  targetRole: string;
+  focus: string | null;
+  joining: boolean;
+  error: string | null;
+  onJoin: () => void;
+}) {
   const placement = scenario.kind === "placement";
-  const tips = scenario.id === "tech-interview"
+  const tips = scenario.kind === "drill"
+    ? [
+        { icon: Target, title: "Today's focus", text: focus ?? "Answer in three parts: your point, one example, and the result." },
+        { icon: Clock, title: "Exactly 3 minutes", text: "Short questions. The call ends on its own and your report opens." },
+        { icon: Flame, title: "Keeps your streak going", text: "One drill a day is enough." },
+      ]
+    : scenario.id === "tech-interview"
     ? [
         { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: "One JavaScript problem, with tests you can run." },
         { icon: Mic, title: "Think out loud", text: "Explain your approach before and while you code. That is what gets scored." },
@@ -195,8 +228,10 @@ function useElapsed(running: boolean) {
     const t = setInterval(() => setSec((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [running]);
-  return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  return sec;
 }
+
+const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 
 type HintState = { question: string; hint: Hint; hintsLeft: number; fromCoach: boolean };
 
@@ -298,7 +333,24 @@ function CallView({
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [lines.length, lastText]);
 
+  // A timed drill: the coach says goodbye, then tells us to hang up.
+  const endRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    endRef.current = end;
+  });
+  useEffect(() => {
+    try {
+      room.registerTextStreamHandler(TOPIC_END, (reader: TextStreamReader) => {
+        void reader.readAll().then(() => endRef.current(), () => endRef.current());
+      });
+    } catch {
+      return;
+    }
+    return () => room.unregisterTextStreamHandler(TOPIC_END);
+  }, [room]);
+
   async function end() {
+    if (ending) return;
     setEnding(true);
     await codingRef.current?.saveNow();
     await room.disconnect();
@@ -311,7 +363,9 @@ function CallView({
     <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
       <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
       {live ? "Live" : "Connecting"}
-      <span className="tabular-nums text-[var(--text-3)]">{elapsed}</span>
+      <span className="tabular-nums text-[var(--text-3)]">
+        {scenario.timeLimitSec ? `${clock(Math.max(0, scenario.timeLimitSec - elapsed))} left` : clock(elapsed)}
+      </span>
     </span>
   );
   const hintsLeft = canHint && hint.current ? `${hint.current.hintsLeft} hint${hint.current.hintsLeft === 1 ? "" : "s"} left` : "";

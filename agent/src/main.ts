@@ -7,10 +7,11 @@ import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } 
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
 import { ParticipantKind, RoomEvent, type TextStreamReader } from "@livekit/rtc-node";
 
-import { RPC_SHOW_HINT, TOPIC_CLOCK, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
+import { RPC_SHOW_HINT, TOPIC_CLOCK, TOPIC_END, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
 import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, type TestRun } from "./editor.js";
 import { codingTools } from "./coding-tools.js";
 import { runMentor } from "./mentor/session.js";
+import { wrapUpAtSec, wrapUpInstructions } from "./drill.js";
 
 type SttOutput = stt.SpeechEvent | string;
 
@@ -242,6 +243,33 @@ export default defineAgent({
     ctx.room.on(RoomEvent.ParticipantConnected, () => void sendClock());
 
     session.say(brief.openingLine);
+
+    if (brief.timeLimitSec) {
+      const endCall = (reason: string) =>
+        ctx.room.localParticipant?.sendText(JSON.stringify({ reason }), { topic: TOPIC_END }).catch((err: unknown) => logger.info({ err }, "could not end the call"));
+      const wrapAtMs = callStartMs + wrapUpAtSec(brief.timeLimitSec) * 1000;
+      const wrapTimer = setTimeout(() => {
+        void (async () => {
+          clearInterval(watcher);
+          // Let them finish the sentence they are in, briefly.
+          for (let i = 0; i < 15 && session.userState === "speaking"; i++) await new Promise((r) => setTimeout(r, 1000));
+          logger.info({ sessionId }, "time is up; wrapping up the drill");
+          session.interrupt();
+          try {
+            await session.generateReply({ instructions: wrapUpInstructions(brief.focus), allowInterruptions: false }).waitForPlayout();
+          } catch (err) {
+            logger.warn({ err }, "wrap-up did not play");
+          }
+          await endCall("time_up");
+        })();
+      }, Math.max(0, wrapAtMs - Date.now()));
+      // If the wrap-up stalls, end anyway.
+      const hardStop = setTimeout(() => void endCall("time_up"), Math.max(0, wrapAtMs - Date.now()) + 45_000);
+      ctx.addShutdownCallback(async () => {
+        clearTimeout(wrapTimer);
+        clearTimeout(hardStop);
+      });
+    }
   },
 });
 

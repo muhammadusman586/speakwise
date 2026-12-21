@@ -41,10 +41,13 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
       level: session.level,
       styleInstructions: style.instructions,
       problemBrief: problem && interviewerBrief(problem),
+      focus: session.focus,
     });
     res.json({
       sessionId: session.id,
       scenario: { id: scenario.id, title: scenario.title, aiRole: scenario.aiRole, durationMin: scenario.defaultDurationMin },
+      timeLimitSec: scenario.timeLimitSec ?? null,
+      focus: session.focus,
       instructions,
       openingLine: scenario.openingLine,
       problem: problem ? { id: problem.id, title: problem.title, functionName: problem.functionName, testCount: problem.tests.length } : null,

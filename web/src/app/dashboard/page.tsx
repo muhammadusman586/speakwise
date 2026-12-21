@@ -16,6 +16,7 @@ import { StartButton } from "./start-button";
 import { LevelCard } from "./level-card";
 import { ScenarioIcon } from "./scenario-icon";
 import { MentorCard } from "./mentor-card";
+import { DrillCard } from "./drill-card";
 
 function greeting(d = new Date()) {
   const h = d.getHours();
@@ -297,6 +298,7 @@ export default async function OverviewPage() {
         </section>
 
         <section className="grid gap-5 md:grid-cols-2">
+          <DrillCard focus={s.practiseNext[0] ?? null} doneToday={s.drillToday} streak={s.streak} />
           <MentorCard progress={mentor} />
         </section>
 

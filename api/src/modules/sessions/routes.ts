@@ -6,7 +6,7 @@ import { buildMarkers } from "../analysis/replay.js";
 import { appendTranscriptBody, codeBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
 import { getProblem, pickProblem, toPublicProblem } from "../problems/data.js";
 import type { SessionStore } from "./store.js";
-import { getScenario } from "../scenarios/data.js";
+import { DEFAULT_DRILL_FOCUS, getScenario } from "../scenarios/data.js";
 import { applyLanguage, buildReport } from "../analysis/metrics.js";
 import type { Report, TechnicalResult } from "../analysis/types.js";
 import type { Session } from "./store.js";
@@ -102,11 +102,14 @@ export function sessionsRouter(
     const userId = userIdOf(res);
     const { englishLevel } = await profiles.get(userId);
     let problemId: string | null = null;
+    let focus: string | null = null;
     if (body.scenarioId === "tech-interview") {
       const seen = (await store.listByUser(userId)).map((s) => s.problemId).filter((id): id is string => !!id);
       problemId = pickProblem(seen).id;
+    } else if (body.scenarioId === "daily-drill") {
+      focus = drillFocus(await store.listByUser(userId)) ?? DEFAULT_DRILL_FOCUS;
     }
-    const session = await store.create({ ...body, userId, englishLevel, problemId });
+    const session = await store.create({ ...body, userId, englishLevel, problemId, focus });
     res.status(201).json({ session });
   });
 
@@ -285,4 +288,12 @@ export function technicalResult(session: Session): TechnicalResult | undefined {
     total: problem.tests.length,
     ...(run?.fatalError ? { fatalError: run.fatalError } : {}),
   };
+}
+
+/** A daily drill practises the first tip from the learner's latest report, or a default when there is none. */
+export function drillFocus(sessions: Session[]): string | null {
+  const latest = sessions
+    .filter((s) => s.status === "completed" && s.report?.practiseNext.length)
+    .sort((a, b) => (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt))[0];
+  return latest?.report!.practiseNext[0] ?? null;
 }

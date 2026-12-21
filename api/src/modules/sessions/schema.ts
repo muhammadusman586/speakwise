@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const createSessionBody = z.object({
-  scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "placement"]),
+  scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "placement", "daily-drill"]),
   targetRole: z.string().trim().min(2).max(80).default("Software Engineer"),
   level: z.enum(["intern", "junior", "mid", "senior"]).default("junior"),
 });

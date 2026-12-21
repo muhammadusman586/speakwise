@@ -18,6 +18,8 @@ export interface Session {
   hintsUsed: number;
   /** The coding problem, for technical interviews. */
   problemId: string | null;
+  /** Daily drills only: the tip the drill practises. */
+  focus: string | null;
   code: CodeSnapshot | null;
   status: SessionStatus;
   roomName: string;
@@ -28,7 +30,7 @@ export interface Session {
   recording: RecordingInfo | null;
 }
 
-export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null };
+export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null; focus?: string | null };
 
 export interface SessionStore {
   create(input: NewSession): Promise<Session>;
@@ -59,6 +61,7 @@ export class PostgresSessionStore implements SessionStore {
       englishLevel: row.englishLevel ?? null,
       hintsUsed: row.hintsUsed,
       problemId: row.problemId ?? null,
+      focus: row.focus ?? null,
       code: row.code ?? null,
       status: row.status,
       roomName: row.roomName,
@@ -165,6 +168,7 @@ export class InMemorySessionStore implements SessionStore {
     const session: Session = {
       ...input,
       problemId: input.problemId ?? null,
+      focus: input.focus ?? null,
       code: null,
       id,
       status: "created",

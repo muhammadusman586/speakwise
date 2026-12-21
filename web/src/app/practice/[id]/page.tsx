@@ -30,5 +30,5 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     coding = { problem, saved: code };
   }
 
-  return <PracticeCall sessionId={session.id} scenario={scenario} targetRole={session.targetRole} coding={coding} />;
+  return <PracticeCall sessionId={session.id} scenario={scenario} targetRole={session.targetRole} focus={session.focus ?? null} coding={coding} />;
 }

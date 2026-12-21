@@ -16,3 +16,5 @@ export const RPC_SUGGEST_LINE = "speakwise.suggestLine";
 export const RPC_OPEN_PROBLEM = "speakwise.openProblem";
 /** Coach → browser: how long ago call time 0 was, so the browser can line its recording up with the transcript. */
 export const TOPIC_CLOCK = "speakwise.clock";
+/** Coach → browser: the call is over (a timed drill ran out), so the browser should end it and open the report. */
+export const TOPIC_END = "speakwise.end";

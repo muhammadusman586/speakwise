@@ -14,6 +14,8 @@ export const sessions = pgTable(
     englishLevel: text("english_level").$type<EnglishLevel>(),
     hintsUsed: integer("hints_used").notNull().default(0),
     problemId: text("problem_id"),
+    /** What a daily drill works on, taken from the learner's latest report. */
+    focus: text("focus"),
     code: jsonb("code").$type<CodeSnapshot>(),
     status: text("status", { enum: ["created", "in_progress", "completed"] }).notNull().default("created"),
     roomName: text("room_name").notNull(),

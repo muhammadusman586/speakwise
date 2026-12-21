@@ -10,6 +10,9 @@ export interface SessionBrief {
   englishLevel: string | null;
   /** Set for technical interviews. */
   problem?: { id: string; title: string; functionName: string; testCount: number } | null;
+  /** Timed calls (the daily drill) wrap up and end at this point. */
+  timeLimitSec?: number | null;
+  focus?: string | null;
   voice?: { speechSpeed: number; minEndpointingDelayMs: number; maxEndpointingDelayMs: number };
 }
 

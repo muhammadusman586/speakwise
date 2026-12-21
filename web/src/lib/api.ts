@@ -2,12 +2,14 @@ export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000
 
 export interface Scenario {
   id: string;
-  kind: "practice" | "placement";
+  kind: "practice" | "placement" | "drill";
   title: string;
   aiRole: string;
   description: string;
   focusSkills: string[];
   defaultDurationMin: number;
+  /** Timed calls (the daily drill) end on their own at this point. */
+  timeLimitSec?: number;
 }
 
 export interface PracticeSession {
@@ -23,6 +25,8 @@ export interface PracticeSession {
   transcriptSegments?: number;
   report: Report | null;
   problemId?: string | null;
+  /** Daily drills: the tip being practised. */
+  focus?: string | null;
 }
 
 export interface TranscriptSegment {

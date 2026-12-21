@@ -70,6 +70,9 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
     confidence: s.report.scores.confidence,
   }));
 
+  const drills = scored.filter((x) => x.scenarioId === "daily-drill");
+  const drillToday = drills.some((x) => dayKey(new Date(x.completedAt ?? x.createdAt)) === dayKey(now));
+
   return {
     total: sessions.length,
     completed: scored.length,
@@ -89,6 +92,8 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
     topFillers,
     trend,
     practiseNext: latest?.report.practiseNext ?? [],
+    drillToday,
+    drillsDone: drills.length,
   };
 }
 
