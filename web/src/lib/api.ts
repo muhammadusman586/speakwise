@@ -19,7 +19,7 @@ export interface PracticeSession {
   level: string;
   englishLevel: EnglishLevel | null;
   hintsUsed?: number;
-  status: "created" | "in_progress" | "completed";
+  status: "created" | "in_progress" | "ending" | "completed";
   createdAt: string;
   completedAt?: string;
   transcriptSegments?: number;

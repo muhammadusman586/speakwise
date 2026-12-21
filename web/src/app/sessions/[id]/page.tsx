@@ -14,6 +14,7 @@ import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
+import { StartButton } from "@/app/dashboard/start-button";
 import { ReportPending } from "./report-pending";
 import { CallReplay } from "@/components/learn/call-replay";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -73,7 +74,14 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         {session.status !== "completed" || !session.report ? (
           <>
             <h1 className="display text-gradient mt-4 text-[40px] sm:text-[48px]">Your feedback</h1>
-            <ReportPending sessionId={session.id} />
+            {session.status === "completed" ? (
+              <Card className="mt-8 items-center gap-4 px-6 py-12 text-center">
+                <p className="font-medium">Nothing was said. There’s no speech to score.</p>
+                <StartButton scenarioId={session.scenarioId} label="Start a new call" size="default" />
+              </Card>
+            ) : (
+              <ReportPending sessionId={session.id} />
+            )}
           </>
         ) : (
           <ReportView

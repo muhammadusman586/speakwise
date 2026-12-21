@@ -12,6 +12,7 @@ export const TOPIC_EVENT = "speakwise.event";
 export const RPC_SHOW_HINT = "speakwise.showHint";
 
 export type CoachEvent =
+  | { type: "end" | "clock" }
   | { type: "hint_shown"; starter: string }
   | { type: "tests_run"; run: TestRun }
   | { type: "problem_opened"; problemId: string };

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import express, { Router, type Response } from "express";
 import { z } from "zod";
 import type { RecordingFiles } from "../recordings/files.js";
@@ -151,9 +150,15 @@ export function sessionsRouter(
     res.json({ transcript: await store.getTranscript(session.id) });
   });
 
+  router.post("/:id/end", userOrAgent, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    await store.endCall(session.id);
+    res.json({ ended: true });
+  });
+
   router.post("/:id/token", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
-    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!config.livekitEnabled) {
       logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
       throw new HttpError(503, "voice_not_configured", "Voice calls are unavailable right now");
@@ -162,17 +167,19 @@ export function sessionsRouter(
     const scenario = getScenario(session.scenarioId)!;
     const token = await createRoomToken({
       roomName: session.roomName,
-      identity: `user-${userIdOf(res)}-${randomUUID().slice(0, 8)}`,
+      identity: `learner-${session.id}`,
       name,
       metadata: { sessionId: session.id, scenarioId: scenario.id, targetRole: session.targetRole, level: session.level },
-      agentMetadata: { sessionId: session.id },
+      departureTimeout: 120,
+      agentMetadata: session.status === "created" ? { sessionId: session.id } : undefined,
     });
-    res.json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token });
+    const transcript = (await store.getTranscript(session.id)).map(({ speaker, text, start, end }) => ({ speaker, text, start, end }));
+    res.set("Cache-Control", "no-store").json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token, transcript });
   });
 
   router.post("/:id/hint", user, async (req, res) => {
     const session = await load(req.params.id as string, res);
-    if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
+    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
     const { question, said, fromCoach } = hintBody.parse(req.body);
     // Coach nudges have their own budget and don't count as hints the learner used.
@@ -210,23 +217,24 @@ export function sessionsRouter(
   });
 
   router.post("/:id/complete", userOrAgent, async (req, res) => {
-    const session = await load(req.params.id as string, res);
-    if (session.status === "completed") {
-      res.json({ report: session.report });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const session = await load(req.params.id as string, res);
+      if (session.status === "completed") {
+        res.json({ report: session.report });
+        return;
+      }
+      const transcript = await store.getTranscript(session.id);
+      const hasSpeech = transcript.some((s) => s.speaker === "user" && s.text.trim());
+      if (!hasSpeech && session.status !== "ending") {
+        throw new HttpError(422, "empty_transcript", "Nothing was said in this session, so there is nothing to score");
+      }
+      const technical = technicalResult(session);
+      const report = hasSpeech ? { ...buildReport(transcript), ...(technical ? { technical } : {}) } : null;
+      if (!await store.complete(session.id, report, transcript.length)) continue;
+      res.json({ report: report ? await startLanguageAnalysis(session.id, report) : null });
       return;
     }
-    const transcript = await store.getTranscript(session.id);
-    if (!transcript.some((s) => s.speaker === "user")) {
-      throw new HttpError(422, "empty_transcript", "Nothing was said in this session, so there is nothing to score");
-    }
-    const technical = technicalResult(session);
-    const report: Report = { ...buildReport(transcript), ...(technical ? { technical } : {}) };
-    if (!(await store.complete(session.id, report))) {
-      // Another request (user or agent) finished it first; return the stored report.
-      res.json({ report: (await load(session.id, res)).report });
-      return;
-    }
-    res.json({ report: await startLanguageAnalysis(session.id, report) });
+    throw new HttpError(409, "transcript_changing", "The transcript is still being saved. Try again.");
   });
 
   router.post("/:id/analyse", user, async (req, res) => {

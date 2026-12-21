@@ -7,7 +7,7 @@ import type { RecordingFiles } from "../recordings/files.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
-export type SessionStatus = "created" | "in_progress" | "completed";
+export type SessionStatus = "created" | "in_progress" | "ending" | "completed";
 
 const emptyCutoff = () => new Date(Date.now() - 24 * 60 * 60 * 1000);
 
@@ -44,8 +44,10 @@ export interface SessionStore {
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
+  startCall(id: string): Promise<boolean>;
+  endCall(id: string): Promise<void>;
   appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
-  complete(id: string, report: Report): Promise<boolean>;
+  complete(id: string, report: Report | null, expectedCount?: number): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
   /** Counts one learner hint (or coach nudge) if under `max`; returns the new count. */
   useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
@@ -139,12 +141,23 @@ export class PostgresSessionStore implements SessionStore {
     }));
   }
 
+  async startCall(id: string) {
+    const rows = await this.db.update(sessions).set({ status: "in_progress" })
+      .where(and(eq(sessions.id, id), eq(sessions.status, "created"))).returning({ id: sessions.id });
+    return rows.length > 0;
+  }
+
+  async endCall(id: string) {
+    await this.db.update(sessions).set({ status: "ending" })
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed")));
+  }
+
   async appendTranscript(id: string, segments: TranscriptSegment[]) {
     return this.db.transaction(async (tx) => {
       // Lock the row so concurrent appends and completion can't interleave.
       const [row] = await tx
         .update(sessions)
-        .set({ status: "in_progress", transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
+        .set({ status: sql`case when ${sessions.status} = 'created' then 'in_progress' else ${sessions.status} end`, transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
         .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
         .returning({ count: sessions.transcriptCount });
       if (!row) return undefined;
@@ -159,11 +172,15 @@ export class PostgresSessionStore implements SessionStore {
     });
   }
 
-  async complete(id: string, report: Report) {
+  async complete(id: string, report: Report | null, expectedCount?: number) {
     const rows = await this.db
       .update(sessions)
       .set({ status: "completed", completedAt: new Date(), report })
-      .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
+      .where(and(
+        eq(sessions.id, id),
+        ne(sessions.status, "completed"),
+        expectedCount === undefined ? undefined : eq(sessions.transcriptCount, expectedCount),
+      ))
       .returning({ id: sessions.id });
     return rows.length > 0;
   }
@@ -263,20 +280,33 @@ export class InMemorySessionStore implements SessionStore {
     return [...(this.transcripts.get(id) ?? [])];
   }
 
+  async startCall(id: string) {
+    const s = this.sessions.get(id);
+    if (!s || s.status !== "created") return false;
+    s.status = "in_progress";
+    return true;
+  }
+
+  async endCall(id: string) {
+    const s = this.sessions.get(id);
+    if (s && s.status !== "completed") s.status = "ending";
+  }
+
   async appendTranscript(id: string, segments: TranscriptSegment[]) {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
     const list = this.transcripts.get(id)!;
     segments = continueTimeline(segments, list.at(-1)?.end ?? 0);
     list.push(...segments);
-    s.status = "in_progress";
+    if (s.status === "created") s.status = "in_progress";
     s.transcriptSegments = list.length;
     return list.length;
   }
 
-  async complete(id: string, report: Report) {
+  async complete(id: string, report: Report | null, expectedCount?: number) {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return false;
+    if (expectedCount !== undefined && s.transcriptSegments !== expectedCount) return false;
     Object.assign(s, { status: "completed", completedAt: new Date().toISOString(), report });
     return true;
   }

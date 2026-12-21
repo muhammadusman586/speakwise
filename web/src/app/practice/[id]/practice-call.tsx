@@ -21,25 +21,28 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
-import { api, apiBlob, type CodeSnapshot, type Hint, type Problem, type Scenario } from "@/lib/api";
+import { api, apiBlob, type CodeSnapshot, type Hint, type Problem, type Scenario, type TranscriptSegment } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TOPIC_END, sendCoachEvent, useCoachHintRequests, useIgnoreStreamAbortOnLeave } from "./coach-bridge";
 import { CodingPanel, type CodingPanelHandle } from "./coding-panel";
 import { useCallRecorder } from "./call-recorder";
+import { watchCallLoss } from "./call-loss";
 import { callStartError } from "./call-errors";
 
 export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 
-type Conn = { serverUrl: string; token: string };
+type Conn = { serverUrl: string; token: string; transcript: TranscriptSegment[] };
 
 export function PracticeCall({
+  resume,
   sessionId,
   scenario,
   targetRole,
   focus,
   coding,
 }: {
+  resume: boolean;
   sessionId: string;
   scenario: Scenario;
   targetRole: string;
@@ -50,6 +53,7 @@ export function PracticeCall({
   useIgnoreStreamAbortOnLeave();
   const router = useRouter();
   const [conn, setConn] = useState<Conn | null>(null);
+  const [returning, setReturning] = useState(resume);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ended = useRef(false);
@@ -80,21 +84,34 @@ export function PracticeCall({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
       const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: {} });
+      setReturning(true);
       setConn(res);
     } catch (e) {
       console.warn("Could not start the call", e);
       setError(callStartError(e));
+      router.refresh();
       setJoining(false);
     }
   }
 
-  const finish = useCallback(async (leave: () => Promise<void>) => {
+  const finish = useCallback(async (leave?: () => Promise<void>) => {
     if (ended.current) return;
     ended.current = true;
-    await leave().catch(() => undefined);
+    setJoining(true);
+    try {
+      await api(`/api/sessions/${sessionId}/end`, { method: "POST", token: await getToken() });
+    } catch {
+      if (!leave) {
+        ended.current = false;
+        setJoining(false);
+        setError("Could not end the call. Check your connection and try again.");
+        return;
+      }
+    }
+    await leave?.().catch(() => undefined);
     await beforeLeave.current?.().catch(() => undefined);
-    router.push(`/sessions/${sessionId}`);
-  }, [router, sessionId]);
+    router.replace(`/sessions/${sessionId}`);
+  }, [getToken, router, sessionId]);
 
   return (
     <div className="relative isolate flex min-h-dvh flex-col lg:h-dvh">
@@ -123,7 +140,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -136,7 +153,7 @@ export function PracticeCall({
             onError={roomError}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <CallView onLost={disconnected} sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
+            <CallView history={conn.transcript} onLost={disconnected} sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
             <RoomAudioRenderer />
             <StartAudio label="Tap to turn on sound" className={cn(buttonVariants({ size: "lg" }), "btn-brand fixed bottom-8 left-1/2 z-50 -translate-x-1/2")} />
             {error && <p className="mt-4 text-center text-sm text-[#eb5757]">{error}</p>}
@@ -148,6 +165,8 @@ export function PracticeCall({
 }
 
 function Lobby({
+  resume,
+  onEnd,
   scenario,
   targetRole,
   focus,
@@ -158,6 +177,8 @@ function Lobby({
   scenario: Scenario;
   targetRole: string;
   focus: string | null;
+  resume: boolean;
+  onEnd: () => void;
   joining: boolean;
   error: string | null;
   onJoin: () => void;
@@ -194,9 +215,9 @@ function Lobby({
           <ScenarioIcon id={scenario.id} className="size-4 rounded-[4px] [&_svg]:size-2.5" /> {scenario.aiRole}
         </span>
         <h1 className="display text-gradient mt-5 text-[40px] sm:text-[52px]">{scenario.title}</h1>
-        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{scenario.description}</p>
+        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : scenario.description}</p>
 
-        <ul className="mt-8 grid max-w-lg gap-2">
+        {!resume && <ul className="mt-8 grid max-w-lg gap-2">
           {tips.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3.5 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] ring-1 ring-ink/10">
@@ -208,13 +229,14 @@ function Lobby({
               </span>
             </li>
           ))}
-        </ul>
+        </ul>}
 
         <div className="mt-8 flex flex-wrap items-center gap-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-md:-mx-4 md:max-lg:-mx-6 max-lg:border-t max-lg:border-ink/[0.06] max-lg:bg-background/80 max-md:px-4 md:max-lg:px-6 max-lg:py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-xl">
           <Button size="lg" onClick={onJoin} disabled={joining} className="btn-brand h-11 px-6 text-[14px]">
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
-            {joining ? "Connecting…" : error ? "Retry" : "Start the call"}
+            {joining ? "Connecting…" : resume ? "Resume call" : error ? "Retry" : "Start the call"}
           </Button>
+          {resume && <Button variant="outline" disabled={joining} onClick={onEnd}>End call</Button>}
           <p className="text-[12px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
           <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
         </div>
@@ -224,7 +246,7 @@ function Lobby({
       <div className="animate-rise order-1 flex flex-col items-center [animation-delay:120ms] lg:order-2">
         <VoiceOrb size={220} className="max-sm:scale-75" />
         <p className="mt-6 text-[13px] text-[var(--text-3)]">
-          <span className="text-foreground">{scenario.aiRole}</span> is ready when you are
+          <span className="text-foreground">{scenario.aiRole}</span> {resume ? "· Call interrupted" : "is ready when you are"}
         </p>
       </div>
     </div>
@@ -241,14 +263,14 @@ const stateLabel: Record<string, string> = {
   speaking: "Speaking",
 };
 
-function useElapsed(running: boolean) {
-  const [sec, setSec] = useState(0);
+function useElapsed(running: boolean, initial: number) {
+  const [sec, setSec] = useState(initial);
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => setSec((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [running]);
-  return sec;
+  return [sec, setSec] as const;
 }
 
 const clock = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
@@ -290,6 +312,7 @@ function useHint(sessionId: string, question: string | null, said: string, onSho
 const UPLOAD_TIMEOUT_MS = 15_000;
 
 function CallView({
+  history,
   onLost,
   sessionId,
   scenario,
@@ -300,6 +323,7 @@ function CallView({
   sessionId: string;
   scenario: Scenario;
   coding?: CodingSetup;
+  history: TranscriptSegment[];
   onLost: () => void;
   onEnd: (leave: () => Promise<void>) => Promise<void>;
   beforeLeaveRef: React.RefObject<(() => Promise<void>) | null>;
@@ -307,7 +331,17 @@ function CallView({
   const codingRef = useRef<CodingPanelHandle>(null);
   const room = useRoomContext();
   const { getToken } = useAuth();
-  const recorder = useCallRecorder(room);
+  const connection = useConnectionState();
+  const { state, audioTrack, agent } = useVoiceAssistant();
+  const live = connection === ConnectionState.Connected && !!agent;
+  const [elapsed, setElapsed] = useElapsed(live, Math.floor(history.at(-1)?.end ?? 0));
+  const recorder = useCallRecorder(room, setElapsed);
+  const [ending, setEnding] = useState(false);
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live) void sendCoachEvent(room, { type: "clock" });
+    if (!ending) return watchCallLoss(wasLive, live, onLost);
+  }, [ending, live, onLost, room]);
   useEffect(() => {
     beforeLeaveRef.current = async () => {
       const rec = await recorder.current?.stop();
@@ -321,25 +355,22 @@ function CallView({
       beforeLeaveRef.current = null;
     };
   }, [beforeLeaveRef, recorder, getToken, sessionId]);
-  const connection = useConnectionState();
-  const { state, audioTrack, agent } = useVoiceAssistant();
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const transcriptions = useTranscriptions();
-  const live = connection === ConnectionState.Connected && !!agent;
-  const elapsed = useElapsed(live);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [ending, setEnding] = useState(false);
 
   const lines = useMemo(
-    () =>
-      transcriptions
+    () => [
+      ...history.map((t, i) => ({ id: `saved-${i}`, you: t.speaker === "user", text: t.text })),
+      ...transcriptions
         .filter((t) => t.text.trim())
         .map((t) => ({
           id: t.streamInfo.id,
           you: t.participantInfo.identity === room.localParticipant.identity,
           text: t.text,
         })),
-    [transcriptions, room.localParticipant.identity],
+    ],
+    [history, transcriptions, room.localParticipant.identity],
   );
 
   const lastQuestionIdx = lines.findLastIndex((l) => !l.you);
@@ -356,12 +387,8 @@ function CallView({
   }, [lines.length, lastText]);
 
   // A coach departure can also be a network change. Confirm completion before leaving.
-  const hadCoach = useRef(false);
   useEffect(() => {
-    if (live) hadCoach.current = true;
-    if (agent || ending || connection !== ConnectionState.Connected) return;
-    const timeout = setTimeout(onLost, 20_000);
-    if (!hadCoach.current) return () => clearTimeout(timeout);
+    if (!wasLive.current || agent || ending || connection !== ConnectionState.Connected) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     async function check() {
@@ -375,8 +402,8 @@ function CallView({
       if (!cancelled) timer = setTimeout(check, 3000);
     }
     timer = setTimeout(check, 1500);
-    return () => { cancelled = true; clearTimeout(timer); clearTimeout(timeout); };
-  }, [agent, connection, ending, getToken, live, onLost, sessionId]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [agent, connection, ending, getToken, sessionId]);
 
   // A timed drill: the coach says goodbye, then tells us to hang up.
   const endRef = useRef<() => Promise<void>>(async () => {});
@@ -397,8 +424,10 @@ function CallView({
   async function end() {
     if (ending) return;
     setEnding(true);
+    void localParticipant.setMicrophoneEnabled(false).catch(() => undefined);
     await onEnd(async () => {
       await codingRef.current?.saveNow().catch(() => undefined);
+      await sendCoachEvent(room, { type: "end" });
       await room.disconnect();
     });
   }

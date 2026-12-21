@@ -22,12 +22,12 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
   const s = dashboardStats(sessions);
   const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
-  const counts = { all: sorted.length, completed: s.completed, unfinished: s.unfinished };
+  const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
   const rows = sorted.filter((x) => (show === "completed" ? x.status === "completed" : show === "unfinished" ? x.status !== "completed" : true));
 
   const tiles = [
-    { label: "Calls finished", value: s.completed, note: `${s.thisWeek} this week` },
-    { label: "Average score", value: s.avgScore ?? "—", note: "Across finished calls" },
+    { label: "Calls scored", value: s.completed, note: `${s.thisWeek} this week` },
+    { label: "Average score", value: s.avgScore ?? "—", note: "Across scored calls" },
     { label: "Best score", value: s.bestScore ?? "—", note: "Your personal best" },
     { label: "Speaking time", value: duration(s.speakingSec), note: "Time spent talking" },
   ];

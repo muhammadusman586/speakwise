@@ -26,8 +26,7 @@ class CallRecorder {
   private callZero: number | null = null;
   private off: (() => void)[] = [];
 
-  constructor(private readonly room: Room) {
-    if (typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") return;
+  constructor(private readonly room: Room, onClock: (seconds: number) => void) {
     const onLocal = (pub: LocalTrackPublication) => {
       if (pub.source === Track.Source.Microphone && pub.track) this.attach(`local-${pub.trackSid}`, pub.track.mediaStreamTrack);
     };
@@ -47,7 +46,10 @@ class CallRecorder {
           .readAll()
           .then((raw) => {
             const { sinceStartMs } = JSON.parse(raw) as { sinceStartMs?: number };
-            if (typeof sinceStartMs === "number" && this.callZero === null) this.callZero = receivedAt - sinceStartMs;
+            if (typeof sinceStartMs === "number" && this.callZero === null) {
+              this.callZero = receivedAt - sinceStartMs;
+              onClock(Math.floor(sinceStartMs / 1000));
+            }
           })
           .catch(() => undefined);
       });
@@ -58,6 +60,7 @@ class CallRecorder {
   }
 
   private attach(key: string, track: MediaStreamTrack) {
+    if (typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") return;
     if (this.sources.has(key) || track.readyState === "ended") return;
     if (!this.ctx) {
       this.ctx = new AudioContext();
@@ -115,12 +118,12 @@ class CallRecorder {
 }
 
 /** Starts recording as soon as there is audio in the room; call `stop()` on the result when the call ends. */
-export function useCallRecorder(room: Room) {
+export function useCallRecorder(room: Room, onClock: (seconds: number) => void) {
   const ref = useRef<CallRecorder | null>(null);
   useEffect(() => {
-    const rec = new CallRecorder(room);
+    const rec = new CallRecorder(room, onClock);
     ref.current = rec;
     return () => rec.dispose();
-  }, [room]);
+  }, [room, onClock]);
   return ref;
 }

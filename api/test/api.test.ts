@@ -78,7 +78,7 @@ if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db), () => ne
 
 describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const store = makeStore();
-  const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles() });
+  const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings: new MemoryRecordingFiles() });
 
   it("only lets the owner delete a call and removes its audio, transcript and report", async () => {
     const dir = await mkdtemp(join(tmpdir(), "speakwise-delete-"));
@@ -180,6 +180,82 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     const res = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "nope" });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
+  });
+
+  it("rejoins the same learner and restores saved turns after repeated refreshes", async () => {
+    const { config } = await import("../src/config.js");
+    const original = { ...config };
+    Object.assign(config, { livekitEnabled: true, LIVEKIT_API_KEY: "fixture", LIVEKIT_API_SECRET: "x".repeat(32) });
+    try {
+      const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" });
+      const id = body.session.id;
+      const join = () => request(app).post(`/api/sessions/${id}/token`).set(AS).send({}).expect(200);
+      const first = (await join()).body;
+      const start = () => request(app).post(`/api/agent/sessions/${id}/start`).set("x-agent-key", "test-agent-key");
+      expect((await Promise.all([start(), start()])).map(r => r.status).sort()).toEqual([200, 409]);
+      const segments = [{ speaker: "agent", text: "Why?", start: 0, end: 2 }, { speaker: "user", text: "To save time.", start: 4, end: 7 }];
+      await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({ segments }).expect(202);
+      const claims = (token: string) => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString());
+      expect(claims(first.token).roomConfig.departureTimeout).toBe(120);
+      for (let n = 0; n < 2; n++) {
+        const resumed = (await join()).body;
+        expect(resumed.roomName).toBe(first.roomName);
+        expect(claims(resumed.token).sub).toBe(claims(first.token).sub);
+        expect(claims(resumed.token).roomConfig).toBeUndefined();
+        expect(resumed.transcript).toEqual(segments);
+      }
+      await request(app).post(`/api/sessions/${id}/token`).set({ "x-test-user": "bob" }).expect(404);
+      const end = `/api/sessions/${id}/end`;
+      await request(app).post(end).set({ "x-test-user": "bob" }).expect(404);
+      await request(app).post(end).set(AS).expect(200);
+      await request(app).post(`/api/sessions/${id}/transcript`).set("x-agent-key", "test-agent-key").send({
+        segments: [{ speaker: "user", text: "My last answer.", start: 9, end: 12 }],
+      }).expect(202);
+      await request(app).post(`/api/sessions/${id}/token`).set(AS).expect(409);
+      await start().expect(409);
+      const finish = () => request(app).post(`/api/sessions/${id}/complete`).set(AS).expect(200);
+      const report = (await finish()).body.report;
+      await request(app).post(end).set(AS).expect(200);
+      expect((await finish()).body.report).toEqual(report);
+      expect(report.metrics.totalWords).toBe(6);
+      await request(app).put(`/api/sessions/${id}/recording?offsetSec=-75&durationSec=20`).set(AS)
+        .set("content-type", "audio/webm").send(Buffer.from("resumed")).expect(201);
+      expect((await store.get(id))?.transcriptSegments).toBe(3);
+      await request(app).post(`/api/sessions/${id}/token`).set(AS).expect(409);
+    } finally {
+      Object.assign(config, original);
+    }
+  });
+
+  it("does not discard the final learner turn when completing a silent call", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" }).expect(201);
+    const id = body.session.id;
+    await store.endCall(id);
+    const before = await store.getTranscript(id);
+    await store.appendTranscript(id, [{ speaker: "user", text: "Final answer", start: 0, end: 1 }]);
+    expect(await store.complete(id, null, before.length)).toBe(false);
+    const result = await request(app).post(`/api/sessions/${id}/complete`).set(AS).expect(200);
+    expect(result.body.report.metrics.totalWords).toBe(2);
+  });
+
+  it.each(["owner", "agent"])("completes a silent call without a report when ended by the %s", async (actor) => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" }).expect(201);
+    const id = body.session.id;
+    const base = `/api/sessions/${id}`;
+    const agent = { "x-agent-key": "test-agent-key" };
+    const headers = actor === "agent" ? agent : AS;
+    await request(app).post(`/api/agent/sessions/${id}/start`).set(agent).expect(200);
+    if (actor === "agent") {
+      await request(app).post(`${base}/transcript`).set(agent).send({ segments: [
+        { speaker: "agent", text: "Hello", start: 0, end: 1 },
+        { speaker: "user", text: "   ", start: 2, end: 3 },
+      ] }).expect(202);
+    }
+    await request(app).post(`${base}/end`).set(headers).expect(200);
+    await request(app).post(`${base}/complete`).set(headers).expect(200, { report: null });
+    expect(await store.get(id)).toMatchObject({ status: "completed", completedAt: expect.any(String), report: null });
+    await request(app).post(`${base}/complete`).set(AS).expect(200, { report: null });
+    await request(app).post(`${base}/token`).set(AS).expect(409);
   });
 
   it("runs a full session: create, transcript, complete, report", async () => {

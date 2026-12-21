@@ -19,7 +19,7 @@ export const sessions = pgTable(
     /** What a daily drill works on, taken from the learner's latest report. */
     focus: text("focus"),
     code: jsonb("code").$type<CodeSnapshot>(),
-    status: text("status", { enum: ["created", "in_progress", "completed"] }).notNull().default("created"),
+    status: text("status", { enum: ["created", "in_progress", "ending", "completed"] }).notNull().default("created"),
     roomName: text("room_name").notNull(),
     transcriptCount: integer("transcript_count").notNull().default(0),
     report: jsonb("report").$type<Report>(),
