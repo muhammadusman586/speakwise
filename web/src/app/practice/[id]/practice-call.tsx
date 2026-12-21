@@ -191,7 +191,6 @@ function Lobby({
           ))}
         </ul>
 
-        {/* On phones the start button stays pinned to the bottom so it is visible without scrolling. */}
         <div className="mt-8 flex flex-wrap items-center gap-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-md:-mx-4 md:max-lg:-mx-6 max-lg:border-t max-lg:border-ink/[0.06] max-lg:bg-background/80 max-md:px-4 md:max-lg:px-6 max-lg:py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-xl">
           <Button size="lg" onClick={onJoin} disabled={joining} className="btn-brand h-11 px-6 text-[14px]">
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
