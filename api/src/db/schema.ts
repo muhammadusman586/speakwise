@@ -43,7 +43,11 @@ export const transcriptSegments = pgTable(
     endSec: real("end_sec").notNull(),
     words: jsonb("words").$type<Word[]>(),
   },
-  (t) => [index("transcript_segments_session_idx").on(t.sessionId, t.id)],
+  (t) => [
+    index("transcript_segments_session_idx").on(t.sessionId, t.id),
+    index("transcript_learner_speech_idx").on(t.sessionId)
+      .where(sql`${t.speaker} = 'user' and ${t.text} ~ '[^[:space:]]'`),
+  ],
 );
 
 export const userProfiles = pgTable("user_profiles", {

@@ -1,0 +1,1 @@
+CREATE INDEX "transcript_learner_speech_idx" ON "transcript_segments" USING btree ("session_id") WHERE "transcript_segments"."speaker" = 'user' and "transcript_segments"."text" ~ '[^[:space:]]';

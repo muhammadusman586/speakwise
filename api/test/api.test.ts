@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { sql } from "drizzle-orm";
 import { createApp } from "../src/app.js";
@@ -142,6 +142,38 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(4);
     expect(res.body.scenarios.find((s: { id: string }) => s.id === "placement").kind).toBe("placement");
     expect(res.body.scenarios[0].agentPrompt).toBeUndefined();
+  });
+
+  it("hides calls without speech or a report after 24 hours", async () => {
+    const owner = { "x-test-user": "history" };
+    const create = async () => (await request(app).post("/api/sessions").set(owner)
+      .send({ scenarioId: "viva" }).expect(201)).body.session.id as string;
+    const list = async () => (await request(app).get("/api/sessions").set(owner).expect(200))
+      .body.sessions.map((s: { id: string }) => s.id);
+    const empty = await create();
+    const silent = await create();
+    const spoken = await create();
+    const done = await create();
+    for (const id of [silent, spoken, done]) {
+      await request(app).post(`/api/sessions/${id}/transcript`).set(owner).send({ segments: [
+        { speaker: "agent", text: "Hello", start: 0, end: 1 },
+        { speaker: "user", text: id === silent ? "  " : "Hello there", start: 2, end: 4 },
+      ] }).expect(202);
+    }
+
+    await request(app).post(`/api/sessions/${done}/complete`).set(owner).expect(200);
+    expect(await list()).toHaveLength(4);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 23 * 3600_000);
+    try {
+      expect(await list()).toHaveLength(4);
+      clock.mockReturnValue(now + 25 * 3600_000);
+      expect((await list()).sort()).toEqual([spoken, done].sort());
+      await request(app).get(`/api/sessions/${empty}`).set(owner).expect(200);
+      expect(await store.getTranscript(spoken)).toHaveLength(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("validates session input", async () => {
