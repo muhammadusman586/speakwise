@@ -178,3 +178,47 @@ export async function api<T>(path: string, opts: { token?: string | null; method
   }
   return res.json() as Promise<T>;
 }
+
+export interface RecordingInfo {
+  mime: string;
+  bytes: number;
+  /** Where call time 0 falls in the audio, in seconds. */
+  offsetSec: number;
+  durationSec: number;
+  savedAt: string;
+}
+
+export type MarkerKind = "filler" | "hedge" | "pause" | "slow-start" | "fast" | "grammar" | "strong";
+
+export interface ReplayMarker {
+  kind: MarkerKind;
+  at: number;
+  end?: number;
+  label: string;
+  detail?: string;
+}
+
+export interface Replay {
+  recording: RecordingInfo | null;
+  durationSec: number;
+  segments: TranscriptSegment[];
+  markers: ReplayMarker[];
+}
+
+/** Uploads or downloads raw bytes (call recordings). */
+export async function apiBlob(path: string, opts: { token?: string | null; method?: "GET" | "PUT"; body?: Blob } = {}): Promise<Blob> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? "GET",
+    headers: {
+      ...(opts.body ? { "content-type": opts.body.type } : {}),
+      ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+    },
+    body: opts.body,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
+  }
+  return res.blob();
+}

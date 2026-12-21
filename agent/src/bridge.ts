@@ -14,3 +14,5 @@ export const RPC_RUN_TESTS = "speakwise.runTests";
 export const RPC_SUGGEST_LINE = "speakwise.suggestLine";
 /** Coach → browser RPC (code mentor) that opens another practice problem. */
 export const RPC_OPEN_PROBLEM = "speakwise.openProblem";
+/** Coach → browser: how long ago call time 0 was, so the browser can line its recording up with the transcript. */
+export const TOPIC_CLOCK = "speakwise.clock";

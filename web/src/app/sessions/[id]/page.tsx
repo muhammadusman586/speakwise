@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { ReportPending } from "./report-pending";
+import { CallReplay } from "@/components/learn/call-replay";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export default async function SessionReportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -249,6 +250,7 @@ function ReportView({
 
       {placement && <PlacementResult language={report.language} />}
       {report.technical && <SolutionCard result={report.technical} />}
+      <CallReplay key={lang?.status ?? "none"} sessionId={sessionId} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <Card className="gap-5 p-6">

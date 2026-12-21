@@ -5,13 +5,13 @@ export const TARGET_WPM: [number, number] = [120, 160];
 const UNCLEAR_CONFIDENCE = 0.6;
 
 /** Phrases counted as fillers. "like" is handled separately because it is often a real verb. */
-const FILLER_PHRASES = ["um", "umm", "uh", "uhh", "uhm", "erm", "hmm", "ah", "basically", "literally", "you know", "i mean", "so yeah"];
-const HEDGE_PHRASES = ["i think", "maybe", "probably", "i guess", "kind of", "sort of", "i'm not sure", "i am not sure"];
+export const FILLER_PHRASES = ["um", "umm", "uh", "uhh", "uhm", "erm", "hmm", "ah", "basically", "literally", "you know", "i mean", "so yeah"];
+export const HEDGE_PHRASES = ["i think", "maybe", "probably", "i guess", "kind of", "sort of", "i'm not sure", "i am not sure"];
 
 const clamp = (n: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, n));
 const round = (n: number, dp = 1) => Math.round(n * 10 ** dp) / 10 ** dp;
 
-function normalise(text: string) {
+export function normalise(text: string) {
   return text.toLowerCase().replace(/[’‘]/g, "'");
 }
 

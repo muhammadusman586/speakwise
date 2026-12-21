@@ -5,9 +5,9 @@ import { config } from "./config.js";
 import { speakwiseApi } from "./api.js";
 import { TranscriptUploader, WordBuffer, attachWords, toSegment, type RawWord } from "./transcript.js";
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
-import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
+import { ParticipantKind, RoomEvent, type TextStreamReader } from "@livekit/rtc-node";
 
-import { RPC_SHOW_HINT, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
+import { RPC_SHOW_HINT, TOPIC_CLOCK, TOPIC_EDITOR, TOPIC_EVENT } from "./bridge.js";
 import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, type TestRun } from "./editor.js";
 import { codingTools } from "./coding-tools.js";
 import { runMentor } from "./mentor/session.js";
@@ -232,6 +232,14 @@ export default defineAgent({
 
     await session.start({ agent: coach, room: ctx.room });
     await ctx.connect();
+
+    // Tell the browser where call time 0 is, so its recording lines up with the transcript.
+    const sendClock = () =>
+      ctx.room.localParticipant
+        ?.sendText(JSON.stringify({ sinceStartMs: Date.now() - callStartMs }), { topic: TOPIC_CLOCK })
+        .catch((err: unknown) => logger.info({ err }, "could not send the call clock"));
+    void sendClock();
+    ctx.room.on(RoomEvent.ParticipantConnected, () => void sendClock());
 
     session.say(brief.openingLine);
   },

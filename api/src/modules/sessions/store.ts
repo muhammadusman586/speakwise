@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, lt, ne, sql } from "drizzle-orm";
-import type { CodeSnapshot, Report, TranscriptSegment } from "../analysis/types.js";
+import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
 import type { Db } from "../../db/client.js";
@@ -25,6 +25,7 @@ export interface Session {
   completedAt: string | null;
   transcriptSegments: number;
   report: Report | null;
+  recording: RecordingInfo | null;
 }
 
 export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null };
@@ -40,6 +41,7 @@ export interface SessionStore {
   useHint(id: string, max: number): Promise<number | undefined>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
+  saveRecording(id: string, info: RecordingInfo): Promise<void>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,6 +66,7 @@ export class PostgresSessionStore implements SessionStore {
       completedAt: row.completedAt?.toISOString() ?? null,
       transcriptSegments: row.transcriptCount,
       report: row.report ?? null,
+      recording: row.recording ?? null,
     };
   }
 
@@ -147,6 +150,10 @@ export class PostgresSessionStore implements SessionStore {
       .returning({ id: sessions.id });
     return rows.length > 0;
   }
+
+  async saveRecording(id: string, info: RecordingInfo) {
+    await this.db.update(sessions).set({ recording: info }).where(eq(sessions.id, id));
+  }
 }
 
 export class InMemorySessionStore implements SessionStore {
@@ -167,6 +174,7 @@ export class InMemorySessionStore implements SessionStore {
       transcriptSegments: 0,
       hintsUsed: 0,
       report: null,
+      recording: null,
     };
     this.sessions.set(id, session);
     this.transcripts.set(id, []);
@@ -222,5 +230,10 @@ export class InMemorySessionStore implements SessionStore {
     if (!s || s.status === "completed") return false;
     s.code = code;
     return true;
+  }
+
+  async saveRecording(id: string, info: RecordingInfo) {
+    const s = this.sessions.get(id);
+    if (s) s.recording = info;
   }
 }

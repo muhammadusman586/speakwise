@@ -14,6 +14,7 @@ const schema = z.object({
   DATABASE_URL: z.string().optional().default(""),
   COACH_LLM_MODEL: z.string().default("openai/gpt-4.1"),
   HINT_LLM_MODEL: z.string().default("openai/gpt-4.1-mini"),
+  RECORDINGS_DIR: z.string().default("data/recordings"),
 });
 
 const parsed = schema.safeParse(process.env);

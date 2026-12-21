@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { Router, type Response } from "express";
+import express, { Router, type Response } from "express";
+import { z } from "zod";
+import type { RecordingFiles } from "../recordings/files.js";
+import { buildMarkers } from "../analysis/replay.js";
 import { appendTranscriptBody, codeBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
 import { getProblem, pickProblem, toPublicProblem } from "../problems/data.js";
 import type { SessionStore } from "./store.js";
@@ -24,16 +27,23 @@ const userIdOf = (res: Response) => (callerOf(res) as Extract<Caller, { kind: "u
 /** "I'm stuck" hints allowed per call, so one call can't run up model costs. */
 export const MAX_HINTS_PER_SESSION = 10;
 
+const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
+const MAX_RECORDING_MB = 40;
+const recordingQuery = z.object({
+  offsetSec: z.coerce.number().min(-30).max(600).default(0),
+  durationSec: z.coerce.number().min(0).max(4 * 3600),
+});
+
 /** A pending analysis older than this is treated as lost (e.g. the API restarted) and may be retried. */
 const STALE_ANALYSIS_MS = 3 * 60_000;
 
 export function sessionsRouter(
   store: SessionStore,
   auth: AuthProvider,
-  deps: { coach: LanguageCoach | null; hints: HintCoach | null; jobs: BackgroundJobs; profiles: ProfileStore },
+  deps: { coach: LanguageCoach | null; hints: HintCoach | null; jobs: BackgroundJobs; profiles: ProfileStore; recordings: RecordingFiles },
 ) {
   const router = Router();
-  const { coach, hints, jobs, profiles } = deps;
+  const { coach, hints, jobs, profiles, recordings } = deps;
 
   const startLanguageAnalysis = async (sessionId: string, report: Report): Promise<Report> => {
     if (!coach) return report;
@@ -214,6 +224,43 @@ export function sessionsRouter(
       return;
     }
     res.status(202).json({ report: await startLanguageAnalysis(session.id, session.report) });
+  });
+
+  router.put(
+    "/:id/recording",
+    user,
+    express.raw({ type: "audio/*", limit: `${MAX_RECORDING_MB}mb` }),
+    async (req, res) => {
+      const session = await load(req.params.id as string, res);
+      const mime = String(req.header("content-type") ?? "").split(";")[0]!.trim();
+      if (!RECORDING_TYPES.includes(mime) || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+        throw new HttpError(415, "bad_recording", "Send the call audio as audio/webm, audio/mp4 or audio/ogg");
+      }
+      const { offsetSec, durationSec } = recordingQuery.parse(req.query);
+      await recordings.save(session.id, req.body);
+      const info = { mime, bytes: req.body.length, offsetSec, durationSec, savedAt: new Date().toISOString() };
+      await store.saveRecording(session.id, info);
+      res.status(201).json({ recording: info });
+    },
+  );
+
+  router.get("/:id/recording", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    const data = session.recording ? await recordings.read(session.id) : null;
+    if (!session.recording || !data) throw notFound("Recording");
+    res.set("Cache-Control", "private, max-age=3600").type(session.recording.mime).send(data);
+  });
+
+  router.get("/:id/replay", user, async (req, res) => {
+    const session = await load(req.params.id as string, res);
+    const transcript = await store.getTranscript(session.id);
+    const end = transcript.reduce((n, s) => Math.max(n, s.end), 0);
+    res.json({
+      recording: session.recording,
+      durationSec: Math.max(end, session.recording ? session.recording.durationSec - session.recording.offsetSec : 0),
+      segments: transcript.map(({ speaker, text, start, end }) => ({ speaker, text, start, end })),
+      markers: buildMarkers(transcript, session.report),
+    });
   });
 
   router.get("/:id/report", user, async (req, res) => {

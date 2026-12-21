@@ -11,6 +11,7 @@ import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
 import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
+import { MemoryRecordingFiles } from "../src/modules/recordings/files.js";
 
 const makeApp = (deps: Parameters<typeof createApp>[0] = {}) => createApp({ hints: null, coach: null, ...deps });
 
@@ -449,6 +450,63 @@ describe("code mentor", () => {
   it("needs sign-in for a call", async () => {
     const app = makeApp({ auth: fakeAuth });
     expect((await request(app).post("/api/mentor/token").send({})).status).toBe(401);
+  });
+});
+
+describe("call replay", () => {
+  const app = makeApp({ auth: fakeAuth, recordings: new MemoryRecordingFiles() });
+  const audio = Buffer.from("fake-webm-bytes");
+
+  async function finishedCall() {
+    const created = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
+    const id = created.body.session.id as string;
+    await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({
+      segments: [
+        { speaker: "agent", text: "Tell me about yourself.", start: 0, end: 2 },
+        { speaker: "user", text: "Um, I am a frontend developer.", start: 5, end: 8 },
+      ],
+    });
+    await request(app).post(`/api/sessions/${id}/complete`).set(AS);
+    return id;
+  }
+
+  it("saves and serves the recording to its owner only", async () => {
+    const id = await finishedCall();
+    expect((await request(app).get(`/api/sessions/${id}/recording`).set(AS)).status).toBe(404);
+
+    const put = await request(app).put(`/api/sessions/${id}/recording?offsetSec=1.5&durationSec=20`).set(AS).set("content-type", "audio/webm;codecs=opus").send(audio);
+    expect(put.status).toBe(201);
+    expect(put.body.recording).toMatchObject({ mime: "audio/webm", bytes: audio.length, offsetSec: 1.5, durationSec: 20 });
+
+    const got = await request(app).get(`/api/sessions/${id}/recording`).set(AS).buffer(true).parse((res, cb) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(got.status).toBe(200);
+    expect(got.headers["content-type"]).toContain("audio/webm");
+    expect(Buffer.compare(got.body as Buffer, audio)).toBe(0);
+
+    const bob = { "x-test-user": "user_bob" };
+    expect((await request(app).get(`/api/sessions/${id}/recording`).set(bob)).status).toBe(404);
+    expect((await request(app).put(`/api/sessions/${id}/recording?durationSec=1`).set(bob).set("content-type", "audio/webm").send(audio)).status).toBe(404);
+  });
+
+  it("rejects audio it can't play and needs a duration", async () => {
+    const id = await finishedCall();
+    expect((await request(app).put(`/api/sessions/${id}/recording?durationSec=5`).set(AS).set("content-type", "audio/wav").send(audio)).status).toBe(415);
+    expect((await request(app).put(`/api/sessions/${id}/recording`).set(AS).set("content-type", "audio/webm").send(audio)).status).toBe(400);
+  });
+
+  it("returns the timeline with markers", async () => {
+    const id = await finishedCall();
+    const res = await request(app).get(`/api/sessions/${id}/replay`).set(AS);
+    expect(res.status).toBe(200);
+    expect(res.body.recording).toBeNull();
+    expect(res.body.durationSec).toBe(8);
+    expect(res.body.segments).toHaveLength(2);
+    const kinds = res.body.markers.map((m: { kind: string }) => m.kind);
+    expect(kinds).toEqual(expect.arrayContaining(["slow-start", "filler"]));
   });
 });
 

@@ -21,11 +21,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
-import { api, type CodeSnapshot, type Hint, type Problem, type Scenario } from "@/lib/api";
+import { api, apiBlob, type CodeSnapshot, type Hint, type Problem, type Scenario } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { sendCoachEvent, useCoachHintRequests } from "./coach-bridge";
 import { CodingPanel, type CodingPanelHandle } from "./coding-panel";
+import { useCallRecorder } from "./call-recorder";
 
 export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 
@@ -38,6 +39,8 @@ export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sess
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ended = useRef(false);
+  /** Saves the call recording; set by the call view. */
+  const beforeLeave = useRef<(() => Promise<void>) | null>(null);
 
   async function join() {
     setJoining(true);
@@ -55,9 +58,10 @@ export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sess
     }
   }
 
-  const finish = useCallback(() => {
+  const finish = useCallback(async () => {
     if (ended.current) return;
     ended.current = true;
+    await beforeLeave.current?.().catch(() => undefined);
     router.push(`/sessions/${sessionId}`);
   }, [router, sessionId]);
 
@@ -96,11 +100,11 @@ export function PracticeCall({ sessionId, scenario, targetRole, coding }: { sess
             connect
             audio
             video={false}
-            onDisconnected={finish}
+            onDisconnected={() => void finish()}
             onError={(e) => setError(e.message)}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <CallView sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} />
+            <CallView sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
             <RoomAudioRenderer />
             <StartAudio label="Tap to turn on sound" className={cn(buttonVariants({ size: "lg" }), "btn-brand fixed bottom-8 left-1/2 z-50 -translate-x-1/2")} />
             {error && <p className="mt-4 text-center text-sm text-[#eb5757]">{error}</p>}
@@ -227,9 +231,39 @@ function useHint(sessionId: string, question: string | null, said: string, onSho
   return { current: state && state.question === question ? state : null, loading, error, ask, dismiss: () => setState(null) };
 }
 
-function CallView({ sessionId, scenario, coding, onEnd }: { sessionId: string; scenario: Scenario; coding?: CodingSetup; onEnd: () => void }) {
+/** Longest we hold the learner on the call page while the recording uploads. */
+const UPLOAD_TIMEOUT_MS = 15_000;
+
+function CallView({
+  sessionId,
+  scenario,
+  coding,
+  onEnd,
+  beforeLeaveRef,
+}: {
+  sessionId: string;
+  scenario: Scenario;
+  coding?: CodingSetup;
+  onEnd: () => Promise<void>;
+  beforeLeaveRef: React.RefObject<(() => Promise<void>) | null>;
+}) {
   const codingRef = useRef<CodingPanelHandle>(null);
   const room = useRoomContext();
+  const { getToken } = useAuth();
+  const recorder = useCallRecorder(room);
+  useEffect(() => {
+    beforeLeaveRef.current = async () => {
+      const rec = await recorder.current?.stop();
+      if (!rec) return;
+      const upload = getToken().then((token) =>
+        apiBlob(`/api/sessions/${sessionId}/recording?offsetSec=${rec.offsetSec}&durationSec=${rec.durationSec}`, { method: "PUT", token, body: rec.blob }),
+      );
+      await Promise.race([upload, new Promise((r) => setTimeout(r, UPLOAD_TIMEOUT_MS))]);
+    };
+    return () => {
+      beforeLeaveRef.current = null;
+    };
+  }, [beforeLeaveRef, recorder, getToken, sessionId]);
   const connection = useConnectionState();
   const { state, audioTrack, agent } = useVoiceAssistant();
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
@@ -268,7 +302,7 @@ function CallView({ sessionId, scenario, coding, onEnd }: { sessionId: string; s
     setEnding(true);
     await codingRef.current?.saveNow();
     await room.disconnect();
-    onEnd();
+    await onEnd();
   }
 
   const label = agent ? stateLabel[state] ?? state : stateLabel.disconnected;

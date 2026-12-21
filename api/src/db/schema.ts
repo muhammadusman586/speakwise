@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigserial, index, integer, jsonb, pgTable, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import type { CodeSnapshot, Report, Word } from "../modules/analysis/types.js";
+import type { CodeSnapshot, RecordingInfo, Report, Word } from "../modules/analysis/types.js";
 import type { EnglishLevel, ExplainLanguage } from "../modules/profile/levels.js";
 
 export const sessions = pgTable(
@@ -19,6 +19,7 @@ export const sessions = pgTable(
     roomName: text("room_name").notNull(),
     transcriptCount: integer("transcript_count").notNull().default(0),
     report: jsonb("report").$type<Report>(),
+    recording: jsonb("recording").$type<RecordingInfo>(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true, mode: "date" }),
   },

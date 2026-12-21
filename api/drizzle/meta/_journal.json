@@ -22,6 +22,13 @@
       "when": 1797512594662,
       "tag": "0002_white_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797857695001,
+      "tag": "0003_previous_crystal",
+      "breakpoints": true
     }
   ]
 }

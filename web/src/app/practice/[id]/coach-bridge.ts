@@ -70,3 +70,6 @@ export function useCoachEditorRequests(
 export const RPC_SUGGEST_LINE = "speakwise.suggestLine";
 /** Coach → browser (code mentor): open another problem. */
 export const RPC_OPEN_PROBLEM = "speakwise.openProblem";
+
+/** Coach → browser: `{ sinceStartMs }`, how long ago call time 0 was. Lines the recording up with the transcript. */
+export const TOPIC_CLOCK = "speakwise.clock";

@@ -80,6 +80,15 @@ export type LanguageFeedback =
   | { status: "skipped"; reason: string }
   | ({ status: "ready"; generatedAt: string } & LanguageAnalysis);
 
+/** The call recording saved by the learner's browser. `offsetSec` is where call time 0 falls in the audio. */
+export interface RecordingInfo {
+  mime: string;
+  bytes: number;
+  offsetSec: number;
+  durationSec: number;
+  savedAt: string;
+}
+
 /** The learner's code at the end of a technical interview. */
 export interface CodeSnapshot {
   code: string;
