@@ -23,6 +23,7 @@ import { InMemoryNotebookStore, type NotebookStore } from "./modules/notebook/st
 import { mentorRouter } from "./modules/mentor/routes.js";
 import { InMemoryMentorStore, type MentorStore } from "./modules/mentor/store.js";
 import { DiskRecordingFiles, type RecordingFiles } from "./modules/recordings/files.js";
+import { BucketRecordingFiles } from "./modules/recordings/bucket.js";
 
 export function defaultCoach(): LanguageCoach | null {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return null;
@@ -37,6 +38,9 @@ export function defaultHints(): HintCoach | null {
     new LiveKitInferenceLlm({ apiKey: config.LIVEKIT_API_KEY, apiSecret: config.LIVEKIT_API_SECRET, model: config.HINT_LLM_MODEL }),
   );
 }
+
+const defaultRecordings = () =>
+  config.recordingsBucket ? new BucketRecordingFiles(config.recordingsBucket) : new DiskRecordingFiles(config.RECORDINGS_DIR);
 
 export function createApp(
   deps: {
@@ -59,7 +63,7 @@ export function createApp(
   const auth = deps.auth ?? clerkAuth();
   const coach = deps.coach === undefined ? defaultCoach() : deps.coach;
   const jobs = deps.jobs ?? new BackgroundJobs();
-  const recordings = deps.recordings ?? new DiskRecordingFiles(config.RECORDINGS_DIR);
+  const recordings = deps.recordings ?? defaultRecordings();
   const mentors = deps.mentors ?? new InMemoryMentorStore();
   const limits = { ...RATE_LIMITS, ...deps.limits };
   const app = express();
@@ -78,6 +82,7 @@ export function createApp(
       auth: config.CLERK_SECRET_KEY ? "configured" : "not_configured",
       voice: config.livekitEnabled ? "configured" : "not_configured",
       storage: store instanceof InMemorySessionStore ? "memory" : "postgres",
+      recordings: recordings instanceof BucketRecordingFiles ? "bucket" : "disk",
       languageCoach: coach ? "configured" : "not_configured",
     });
   });
