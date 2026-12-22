@@ -12,7 +12,7 @@ const statusLabel: Record<PracticeSession["status"], string> = {
   created: "Not started",
   in_progress: "Unfinished",
   ending: "Ended",
-  completed: "Completed",
+  completed: "Ended",
 };
 
 

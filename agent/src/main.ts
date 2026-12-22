@@ -267,6 +267,12 @@ export default defineAgent({
       if (p.kind === ParticipantKind.AGENT) return;
       rejoin.leave();
       turns.flush();
+      void speakwiseApi
+        .status(sessionId)
+        .then(({ status }) => {
+          if (status === "ending") rejoin.end();
+        })
+        .catch((err: unknown) => logger.warn({ err }, "could not check whether the learner hung up"));
     });
     ctx.room.on(RoomEvent.ParticipantConnected, (p) => {
       if (p.kind === ParticipantKind.AGENT) return;

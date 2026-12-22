@@ -39,3 +39,10 @@ test("no score change when the latest call has no earlier call of its type", () 
   ];
   assert.equal(dashboardStats(sessions).scoreChange, null);
 });
+
+test("a completed call without a report is unfinished, not scored", () => {
+  const silent = { id: "s", scenarioId: "viva", status: "completed", createdAt: "2026-01-01T10:00:00Z", completedAt: "2026-01-01T10:01:00Z", report: null };
+  const s = dashboardStats([silent, call("a", "viva", "2026-01-02T10:00:00Z", scores(80))]);
+  assert.equal(s.completed, 1);
+  assert.equal(s.unfinished, 1);
+});

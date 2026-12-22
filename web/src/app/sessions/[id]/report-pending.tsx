@@ -36,9 +36,9 @@ export function ReportPending({ sessionId }: { sessionId: string }) {
           return setFailed(e instanceof Error ? e.message : "Could not build the report");
         }
       }
-      setTimeout(tick, 2000);
+      setTimeout(tick, 1000);
     }
-    const t = setTimeout(tick, 1500);
+    const t = setTimeout(tick, 500);
     return () => {
       cancelled = true;
       clearTimeout(t);

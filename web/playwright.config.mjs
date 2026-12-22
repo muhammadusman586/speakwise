@@ -39,6 +39,8 @@ export default defineConfig({
           { name: "readable-phone", testMatch: "readable.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "mentor-desktop", testMatch: "mentor.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "mentor-phone", testMatch: "mentor.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
+          { name: "silent-desktop", testMatch: "silent-call.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
+          { name: "silent-phone", testMatch: "silent-call.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "not-found", testMatch: "not-found.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "focus-desktop", testMatch: "focus.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "focus-phone", testMatch: "focus.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
