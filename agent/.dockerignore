@@ -1,0 +1,15 @@
+node_modules
+dist
+test
+scripts
+coverage
+.env
+.env.*
+.git
+.gitignore
+.DS_Store
+*.log
+*.md
+Dockerfile
+.dockerignore
+vitest*.config.ts
