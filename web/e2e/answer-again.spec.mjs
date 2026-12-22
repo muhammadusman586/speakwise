@@ -62,7 +62,7 @@ test("one local recording plays back and is released on close", async ({ page })
   const audio = dialog.locator("audio");
   await expect(audio).toHaveAttribute("src", /^blob:/);
   await expect(dialog.getByText("Record answer")).toHaveCount(0);
-  expect(await page.evaluate(() => window.track.readyState)).toBe("ended");
+  await expect.poll(() => page.evaluate(() => window.track.readyState)).toBe("ended");
   await audio.evaluate(async el => {
     await el.play();
     if (el.paused) throw new Error("Retry playback did not start");
@@ -102,7 +102,7 @@ test("closing while permission is pending releases a late microphone stream", as
   await page.getByText("Back to fix").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.evaluate(() => window.allow());
-  expect(await page.evaluate(() => window.track.readyState)).toBe("ended");
+  await expect.poll(() => page.evaluate(() => window.track.readyState)).toBe("ended");
 });
 
 test("closing the retry during recording turns off the microphone", async ({ page }) => {
@@ -118,5 +118,5 @@ test("closing the retry during recording turns off the microphone", async ({ pag
   await expect(page.getByText("Recording…")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(await page.evaluate(() => window.track.readyState)).toBe("ended");
+  await expect.poll(() => page.evaluate(() => window.track.readyState)).toBe("ended");
 });

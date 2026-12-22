@@ -189,7 +189,7 @@ const story = [
   },
   {
     title: "Fix and retry",
-    text: "Re-answer your weakest question straight away and watch the score move.",
+    text: "Record your answer to the same question again and hear the difference.",
     visual: (
       <Canvas>
         <div className="flex flex-col gap-4">

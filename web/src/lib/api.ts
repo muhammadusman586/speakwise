@@ -209,7 +209,7 @@ export class ApiError extends Error {
   }
 }
 
-export const isNotFound = (e: unknown) => e instanceof ApiError && e.status === 404;
+export const isNotFound = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 400);
 
 export async function api<T>(path: string, opts: { token?: string | null; method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
