@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
@@ -49,6 +50,7 @@ export function createApp(
     mentors?: MentorStore;
     notebook?: NotebookStore;
     limits?: Partial<RateLimits>;
+    requestLogger?: Logger;
   } = {},
 ) {
   const store = deps.store ?? new InMemorySessionStore();
@@ -65,7 +67,7 @@ export function createApp(
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["Retry-After"] }));
-  app.use(pinoHttp({ logger }));
+  app.use(pinoHttp({ logger: deps.requestLogger ?? logger }));
   app.use(["/api/sessions/:id/transcript", "/api/sessions/:id/code"], express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "32kb" }));
   app.use(auth.middleware);
