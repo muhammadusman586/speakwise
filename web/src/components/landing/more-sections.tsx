@@ -79,6 +79,7 @@ export function Footer() {
             {links.map(({ href, label }) => (
               <Link key={href} href={href} className="text-foreground/80 hover:text-foreground">{label}</Link>
             ))}
+            <Link href="/privacy" className="text-foreground/80 hover:text-foreground">Privacy</Link>
           </nav>
         </div>
         <p className="px-2 pt-6 text-[13px] text-muted-foreground">© 2026 Speakwise. All rights reserved.</p>
