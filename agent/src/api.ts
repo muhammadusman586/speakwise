@@ -36,6 +36,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const speakwiseApi = {
   start: (id: string) => call(`/api/agent/sessions/${id}/start`, { method: "POST" }),
   end: (id: string) => call(`/api/sessions/${id}/end`, { method: "POST" }),
+  status: (id: string) => call<{ status: string }>(`/api/agent/sessions/${id}/status`),
   brief: (sessionId: string) => call<SessionBrief>(`/api/agent/sessions/${sessionId}`),
   appendTranscript: (sessionId: string, segments: Segment[], callStartMs: number) =>
     call(`/api/sessions/${sessionId}/transcript`, { method: "POST", body: JSON.stringify({ segments, callStartMs }) }),

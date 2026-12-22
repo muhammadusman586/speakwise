@@ -330,6 +330,23 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     await request(app).post(`${base}/token`).set(AS).expect(409);
   });
 
+  it("tells the agent the call status, including once it is ending", async () => {
+    const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "viva" }).expect(201);
+    const id = body.session.id;
+    const agent = { "x-agent-key": "test-agent-key" };
+    const status = `/api/agent/sessions/${id}/status`;
+    await request(app).get(status).set(AS).expect(401);
+    await request(app).get(status).set(agent).expect(200, { status: "created" });
+    await request(app).post(`/api/agent/sessions/${id}/start`).set(agent).expect(200);
+    await request(app).get(status).set(agent).expect(200, { status: "in_progress" });
+    await request(app).post(`/api/sessions/${id}/end`).set(AS).expect(200);
+    await request(app).get(status).set(agent).expect(200, { status: "ending" });
+    await request(app).post(`/api/sessions/${id}/transcript`).set(agent).send({ segments: [{ speaker: "user", text: "Late last sentence", start: 5, end: 7 }] }).expect(202);
+    await request(app).post(`/api/sessions/${id}/complete`).set(agent).expect(200);
+    await request(app).get(status).set(agent).expect(200, { status: "completed" });
+    await request(app).get(`/api/agent/sessions/00000000-0000-4000-8000-000000000000/status`).set(agent).expect(404);
+  });
+
   it("runs a full session: create, transcript, complete, report", async () => {
     const created = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview", targetRole: "Frontend Developer" });
     expect(created.status).toBe(201);

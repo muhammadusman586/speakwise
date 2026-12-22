@@ -38,6 +38,12 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
     res.json({ started: true });
   });
 
+  router.get("/sessions/:id/status", async (req, res) => {
+    const session = await store.get(sessionIdParam.parse(req.params.id));
+    if (!session) throw notFound("Session");
+    res.json({ status: session.status });
+  });
+
   router.get("/sessions/:id", async (req, res) => {
     const session = await store.get(sessionIdParam.parse(req.params.id));
     if (!session) throw notFound("Session");

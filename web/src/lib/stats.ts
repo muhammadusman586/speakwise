@@ -12,6 +12,8 @@ export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
   { key: "structure", label: "Structure", hint: "Clear, organised answers" },
 ];
 
+export const isScored = (s: PracticeSession): s is ScoredSession => s.status === "completed" && !!s.report;
+
 export type ScoredSession = PracticeSession & { report: Report };
 
 export function focusSkill(scores: Report["scores"]) {
@@ -25,7 +27,7 @@ const dayKey = (d: Date) => d.toLocaleDateString("en-CA");
 
 export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   const scored = sessions
-    .filter((s): s is ScoredSession => s.status === "completed" && !!s.report)
+    .filter(isScored)
     .sort((a, b) => +new Date(a.completedAt ?? a.createdAt) - +new Date(b.completedAt ?? b.createdAt));
 
   const overall = scored.map((s) => s.report.scores.overall);
@@ -82,7 +84,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   return {
     total: sessions.length,
     completed: scored.length,
-    unfinished: sessions.filter((s) => s.status !== "completed").length,
+    unfinished: sessions.length - scored.length,
     thisWeek,
     avgScore: overall.length ? Math.round(mean(overall)!) : null,
     bestScore: overall.length ? Math.max(...overall) : null,

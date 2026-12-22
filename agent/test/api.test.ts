@@ -13,3 +13,13 @@ it("uploads the call clock origin alongside relative speech offsets", async () =
     send.mockRestore();
   }
 });
+
+it("reads the call status from the agent endpoint", async () => {
+  const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ status: "ending" }));
+  try {
+    expect(await speakwiseApi.status("example")).toEqual({ status: "ending" });
+    expect(String(send.mock.calls[0]?.[0])).toBe("http://localhost/api/agent/sessions/example/status");
+  } finally {
+    send.mockRestore();
+  }
+});

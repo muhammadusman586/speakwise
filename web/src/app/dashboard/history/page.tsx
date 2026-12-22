@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { VoiceOrb } from "@/components/app/voice-orb";
-import { dashboardStats } from "@/lib/stats";
+import { dashboardStats, isScored } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
@@ -30,7 +30,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const s = dashboardStats(sessions);
   const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
-  const rows = sorted.filter((x) => (show === "completed" ? x.status === "completed" : show === "unfinished" ? x.status !== "completed" : true));
+  const rows = sorted.filter((x) => (show === "completed" ? isScored(x) : show === "unfinished" ? !isScored(x) : true));
 
   const types = [...new Set(sorted.filter((call) => call.status === "completed" && call.report).map((call) => call.scenarioId))];
   const series = types.map((id) => {

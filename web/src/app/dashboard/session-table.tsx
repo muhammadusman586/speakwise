@@ -11,7 +11,7 @@ const statusLabel: Record<PracticeSession["status"], string> = {
   created: "Not started",
   in_progress: "Unfinished",
   ending: "Ended",
-  completed: "Completed",
+  completed: "Ended",
 };
 
 const minutes = (sec: number) => (sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`);
