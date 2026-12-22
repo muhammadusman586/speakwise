@@ -15,7 +15,6 @@ import { runMentor } from "./mentor/session.js";
 import { RejoinWindow } from "./rejoin.js";
 import { questionToRepeat, slowSpeed, speak } from "./repeat.js";
 import { wrapUpAtSec, wrapUpInstructions } from "./drill.js";
-import { HangUp, TurnSignal, onLearnerLeft } from "./hangup.js";
 
 type SttOutput = stt.SpeechEvent | string;
 
@@ -26,7 +25,6 @@ class CoachAgent extends voice.Agent {
     private readonly liveContext: () => string | null = () => null,
     tools?: ReturnType<typeof codingTools>,
     chatCtx?: llm.ChatContext,
-    private readonly holdTurn: (message: llm.ChatMessage) => boolean = () => false,
   ) {
     super({ instructions, tools, chatCtx });
   }
@@ -34,8 +32,7 @@ class CoachAgent extends voice.Agent {
   /** Private notes for the next reply only (for example, a hint the learner just read), so history stays clean. */
   readonly pendingNotes: string[] = [];
 
-  override async onUserTurnCompleted(turnCtx: llm.ChatContext, newMessage: llm.ChatMessage) {
-    if (this.holdTurn(newMessage)) throw new voice.StopResponse();
+  override async onUserTurnCompleted(turnCtx: llm.ChatContext) {
     // Fresh each turn (for example the candidate's code), so the history stays small.
     const live = this.liveContext();
     if (live) turnCtx.addMessage({ role: "system", content: live });
@@ -123,19 +120,6 @@ export default defineAgent({
 
     await speakwiseApi.start(sessionId);
     const rejoin = new RejoinWindow(() => ctx.shutdown("practice ended"));
-    let joins = 0;
-    const lastTurn = new TurnSignal();
-    const hangUp = new HangUp({
-      commit: () => session.commitUserTurn(),
-      pending: () => userWords.hasWords || session.userState === "speaking",
-      turn: lastTurn,
-      flush: async () => {
-        turns.flush();
-        await uploader.flush();
-      },
-      joins: () => joins,
-      end: () => rejoin.end(),
-    });
     ctx.addShutdownCallback(async () => {
       rejoin.dispose();
       turns.flush();
@@ -174,13 +158,6 @@ export default defineAgent({
       () => editor?.contextBlock() ?? null,
       editor ? codingTools(editor, callBrowser) : undefined,
       chatCtx,
-      (message) => {
-        if (!hangUp.active) return false;
-        const segment = toSegment({ role: "user", text: message.textContent, createdAt: message.createdAt }, callStartMs);
-        if (segment) turns.push(segment, userWords.take());
-        lastTurn.notify();
-        return true;
-      },
     );
     const canHelp = brief.scenario.id !== "placement";
     // Reading a problem takes longer than answering a question, so wait longer before stepping in.
@@ -222,7 +199,7 @@ export default defineAgent({
       void (async () => {
         try {
           const event = JSON.parse(await reader.readAll()) as { type?: string; starter?: string; run?: TestRun };
-          if (event.type === "end") void hangUp.run();
+          if (event.type === "end") rejoin.end();
           else if (event.type === "clock") void sendClock();
           else if (event.type === "hint_shown" && event.starter) {
             silence.learnerAskedForHint();
@@ -238,7 +215,7 @@ export default defineAgent({
             editor.lastRun = event.run;
             idle?.activity();
             // Only runs the candidate started arrive here; the interviewer's own runs return through the tool.
-            if (session.userState !== "speaking" && !hangUp.active) session.generateReply({ instructions: testRunInstructions(event.run) });
+            if (session.userState !== "speaking") session.generateReply({ instructions: testRunInstructions(event.run) });
           }
         } catch (err) {
           logger.warn({ err }, "bad event from the browser");
@@ -258,7 +235,7 @@ export default defineAgent({
     }
 
     let nudging = false;
-    const canSpeakNow = () => !hangUp.active && !rejoin.away && !nudging && session.agentState === "listening" && session.userState !== "speaking";
+    const canSpeakNow = () => !rejoin.away && !nudging && session.agentState === "listening" && session.userState !== "speaking";
     const watcher = setInterval(() => {
       const idleSec = idle?.check(canSpeakNow()) ?? null;
       if (idleSec !== null) {
@@ -273,7 +250,7 @@ export default defineAgent({
       void showHintOnScreen()
         .then((starter) => {
           // They may have started talking while the hint loaded.
-          if (hangUp.active || rejoin.away || session.userState === "speaking") return;
+          if (rejoin.away || session.userState === "speaking") return;
           session.generateReply({ instructions: nudgeInstructions(silentSec, starter) });
         })
         .finally(() => (nudging = false));
@@ -290,15 +267,15 @@ export default defineAgent({
       if (p.kind === ParticipantKind.AGENT) return;
       rejoin.leave();
       turns.flush();
-      void onLearnerLeft({
-        status: async () => (await speakwiseApi.status(sessionId)).status,
-        joins: () => joins,
-        hangUp: () => hangUp.run(),
-      }).catch((err: unknown) => logger.warn({ err }, "could not finish the call after a hang-up"));
+      void speakwiseApi
+        .status(sessionId)
+        .then(({ status }) => {
+          if (status === "ending") rejoin.end();
+        })
+        .catch((err: unknown) => logger.warn({ err }, "could not check whether the learner hung up"));
     });
     ctx.room.on(RoomEvent.ParticipantConnected, (p) => {
       if (p.kind === ParticipantKind.AGENT) return;
-      joins++;
       rejoin.join();
       void sendClock();
     });

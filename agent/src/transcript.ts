@@ -26,9 +26,6 @@ export class WordBuffer {
   add(words: readonly RawWord[]) {
     this.words.push(...words.filter((w) => w.text?.trim()));
   }
-  get hasWords() {
-    return this.words.length > 0;
-  }
   take(): RawWord[] {
     const out = this.words;
     this.words = [];
