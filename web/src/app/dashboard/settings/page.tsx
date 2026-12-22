@@ -8,14 +8,14 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Level & language" />
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-8">
+      <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-6 p-4 md:p-8">
         <div>
           <p className="eyebrow">Settings</p>
           <h2 className="title mt-2 text-[30px]">Level &amp; language</h2>
           <p className="mt-1.5 text-[14px] text-[var(--text-3)]">The coach adapts how it speaks to your level, and explains mistakes in the language you choose.</p>
         </div>
         {error ? <LoadError /> : profile && <SettingsForm profile={profile} />}
-      </main>
+      </div>
     </>
   );
 }
