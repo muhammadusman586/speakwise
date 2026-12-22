@@ -76,6 +76,9 @@ test("text is readable and controls are easy to tap on a phone", async ({ page }
       }
     }
     expect(found).toEqual({});
+    await expect(page.getByRole("button", { name: "Start the call" })).toBeInViewport();
+    await expect(page.getByText("Use headphones")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   } finally {
     await user.remove();
   }

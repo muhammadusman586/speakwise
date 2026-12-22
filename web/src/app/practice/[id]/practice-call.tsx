@@ -36,6 +36,7 @@ type Conn = { serverUrl: string; token: string; transcript: TranscriptSegment[] 
 
 export function PracticeCall({
   goalLabel,
+  firstCall = false,
   resume,
   sessionId,
   scenario,
@@ -44,6 +45,7 @@ export function PracticeCall({
   coding,
 }: {
   goalLabel?: string;
+  firstCall?: boolean;
   resume: boolean;
   sessionId: string;
   scenario: Scenario;
@@ -145,7 +147,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby goalLabel={returning ? undefined : goalLabel} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -171,6 +173,7 @@ export function PracticeCall({
 
 function Lobby({
   goalLabel,
+  firstCall,
   resume,
   onEnd,
   scenario,
@@ -184,6 +187,7 @@ function Lobby({
   targetRole: string;
   focus: string | null;
   goalLabel?: string;
+  firstCall: boolean;
   resume: boolean;
   onEnd: () => void;
   joining: boolean;
@@ -216,15 +220,17 @@ function Lobby({
       ];
 
   return (
-    <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-10 py-6 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+    <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-6 py-6 max-lg:content-center lg:grid-cols-[1.05fr_1fr] lg:gap-16">
       <div className="animate-rise order-2 lg:order-1">
         <span className="chip">
           <ScenarioIcon id={scenario.id} className="size-4 rounded-[4px] [&_svg]:size-2.5" /> {scenario.aiRole}
         </span>
         <h1 className="display text-gradient mt-5 text-[40px] sm:text-[52px]">{goalLabel ?? scenario.title}</h1>
-        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : goalLabel ? scenario.openingLine : scenario.description}</p>
+        {goalLabel && <p className="mt-5 text-[13px] font-medium text-[var(--text-3)]">First question</p>}
+        <p className={cn("max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]", goalLabel ? "mt-1" : "mt-4")}>{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : goalLabel ? scenario.openingLine : scenario.description}</p>
 
-        {!goalLabel && !resume && <ul className="mt-8 grid max-w-lg gap-2">
+        {!goalLabel && !resume && !firstCall && <p className="mt-3 max-w-lg text-[13px] text-[var(--text-3)]"><span className="font-medium text-foreground">{tips[0].title}</span> · {tips[0].text}</p>}
+        {!goalLabel && !resume && firstCall && <ul className="mt-8 grid max-w-lg gap-2">
           {tips.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3.5 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] ring-1 ring-ink/10">
@@ -257,8 +263,9 @@ function Lobby({
       </div>
 
       <div className="animate-rise order-1 flex flex-col items-center [animation-delay:120ms] lg:order-2">
-        <VoiceOrb size={220} className="max-sm:scale-75" />
-        <p className="mt-6 text-[13px] text-[var(--text-3)]">
+        <VoiceOrb size={72} className="lg:hidden" />
+        <VoiceOrb size={220} className="max-lg:hidden" />
+        <p className="mt-2 lg:mt-6 text-[13px] text-[var(--text-3)]">
           <span className="text-foreground">{scenario.aiRole}</span> {resume ? "· Call interrupted" : "is ready when you are"}
         </p>
       </div>
