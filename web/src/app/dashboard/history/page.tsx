@@ -6,6 +6,7 @@ import { dashboardStats } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
+import { Progress } from "../score-chart";
 import { SessionTable } from "../session-table";
 import { StartButton } from "../start-button";
 
@@ -15,8 +16,6 @@ const filters = [
   { id: "unfinished", label: "Unfinished" },
 ] as const;
 
-const duration = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`);
-
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show = "all" } = await searchParams;
   const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
@@ -24,7 +23,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     return (
       <>
         <PageHeader title="History" />
-        <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-4 md:p-8"><LoadError /></div>
+        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col p-4 md:p-8"><LoadError /></div>
       </>
     );
   }
@@ -33,32 +32,17 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
   const rows = sorted.filter((x) => (show === "completed" ? x.status === "completed" : show === "unfinished" ? x.status !== "completed" : true));
 
-  const tiles = [
-    { label: "Calls scored", value: s.completed, note: `${s.thisWeek} this week` },
-    { label: "Average score", value: s.avgScore ?? "—", note: "Across scored calls" },
-    { label: "Best score", value: s.bestScore ?? "—", note: "Your personal best" },
-    { label: "Speaking time", value: duration(s.speakingSec), note: "Time spent talking" },
-  ];
+  const types = [...new Set(sorted.filter((call) => call.status === "completed" && call.report).map((call) => call.scenarioId))];
+  const series = types.map((id) => {
+    const { trend, scoreChange } = dashboardStats(sessions.filter((call) => call.scenarioId === id));
+    return { id, title: scenarios.find((scenario) => scenario.id === id)?.title ?? id, trend, scoreChange };
+  });
 
   return (
     <>
-      <PageHeader title="History" />
-      <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-6 p-4 md:p-8">
-        <div>
-          <p className="eyebrow">Your calls</p>
-          <h2 className="title mt-2 text-[30px]">History</h2>
-          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Calls without learner speech or a report are hidden after 24 hours.</p>
-        </div>
-
-        <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4">
-          {tiles.map((t, i) => (
-            <div key={t.label} className={cn("p-5", i % 2 === 1 && "border-l border-ink/[0.06]", i >= 2 && "border-t border-ink/[0.06] lg:border-t-0", i === 2 && "lg:border-l")}>
-              <p className="text-[12px] text-[var(--text-3)]">{t.label}</p>
-              <p className="mt-2 text-[28px] leading-none font-semibold tracking-[-0.035em] tabular-nums">{t.value}</p>
-              <p className="mt-2 text-[11.5px] text-[var(--text-4)]">{t.note}</p>
-            </div>
-          ))}
-        </Card>
+      <PageHeader title="History" streak={s.streak} />
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 md:py-10">
+        {series.length > 0 && <Progress key={s.latest?.id} series={series} initial={s.latest?.scenarioId} />}
 
         <Card className="gap-0 p-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/[0.06] px-4 py-3">
@@ -94,7 +78,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             </div>
           )}
         </Card>
-      </div>
+      </main>
     </>
   );
 }
