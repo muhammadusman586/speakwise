@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, Mic, Square, Volume2, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, Mic, Square, Volume2 } from "lucide-react";
+import type { ReportFix } from "@/lib/report-fixes";
 import { Button } from "@/components/ui/button";
-import type { BetterAnswer, Correction, PronunciationItem, WordUpgrade } from "@/lib/api";
+import type { PronunciationItem } from "@/lib/api";
 import { compareSpeech, toWords, useListen, useSpeak, type Heard } from "@/hooks/use-speech";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ function ListenButton({ id, text, speech, rate, label = "Listen" }: { id: string
   if (!speech.supported) return null;
   const playing = speech.speakingId === id;
   return (
-    <Button type="button" size="sm" variant="outline" onClick={() => speech.speak(id, text, rate)} aria-pressed={playing}>
+    <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-9" onClick={() => speech.speak(id, text, rate)} aria-pressed={playing}>
       {playing ? <Square data-icon="inline-start" /> : <Volume2 data-icon="inline-start" />}
       {playing ? "Stop" : label}
     </Button>
@@ -28,67 +28,13 @@ function NoMicNote({ listen }: { listen: Listen }) {
   return null;
 }
 
-const TYPE_LABEL: Record<Correction["type"], string> = {
-  grammar: "Grammar",
-  tense: "Tense",
-  article: "Article",
-  preposition: "Preposition",
-  "word-choice": "Word choice",
-  "word-order": "Word order",
-  plural: "Singular / plural",
-  other: "Other",
-};
-
-export function GrammarFixes({ corrections }: { corrections: Correction[] }) {
-  const speech = useSpeak();
-  if (!corrections.length) {
-    return <Empty>No grammar mistakes found in this call. Well done!</Empty>;
-  }
-  return (
-    <ol className="space-y-3">
-      {corrections.map((c, i) => (
-        <li key={i} className="rounded-xl border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant="secondary">{TYPE_LABEL[c.type]}</Badge>
-            <ListenButton id={`fix-${i}`} text={c.corrected} speech={speech} label="Hear it" />
-          </div>
-          <div className="mt-3 grid gap-2 text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-            <p className="flex gap-2 rounded-lg bg-destructive/5 px-3 py-2">
-              <X className="mt-0.5 size-4 shrink-0 text-destructive" />
-              <span className="text-muted-foreground line-through decoration-destructive/50">{c.original}</span>
-            </p>
-            <ArrowRight className="hidden size-4 text-muted-foreground sm:block" />
-            <p className="flex gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 font-medium">
-              <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-              <span>{c.corrected}</span>
-            </p>
-          </div>
-          <p dir="auto" className="mt-2 text-sm text-muted-foreground">{c.explanation}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function BetterAnswers({ answers }: { answers: BetterAnswer[] }) {
+export function Fix({ fix, first = false }: { fix: ReportFix; first?: boolean }) {
   const speech = useSpeak();
   const listen = useListen();
-  if (!answers.length) return <Empty>Nothing to rewrite this time.</Empty>;
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        <strong className="text-foreground">Shadowing:</strong> press <em>Listen</em>, then <em>Say it</em> and repeat the better answer out loud. Do it
-        3 times; it trains your mouth and your grammar together.
-      </p>
-      {answers.map((a, i) => (
-        <BetterAnswerCard key={i} id={`better-${i}`} answer={a} speech={speech} listen={listen} />
-      ))}
-      <NoMicNote listen={listen} />
-    </div>
-  );
-}
-
-function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: BetterAnswer; speech: Speak; listen: Listen }) {
+  const id = "repeat";
+  const [expanded, setExpanded] = useState(false);
+  const long = first && (fix.original.length > 110 || fix.corrected.length > 130 || fix.reason.length > 120);
+  const compact = long && !expanded;
   const [attempt, setAttempt] = useState<ReturnType<typeof compareSpeech> | null>(null);
   const [best, setBest] = useState<number | null>(null);
   const listening = listen.listeningId === id;
@@ -97,39 +43,39 @@ function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: 
     if (listening) return listen.stop();
     const heard = await listen.listen(id, { continuous: true });
     if (!heard) return;
-    const result = compareSpeech(answer.improved, heard.alternatives[0]!);
+    const result = compareSpeech(fix.corrected, heard.alternatives[0]!);
     setAttempt(result);
     setBest((b) => Math.max(b ?? 0, result.score));
   }
 
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Question</p>
-      <p className="mt-1 text-sm font-medium">{answer.question}</p>
-
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-lg bg-muted/60 p-3">
-          <p className="text-xs font-medium text-muted-foreground">You said</p>
-          <p className="mt-1 text-sm text-muted-foreground">{answer.original}</p>
-        </div>
-        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
-          <p className="text-xs font-medium text-primary">Say it like this</p>
-          <p className="mt-1 text-sm leading-relaxed">
-            {attempt
-              ? attempt.words.map((w, i) => (
-                  <span key={i} className={cn(!w.said && "rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 dark:text-amber-300")}>
-                    {w.word}{" "}
-                  </span>
-                ))
-              : answer.improved}
-          </p>
-        </div>
+    <div className="space-y-3 wrap-anywhere">
+      {fix.question && !first && <p className="font-medium">{fix.question}</p>}
+      <div>
+        <p className="text-[13px] font-medium text-[var(--text-3)]">You said</p>
+        <p className={cn("mt-1 text-[var(--text-2)]", first && "text-base", compact && "line-clamp-3")}>{fix.original}</p>
       </div>
-      <p dir="auto" className="mt-2 text-xs text-muted-foreground">{answer.why}</p>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <ListenButton id={`${id}-play`} text={answer.improved} speech={speech} rate={0.85} />
-        {listen.supported && (
+      <div>
+        <p className="text-[13px] font-medium text-brand-text">Say this</p>
+        <p className={cn("mt-1 font-medium", compact && "line-clamp-5", first ? "text-[22px] leading-snug tracking-tight" : "text-base")}>
+          {attempt
+            ? attempt.words.map((w, i) => (
+                <span key={i} className={cn(!w.said && "rounded bg-amber-500/20 text-amber-700 dark:text-amber-300")}>
+                  {w.word}{" "}
+                </span>
+              ))
+            : fix.corrected}
+        </p>
+      </div>
+      <p dir="auto" className={cn("text-sm text-[var(--text-2)]", compact && "line-clamp-3")}>{fix.reason}</p>
+      {long && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="text-sm font-medium text-brand-text">
+          {expanded ? "Show less" : "Show full fix"}
+        </button>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <ListenButton id="hear" text={fix.corrected} speech={speech} label="Hear it" />
+        {fix.kind === "answer" && listen.supported && (
           <Button type="button" size="sm" variant={listening ? "destructive" : "default"} onClick={practise}>
             {listening ? <Square data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
             {listening ? "Done" : "Say it"}
@@ -145,6 +91,7 @@ function BetterAnswerCard({ id, answer, speech, listen }: { id: string; answer: 
           </span>
         )}
       </div>
+      {fix.kind === "answer" && listen.error && <NoMicNote listen={listen} />}
     </div>
   );
 }
@@ -209,26 +156,6 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
           {result.ok ? "Clear! The coach heard it." : `Heard: “${result.heard}”. Listen again and try once more.`}
         </p>
       )}
-    </div>
-  );
-}
-
-export function WordUpgrades({ upgrades }: { upgrades: WordUpgrade[] }) {
-  const speech = useSpeak();
-  if (!upgrades.length) return <Empty>Your word choice was good. No upgrades this time.</Empty>;
-  return (
-    <div className="divide-y rounded-xl border bg-card">
-      {upgrades.map((u, i) => (
-        <div key={i} className="grid gap-2 p-4 sm:grid-cols-[minmax(0,14rem)_1fr_auto] sm:items-center">
-          <p className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground line-through decoration-muted-foreground/40">{u.original}</span>
-            <ArrowRight className="size-3.5 text-muted-foreground" />
-            <span className="font-semibold text-primary">{u.better}</span>
-          </p>
-          <p className="text-sm text-muted-foreground">{u.example}</p>
-          <ListenButton id={`word-${i}`} text={u.example} speech={speech} />
-        </div>
-      ))}
     </div>
   );
 }

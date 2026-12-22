@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
-import { AudioLines, Loader2, Pause, Play, RotateCcw } from "lucide-react";
+import { AudioLines, Pause, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { api, apiBlob, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -41,7 +41,7 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
         const replay = await api<Replay>(`/api/sessions/${sessionId}/replay`, { token });
         if (replay.recording) {
           const blob = await apiBlob(`/api/sessions/${sessionId}/recording`, { token }).catch(() => null);
-          if (blob) url = URL.createObjectURL(blob);
+          if (blob && !cancelled) url = URL.createObjectURL(blob);
         }
         if (!cancelled) setLoad({ state: "ready", replay, audioUrl: url });
       } catch (e) {
@@ -54,6 +54,8 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
     };
   }, [getToken, sessionId]);
 
+  if (load.state === "loading" || (load.state === "ready" && !load.audioUrl)) return null;
+
   return (
     <Card className="mt-6 gap-0 p-0">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/[0.06] p-6 pb-5">
@@ -64,11 +66,7 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
           <p className="mt-1 text-[12.5px] text-[var(--text-3)]">Click a mark to hear that moment again.</p>
         </div>
       </div>
-      {load.state === "loading" ? (
-        <div className="flex items-center gap-2 p-6 text-[13px] text-[var(--text-3)]">
-          <Loader2 className="size-4 animate-spin" /> Loading the replay…
-        </div>
-      ) : load.state === "error" ? (
+      {load.state === "error" ? (
         <p className="p-6 text-[13px] text-danger-text">{load.message}</p>
       ) : (
         <Player replay={load.replay} audioUrl={load.audioUrl} />
@@ -189,6 +187,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
             aria-valuenow={Math.round(time)}
             aria-valuetext={`${clock(time)} of ${clock(duration)}`}
             onClick={(e) => {
+              setActive(null);
               const r = e.currentTarget.getBoundingClientRect();
               seek(((e.clientX - r.left) / r.width) * duration, !!audioUrl && !audio.current?.paused);
             }}
@@ -240,9 +239,10 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
         </div>
       </div>
 
-      {!audioUrl && (
-        <p className="mt-4 rounded-lg border border-dashed border-ink/10 px-3.5 py-2.5 text-[12.5px] text-[var(--text-3)]">
-          There is no recording for this call, so you can see the moments but not hear them. New calls are recorded so you can listen back.
+      {active && (
+        <p className="mt-3 text-sm" role="status">
+          <span className={cn("font-medium", KINDS[active.kind].text)}>{active.label}</span>
+          {active.detail && <span className="ml-2">{active.detail}</span>}
         </p>
       )}
 
@@ -253,31 +253,9 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
             {nowSaying.text}
           </>
         ) : (
-          <span className="text-[var(--text-4)]">{playing ? "…" : "Press play or pick a moment below."}</span>
+          <span className="text-[var(--text-4)]">{playing ? "…" : "Press play or pick a mark."}</span>
         )}
       </p>
-
-      {shown.length > 0 && (
-        <ul className="mt-4 grid max-h-[300px] gap-1 overflow-y-auto sm:grid-cols-2">
-          {shown.map((m, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                onClick={() => jump(m)}
-                className={cn("flex w-full items-start gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-ink/[0.04]", active === m && "bg-ink/[0.05]")}
-              >
-                <span className="mt-0.5 w-9 shrink-0 text-[11.5px] tabular-nums text-[var(--text-4)]">{clock(m.at)}</span>
-                <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", KINDS[m.kind].dot)} />
-                <span className="min-w-0">
-                  <span className={cn("block text-[13px] font-medium", KINDS[m.kind].text)}>{m.label}</span>
-                  {m.detail && <span className="block truncate text-[12px] text-[var(--text-3)]">{m.detail}</span>}
-                </span>
-                {audioUrl && <RotateCcw className="mt-1 ml-auto size-3.5 shrink-0 text-[var(--text-4)]" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
