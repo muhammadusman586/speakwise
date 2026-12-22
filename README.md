@@ -126,6 +126,8 @@ Sign up, pick a scenario and start talking.
 
 > No `DATABASE_URL`? The API falls back to an in-memory store. Data is lost on restart, and production refuses to start this way.
 
+To put a free demo online, follow the [deploy guide](docs/deploy.md).
+
 ## Scripts
 
 | Where | Command | What it does |
