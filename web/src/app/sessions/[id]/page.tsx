@@ -249,6 +249,7 @@ function ReportView({
 
   return (
     <>
+      {placement && <PlacementResult language={lang} />}
       {ready ? (
         <Corrections fixes={fixes} transcript={transcript} />
       ) : (
@@ -260,7 +261,6 @@ function ReportView({
           {lang?.status !== "pending" && report.practiseNext[0] && <p className="mt-3 text-base">{report.practiseNext[0]}</p>}
         </section>
       )}
-      {placement && <PlacementResult language={lang} />}
       {report.technical && <SolutionCard result={report.technical} />}
       <CallReplay key={lang?.status ?? "none"} sessionId={sessionId} />
 
