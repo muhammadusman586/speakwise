@@ -44,6 +44,7 @@ test("Overview and Practice use the latest call for focus, and scores compare wi
     await page.goto(`${WEB_URL}/dashboard/practice`);
     await expect(page.getByText("Working on").locator("..")).toContainText(focus);
 
+    await page.waitForFunction(() => window.Clerk?.session);
     const technical = await asUser(page, "POST", "/api/sessions", { scenarioId: "tech-interview" });
     expect(technical.status).toBe(201);
     await page.goto(`${WEB_URL}/practice/${technical.body.session.id}`);
