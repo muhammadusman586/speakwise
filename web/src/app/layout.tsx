@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Script id="theme" strategy="beforeInteractive">{themeScript}</Script>
       </head>
       <body className="min-h-full flex flex-col">
-        <ClerkProvider appearance={{ theme: shadcn }}>
+        <ClerkProvider appearance={{ theme: shadcn, userProfile: { elements: { profileSection__danger: { display: "none" } } } }}>
           <ClearOnSignOut />
           {children}
         </ClerkProvider>

@@ -75,6 +75,7 @@ export function sessionsRouter(
           level: session.level,
           explainIn: profile.explainIn,
         });
+        if (!(await store.get(sessionId))) return;
         next = applyLanguage(session.report ?? pending, analysis);
         // The latest measured level drives how the coach speaks in the next call,
         // except that a level the learner picked themselves stays until they retake the level check.

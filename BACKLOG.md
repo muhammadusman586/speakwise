@@ -8,7 +8,7 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 - [x] Empty, loading and error states across the dashboard, practice, history and mentor pages
 
 ## Next
-- [ ] Delete all of a learner's data with their account (#73)
+- [x] Delete all of a learner's data with their account (#73)
 - [x] Privacy page
 - [ ] English level over time on the dashboard ("B1 → B2 in 3 weeks")
 - [x] API hardening: request validation (zod) on every route, rate limits on AI routes, consistent error format

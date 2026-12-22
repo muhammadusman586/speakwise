@@ -33,8 +33,7 @@ const sections = [
     title: "How to delete it",
     items: [
       "Delete a call from History or its report. Its audio, transcript and report are removed.",
-      "Deleting your account does not delete your calls yet. Delete them first.",
-      "Your English level, goal and code mentor results can’t be deleted in the app yet.",
+      "Delete your account from Level & language. Everything we store about you is removed with it.",
     ],
   },
   {

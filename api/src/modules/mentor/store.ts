@@ -22,6 +22,7 @@ export interface MentorStore {
   add(attempt: NewMentorAttempt): Promise<MentorAttempt>;
   /** Newest first. */
   list(userId: string, limit?: number): Promise<MentorAttempt[]>;
+  deleteAll(userId: string): Promise<void>;
 }
 
 export class PostgresMentorStore implements MentorStore {
@@ -45,6 +46,10 @@ export class PostgresMentorStore implements MentorStore {
       .limit(limit);
     return rows.map((r) => this.toAttempt(r));
   }
+
+  async deleteAll(userId: string) {
+    await this.db.delete(mentorAttempts).where(eq(mentorAttempts.userId, userId));
+  }
 }
 
 export class InMemoryMentorStore implements MentorStore {
@@ -65,5 +70,9 @@ export class InMemoryMentorStore implements MentorStore {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit)
       .map((a) => ({ ...a }));
+  }
+
+  async deleteAll(userId: string) {
+    this.attempts = this.attempts.filter((a) => a.userId !== userId);
   }
 }
