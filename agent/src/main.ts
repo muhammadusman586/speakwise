@@ -90,7 +90,7 @@ export default defineAgent({
 
     const userWords = new WordBuffer();
     const uploader = new TranscriptUploader(
-      (segments) => speakwiseApi.appendTranscript(sessionId, segments),
+      (segments) => speakwiseApi.appendTranscript(sessionId, segments, callStartMs),
       (err) => logger.warn({ err }, "could not save a transcript segment"),
     );
 

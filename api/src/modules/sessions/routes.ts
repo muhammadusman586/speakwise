@@ -210,8 +210,15 @@ export function sessionsRouter(
   router.post("/:id/transcript", userOrAgent, async (req, res) => {
     const session = await load(req.params.id as string, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
-    const { segments } = appendTranscriptBody.parse(req.body);
-    const count = await store.appendTranscript(session.id, segments);
+    const { segments, callStartMs } = appendTranscriptBody.parse(req.body);
+    const start = callerOf(res).kind === "agent" && callStartMs !== undefined ? callStartMs : Date.parse(session.createdAt);
+    const offset = Math.min(...segments.filter((s) => s.speaker === "user" && s.text.trim()).map((s) => s.start));
+    const spokenAt = new Date(start + offset * 1000);
+    const count = await store.appendTranscript(
+      session.id,
+      segments,
+      Number.isFinite(spokenAt.getTime()) ? (tx) => profiles.recordSpeech(session.userId, spokenAt, tx) : undefined,
+    );
     if (count === undefined) throw new HttpError(409, "session_completed", "This session has already ended");
     res.status(202).json({ transcriptSegments: count });
   });

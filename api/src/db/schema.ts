@@ -50,9 +50,13 @@ export const transcriptSegments = pgTable(
   ],
 );
 
+export const goals = ["job-interview", "viva", "client-call"] as const;
+
 export const userProfiles = pgTable("user_profiles", {
   userId: text("user_id").primaryKey(),
   englishLevel: text("english_level").$type<EnglishLevel>(),
+  goal: text("goal", { enum: goals }),
+  firstSpokenAt: timestamp("first_spoken_at", { withTimezone: true, mode: "date" }),
   levelSource: text("level_source", { enum: ["placement", "call", "self"] }),
   levelUpdatedAt: timestamp("level_updated_at", { withTimezone: true, mode: "date" }),
   explainIn: text("explain_in").$type<ExplainLanguage>().notNull().default("en"),

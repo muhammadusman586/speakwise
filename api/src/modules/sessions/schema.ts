@@ -23,7 +23,10 @@ export const segment = z
   })
   .refine((s) => s.end >= s.start, { message: "end must be >= start" });
 
-export const appendTranscriptBody = z.object({ segments: z.array(segment).min(1).max(500) });
+export const appendTranscriptBody = z.object({
+  segments: z.array(segment).min(1).max(500),
+  callStartMs: z.number().nonnegative().optional(),
+});
 
 export const hintBody = z.object({
   question: z.string().trim().min(1).max(1000),

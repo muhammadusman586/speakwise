@@ -64,6 +64,13 @@
       "when": 1797881113516,
       "tag": "0008_hide_empty_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797911222479,
+      "tag": "0009_goal_onboarding",
+      "breakpoints": true
     }
   ]
 }

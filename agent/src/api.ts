@@ -37,8 +37,8 @@ export const speakwiseApi = {
   start: (id: string) => call(`/api/agent/sessions/${id}/start`, { method: "POST" }),
   end: (id: string) => call(`/api/sessions/${id}/end`, { method: "POST" }),
   brief: (sessionId: string) => call<SessionBrief>(`/api/agent/sessions/${sessionId}`),
-  appendTranscript: (sessionId: string, segments: Segment[]) =>
-    call(`/api/sessions/${sessionId}/transcript`, { method: "POST", body: JSON.stringify({ segments }) }),
+  appendTranscript: (sessionId: string, segments: Segment[], callStartMs: number) =>
+    call(`/api/sessions/${sessionId}/transcript`, { method: "POST", body: JSON.stringify({ segments, callStartMs }) }),
   mentorProblems: () => call<{ problems: MentorProblem[] }>("/api/agent/mentor/problems"),
   mentorHistory: (userId: string) =>
     call<{ briefs: Record<string, string> }>(`/api/agent/mentor/history?userId=${encodeURIComponent(userId)}`),

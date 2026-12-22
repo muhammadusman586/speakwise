@@ -39,6 +39,8 @@ export interface Session {
 
 export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null; focus?: string | null };
 
+type RecordSpeech = (tx?: Pick<Db, "insert">) => Promise<void>;
+
 export interface SessionStore {
   create(input: NewSession): Promise<Session>;
   get(id: string): Promise<Session | undefined>;
@@ -46,7 +48,7 @@ export interface SessionStore {
   getTranscript(id: string): Promise<TranscriptSegment[]>;
   startCall(id: string): Promise<boolean>;
   endCall(id: string): Promise<void>;
-  appendTranscript(id: string, segments: TranscriptSegment[]): Promise<number | undefined>;
+  appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech): Promise<number | undefined>;
   complete(id: string, report: Report | null, expectedCount?: number): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
   /** Counts one learner hint (or coach nudge) if under `max`; returns the new count. */
@@ -152,7 +154,7 @@ export class PostgresSessionStore implements SessionStore {
       .where(and(eq(sessions.id, id), ne(sessions.status, "completed")));
   }
 
-  async appendTranscript(id: string, segments: TranscriptSegment[]) {
+  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech) {
     return this.db.transaction(async (tx) => {
       // Lock the row so concurrent appends and completion can't interleave.
       const [row] = await tx
@@ -168,6 +170,7 @@ export class PostgresSessionStore implements SessionStore {
       await tx.insert(transcriptSegments).values(
         segments.map((s) => ({ sessionId: id, speaker: s.speaker, text: s.text, startSec: s.start, endSec: s.end, words: s.words ?? null })),
       );
+      await recordSpeech?.(tx);
       return row.count;
     });
   }
@@ -292,7 +295,7 @@ export class InMemorySessionStore implements SessionStore {
     if (s && s.status !== "completed") s.status = "ending";
   }
 
-  async appendTranscript(id: string, segments: TranscriptSegment[]) {
+  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech) {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
     const list = this.transcripts.get(id)!;
@@ -300,6 +303,7 @@ export class InMemorySessionStore implements SessionStore {
     list.push(...segments);
     if (s.status === "created") s.status = "in_progress";
     s.transcriptSegments = list.length;
+    await recordSpeech?.();
     return list.length;
   }
 
