@@ -36,7 +36,7 @@ export function DeleteCall({ sessionId, fromReport = false }: { sessionId: strin
 
   // The enclosing row or report hides while deletion is in flight.
   if (deleting) {
-    return <span data-deleting-call role="status" className="text-xs text-[var(--text-3)]">Deleting…</span>;
+    return <span data-deleting-call role="status" className="text-[13px] text-[var(--text-3)]">Deleting…</span>;
   }
 
   return (

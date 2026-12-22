@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
 import { highlightSentence, reportFixes, retryQuestion, type ReportFix } from "@/lib/report-fixes";
+import { duration } from "@/lib/duration";
 import { SKILLS } from "@/lib/stats";
 import { Fix, Pronunciation } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
@@ -57,7 +58,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           <div className="flex items-center gap-2">
             <DeleteCall sessionId={session.id} fromReport />
             <ThemeToggle />
-            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[13px]")}>
               <ArrowLeft data-icon="inline-start" /> <span className="max-sm:sr-only">Dashboard</span>
             </Link>
           </div>
@@ -111,7 +112,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
   if (language?.status !== "ready") {
     return (
       <Card className="panel-glow mt-6 gap-2 p-6">
-        <p className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text"><Gauge className="size-4" /> Level check</p>
+        <p className="flex items-center gap-2 text-[13px] font-medium text-brand-text"><Gauge className="size-4" /> Level check</p>
         <p className="text-[18px] font-semibold">
           {language?.status === "skipped"
             ? "We need a bit more speech to estimate your level"
@@ -132,7 +133,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
     <Card className="panel-glow mt-6 gap-0 p-0">
       <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
         <div>
-          <p className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text"><Gauge className="size-4" /> Your English level</p>
+          <p className="flex items-center gap-2 text-[13px] font-medium text-brand-text"><Gauge className="size-4" /> Your English level</p>
           <p className="title mt-3 text-[32px]">
             {language.level} <span className="text-[var(--text-3)]">· {CEFR[language.level]}</span>
           </p>
@@ -150,7 +151,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
         {CEFR_ORDER.map((l, i) => (
           <div key={l}>
             <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-ink/[0.07]")} />
-            <p className={cn("mt-2 text-[11.5px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>{l}</p>
+            <p className={cn("mt-2 text-[13px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>{l}</p>
           </div>
         ))}
       </div>
@@ -158,12 +159,7 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
   );
 }
 
-const tone = (n: number) => (n >= 80 ? "text-emerald-600 dark:text-emerald-400" : n >= 60 ? "text-amber-600 dark:text-amber-300" : "text-[#eb5757]");
-function fmt(seconds: number) {
-  const sec = Math.round(seconds);
-  return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`;
-}
-
+const tone = (n: number) => (n >= 80 ? "text-emerald-700 dark:text-emerald-400" : n >= 60 ? "text-amber-700 dark:text-amber-300" : "text-danger-text");
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
@@ -242,7 +238,7 @@ function ReportView({
 
   const stats = [
     { label: "Words per minute", value: m.wordsPerMinute, note: m.wordsPerMinute < 120 ? "A bit slow" : m.wordsPerMinute > 160 ? "A bit fast" : "In range" },
-    { label: "Speaking time", value: fmt(m.speakingTimeSec) },
+    { label: "Speaking time", value: duration(m.speakingTimeSec) },
     { label: "Filler words", value: m.fillers.total },
     { label: "Long pauses", value: m.pauses.longPauses },
     { label: "Unsure words", value: m.hedges.total },
@@ -285,7 +281,7 @@ function ReportView({
                 <div key={key} className="grid grid-cols-[8.5rem_1fr_2.5rem] items-center gap-4">
                   <div>
                     <p className="text-[13px] font-medium">{label}</p>
-                    <p className="text-xs text-[var(--text-3)]">{(language && v === null && languageHint) || hint}</p>
+                    <p className="text-[13px] text-[var(--text-3)]">{(language && v === null && languageHint) || hint}</p>
                   </div>
                   <div className={cn("bar-track", v === null && "opacity-40")} role="img" aria-label={`${label} ${v ?? "no score"} out of 100`}>
                     <div className={cn("bar-fill", v === null ? "" : v >= 80 ? "bar-good" : v >= 60 ? "bar-mid" : "bar-low")} style={{ width: `${v ?? 0}%` }} />
@@ -315,14 +311,14 @@ function ReportView({
             {transcript.map((t, i) =>
               t.speaker === "user" ? (
                 <div key={i} className="flex flex-col items-end gap-1">
-                  <span className="text-[11px] tabular-nums text-[var(--text-4)]">You · {clock(t.start)}</span>
+                  <span className="text-[13px] tabular-nums text-[var(--text-4)]">You · {clock(t.start)}</span>
                   <p className="max-w-[80%] rounded-2xl rounded-tr-md bg-gradient-to-b from-[#7170ff]/25 to-[#7170ff]/10 px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-[#7170ff]/25">{t.text}</p>
                 </div>
               ) : (
                 <div key={i} className="flex items-start gap-2.5">
                   <VoiceOrb size={22} rings={false} className="mt-5 shrink-0" />
                   <div className="flex flex-col gap-1">
-                    <span className="text-[11px] tabular-nums text-[var(--text-4)]">Coach · {clock(t.start)}</span>
+                    <span className="text-[13px] tabular-nums text-[var(--text-4)]">Coach · {clock(t.start)}</span>
                     <p className="max-w-[80%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">{t.text}</p>
                   </div>
                 </div>
@@ -346,7 +342,7 @@ function SolutionCard({ result }: { result: NonNullable<Report["technical"]> }) 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[14px] font-semibold">Your solution · {result.problemTitle}</h2>
-          <p className="mt-1 text-[12.5px] text-[var(--text-3)]">
+          <p className="mt-1 text-[13px] text-[var(--text-3)]">
             The scores above are about how you explained it. This is the code you ended with.
           </p>
         </div>
@@ -359,8 +355,8 @@ function SolutionCard({ result }: { result: NonNullable<Report["technical"]> }) 
           {status}
         </span>
       </div>
-      {fatalError && <p className="text-[12.5px] text-danger-text">{fatalError}</p>}
-      <pre className="max-h-[360px] overflow-auto rounded-lg border border-ink/[0.06] bg-ink/[0.03] p-4 font-mono text-[12.5px] leading-relaxed">
+      {fatalError && <p className="text-[13px] text-danger-text">{fatalError}</p>}
+      <pre className="max-h-[360px] overflow-auto rounded-lg border border-ink/[0.06] bg-ink/[0.03] p-4 font-mono text-[13px] leading-relaxed">
         <code>{result.code}</code>
       </pre>
     </Card>

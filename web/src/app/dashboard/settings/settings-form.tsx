@@ -91,7 +91,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
               <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-[var(--text-2)]">
                 {current ? `Your coach ${current.coach.charAt(0).toLowerCase()}${current.coach.slice(1)}` : "Take the level check, or pick the level that sounds most like you below."}
               </p>
-              <p className="mt-2 text-[12px] text-[var(--text-4)]">
+              <p className="mt-2 text-[13px] text-[var(--text-4)]">
                 {!profile.englishLevel
                   ? "Not set yet."
                   : profile.levelSource === "self"
@@ -113,7 +113,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
             {LEVELS.map((l, i) => (
               <div key={l.id}>
                 <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-ink/[0.07]")} />
-                <p className={cn("mt-2 text-[11.5px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>
+                <p className={cn("mt-2 text-[13px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>
                   {l.id} <span className="hidden sm:inline">· {l.name}</span>
                 </p>
               </div>
@@ -126,7 +126,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
         <Card className="gap-4 p-5 md:p-6">
           <div>
             <h3 className="text-[14px] font-semibold">Change your level</h3>
-            <p className="mt-1 text-[12.5px] text-[var(--text-3)]">The coach changes its speed, words and follow-ups to match.</p>
+            <p className="mt-1 text-[13px] text-[var(--text-3)]">The coach changes its speed, words and follow-ups to match.</p>
           </div>
           <div role="radiogroup" aria-label="English level" className="grid gap-2 sm:grid-cols-2">
             {LEVELS.map((l, i) => (
@@ -144,7 +144,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
                   <span className="text-[14px] font-semibold">{l.id}</span>
                   <span className="text-[13px] text-[var(--text-3)]">{l.name}</span>
                 </span>
-                <span className="text-[12.5px] leading-relaxed text-[var(--text-2)]">{l.canDo}</span>
+                <span className="text-[13px] leading-relaxed text-[var(--text-2)]">{l.canDo}</span>
               </Option>
             ))}
           </div>
@@ -153,7 +153,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
         <Card className="h-fit gap-4 p-5 md:p-6">
           <div>
             <h3 className="text-[14px] font-semibold">Explain my mistakes in</h3>
-            <p className="mt-1 text-[12.5px] text-[var(--text-3)]">
+            <p className="mt-1 text-[13px] text-[var(--text-3)]">
               Used for grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints. Corrected sentences stay in English.
             </p>
           </div>
@@ -178,7 +178,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
                 </span>
                 <span className="min-w-0 pr-6">
                   <span className="block text-[13.5px] font-medium">{o.label}</span>
-                  <span dir="auto" className="mt-0.5 block text-start text-[12.5px] text-[var(--text-3)]">{o.sample}</span>
+                  <span dir="auto" className="mt-0.5 block text-start text-[13px] text-[var(--text-3)]">{o.sample}</span>
                 </span>
               </Option>
             ))}

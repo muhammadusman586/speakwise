@@ -28,10 +28,12 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
   if (!scenario) notFound();
 
   let goalLabel: string | undefined;
-  const goal = goals.find((g) => g.id === scenario.id);
-  if (goal && session.status === "created") {
+  let firstCall = false;
+  if (session.status === "created") {
+    const goal = goals.find((g) => g.id === scenario.id);
     const profile = await api<{ profile: Profile }>("/api/me/profile", { token }).then((r) => r.profile, () => null);
-    if (needsGoalPicker(profile) && profile.goal === goal.id) goalLabel = goal.label;
+    firstCall = !!profile && !profile.firstSpokenAt;
+    if (goal && needsGoalPicker(profile) && profile.goal === goal.id) goalLabel = goal.label;
   }
 
   let coding: CodingSetup | undefined;
@@ -40,5 +42,5 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     coding = { problem, saved: code };
   }
 
-  return <PracticeCall goalLabel={goalLabel} key={session.id} resume={session.status === "in_progress"} sessionId={session.id} scenario={scenario} targetRole={session.targetRole} focus={session.focus ?? null} coding={coding} />;
+  return <PracticeCall goalLabel={goalLabel} firstCall={firstCall} key={session.id} resume={session.status === "in_progress"} sessionId={session.id} scenario={scenario} targetRole={session.targetRole} focus={session.focus ?? null} coding={coding} />;
 }

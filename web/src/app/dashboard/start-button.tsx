@@ -58,7 +58,7 @@ export function StartButton({
       <Button size={size} variant={variant === "default" ? "default" : "ghost"} className={cn("w-full", variant === "default" ? "btn-brand" : "btn-quiet")} onClick={() => start(scenarioId)} disabled={busy !== null}>
         <Mic data-icon="inline-start" /> {busy ? "Starting…" : label}
       </Button>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-[13px] text-destructive">{error}</p>}
     </div>
   );
 }

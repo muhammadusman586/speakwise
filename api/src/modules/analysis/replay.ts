@@ -1,4 +1,4 @@
-import { FILLER_PHRASES, HEDGE_PHRASES, LONG_PAUSE_SEC, normalise } from "./metrics.js";
+import { FILLER_PHRASES, fillerLikes, HEDGE_PHRASES, LONG_PAUSE_SEC, normalise } from "./metrics.js";
 import type { Report, TranscriptSegment, Word } from "./types.js";
 
 export type MarkerKind = "filler" | "hedge" | "pause" | "slow-start" | "fast" | "grammar" | "strong";
@@ -86,11 +86,15 @@ export function buildMarkers(segments: TranscriptSegment[], report: Report | nul
       const nth = (seenFiller[f] = (seenFiller[f] ?? -1) + 1);
       out.push({ kind: "filler", at: round(timeOf(s, f, nth)), label: `"${f}"`, detail: "Filler word" });
     }
+    const likes = fillerLikes(s.text);
+    for (const nth of likes) {
+      out.push({ kind: "filler", at: round(timeOf(s, "like", nth)), label: '"like"', detail: "Filler word" });
+    }
     const hedges = phraseHits(s.text, HEDGE_PHRASES);
     const seenHedge: Record<string, number> = {};
     for (const h of hedges) {
       const nth = (seenHedge[h] = (seenHedge[h] ?? -1) + 1);
-      out.push({ kind: "hedge", at: round(timeOf(s, h, nth)), label: `"${h}"`, detail: "Hedge: say it more directly" });
+      out.push({ kind: "hedge", at: round(timeOf(s, h, nth)), label: `"${h}"`, detail: "Unsure words: say it more directly" });
     }
 
     const n = words(s.text).length;
@@ -99,7 +103,7 @@ export function buildMarkers(segments: TranscriptSegment[], report: Report | nul
     if (n >= MIN_WORDS_FOR_PACE && wpm > FAST_WPM) {
       out.push({ kind: "fast", at: round(s.start), end: round(s.end), label: "Too fast", detail: `${Math.round(wpm)} words per minute. Aim for 120–160.` });
     }
-    if (n >= MIN_WORDS_FOR_STRONG && !fillers.length && !hedges.length && !longPause && wpm >= 100 && wpm <= 170) strong.push({ seg: s, n });
+    if (n >= MIN_WORDS_FOR_STRONG && !fillers.length && !likes.length && !hedges.length && !longPause && wpm >= 100 && wpm <= 170) strong.push({ seg: s, n });
   }
 
   for (const { seg } of strong.sort((a, b) => b.n - a.n).slice(0, MAX_STRONG)) {

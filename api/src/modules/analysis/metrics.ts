@@ -32,15 +32,18 @@ function countPhrases(texts: string[], phrases: string[]) {
   return breakdown;
 }
 
-function countFillerLike(texts: string[]) {
-  let n = 0;
-  for (const raw of texts) {
-    const text = normalise(raw);
-    n += text.match(/(^|[,.]\s*)like\s*,/g)?.length ?? 0;
-    n += text.match(/,\s*like\s+(?!to\b|a\b|the\b|it\b)/g)?.length ?? 0;
-  }
-  return n;
+export function fillerLikes(raw: string): number[] {
+  const text = normalise(raw);
+  return [...text.matchAll(/(?<![a-z'])like(?![a-z'])/g)].flatMap(({ index }, nth) => {
+    const before = text.slice(0, index);
+    const after = text.slice(index + 4);
+    const aside = /(^|[,.]\s*)$/.test(before) && /^\s*,/.test(after);
+    const lead = /,\s*$/.test(before) && /^\s+(?!to\b|a\b|the\b|it\b)/.test(after);
+    return aside || lead ? [nth] : [];
+  });
 }
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 
@@ -55,7 +58,7 @@ export function computeMetrics(segments: TranscriptSegment[]): SpeechMetrics {
   const wordsPerMinute = minutes > 0 ? Math.round(totalWords / minutes) : 0;
 
   const fillerBreakdown = countPhrases(texts, FILLER_PHRASES);
-  const likeCount = countFillerLike(texts);
+  const likeCount = texts.reduce((n, t) => n + fillerLikes(t).length, 0);
   if (likeCount) fillerBreakdown["like"] = likeCount;
   const fillerTotal = sum(fillerBreakdown);
   const hedgeBreakdown = countPhrases(texts, HEDGE_PHRASES);
@@ -121,12 +124,12 @@ export function scoreMetrics(m: SpeechMetrics): SkillScores {
 export function practiseNext(m: SpeechMetrics, s: SkillScores): string[] {
   const tips: { score: number; tip: string }[] = [];
   const topFiller = Object.entries(m.fillers.breakdown).sort((a, b) => b[1] - a[1])[0];
-  if (topFiller) tips.push({ score: s.fluency, tip: `Replace "${topFiller[0]}" with a short silent pause. You said it ${topFiller[1]} time(s).` });
+  if (topFiller) tips.push({ score: s.fluency, tip: `Replace "${topFiller[0]}" with a short silent pause. You said it ${count(topFiller[1], "time")}.` });
   if (m.wordsPerMinute > TARGET_WPM[1]) tips.push({ score: s.pace, tip: `Slow down: you spoke at ${m.wordsPerMinute} words per minute. Aim for 120–160.` });
   if (m.totalWords > 0 && m.wordsPerMinute < TARGET_WPM[0]) tips.push({ score: s.pace, tip: `Speed up slightly: ${m.wordsPerMinute} words per minute. Aim for 120–160.` });
   if (m.pauses.slowStarts > 0) tips.push({ score: s.pauses, tip: `Start answers within 2 seconds. Use "That's a good question. Let me think." to buy time.` });
-  if (m.pauses.longPauses > 0) tips.push({ score: s.pauses, tip: `You had ${m.pauses.longPauses} long pause(s) mid-answer. Plan your first and last sentence before you speak.` });
-  if (m.hedges.total > 0) tips.push({ score: s.confidence, tip: `Cut hedges like "${Object.keys(m.hedges.breakdown)[0]}". State your point directly.` });
+  if (m.pauses.longPauses > 0) tips.push({ score: s.pauses, tip: `You had ${count(m.pauses.longPauses, "long pause")} mid-answer. Plan your first and last sentence before you speak.` });
+  if (m.hedges.total > 0) tips.push({ score: s.confidence, tip: `Cut unsure words like "${Object.keys(m.hedges.breakdown)[0]}". State your point directly.` });
   if (s.clarity !== null && m.clarity.unclearWords.length) tips.push({ score: s.clarity, tip: `Say these words more clearly: ${m.clarity.unclearWords.slice(0, 5).join(", ")}.` });
   return tips.sort((a, b) => a.score - b.score).slice(0, 3).map((t) => t.tip);
 }

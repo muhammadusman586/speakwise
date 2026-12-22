@@ -22,7 +22,7 @@ const callTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeSty
 
 function Sources({ item }: { item: NotebookItem }) {
   return (
-    <details className="group text-xs text-[var(--text-3)]">
+    <details className="group text-[13px] text-[var(--text-3)]">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 hover:text-foreground">
         <span>
           {item.count} {item.count === 1 ? "call" : "calls"} · Last seen{" "}
@@ -83,7 +83,7 @@ export function Notebook({ items }: { items: NotebookItem[] }) {
               aria-pressed={filter === kind}
               onClick={() => { setFilter(kind); setActive(null); }}
               className={cn(
-                "h-8 cursor-pointer rounded-[7px] px-2 text-[12.5px] text-[var(--text-3)] transition-colors hover:text-foreground sm:px-3",
+                "h-8 cursor-pointer max-md:h-11 rounded-[7px] px-2 text-[13px] text-[var(--text-3)] transition-colors hover:text-foreground sm:px-3",
                 filter === kind && "bg-ink/[0.08] text-foreground shadow-[inset_0_1px_0_#ffffff14]",
               )}
             >
@@ -92,7 +92,7 @@ export function Notebook({ items }: { items: NotebookItem[] }) {
           ))}
         </div>
         {undo && (
-          <div role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div role="status" className="flex items-center gap-1 text-[13px] text-muted-foreground">
             Item hidden
             <Button size="sm" variant="link" disabled={pending} onClick={() => save(undo, false)}>Undo</Button>
           </div>

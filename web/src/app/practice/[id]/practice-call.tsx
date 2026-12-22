@@ -16,8 +16,9 @@ import {
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { ConnectionState, type TextStreamReader } from "livekit-client";
-import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
+import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, Volume2, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
@@ -36,6 +37,7 @@ type Conn = { serverUrl: string; token: string; transcript: TranscriptSegment[] 
 
 export function PracticeCall({
   goalLabel,
+  firstCall = false,
   resume,
   sessionId,
   scenario,
@@ -44,6 +46,7 @@ export function PracticeCall({
   coding,
 }: {
   goalLabel?: string;
+  firstCall?: boolean;
   resume: boolean;
   sessionId: string;
   scenario: Scenario;
@@ -133,7 +136,7 @@ export function PracticeCall({
           {!conn ? (
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+              <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[13px]")}>
                 <ArrowLeft data-icon="inline-start" /> Dashboard
               </Link>
             </div>
@@ -145,7 +148,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby goalLabel={returning ? undefined : goalLabel} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -171,6 +174,7 @@ export function PracticeCall({
 
 function Lobby({
   goalLabel,
+  firstCall,
   resume,
   onEnd,
   scenario,
@@ -184,6 +188,7 @@ function Lobby({
   targetRole: string;
   focus: string | null;
   goalLabel?: string;
+  firstCall: boolean;
   resume: boolean;
   onEnd: () => void;
   joining: boolean;
@@ -216,15 +221,17 @@ function Lobby({
       ];
 
   return (
-    <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-10 py-6 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+    <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-6 py-6 max-lg:content-center lg:grid-cols-[1.05fr_1fr] lg:gap-16">
       <div className="animate-rise order-2 lg:order-1">
         <span className="chip">
           <ScenarioIcon id={scenario.id} className="size-4 rounded-[4px] [&_svg]:size-2.5" /> {scenario.aiRole}
         </span>
         <h1 className="display text-gradient mt-5 text-[40px] sm:text-[52px]">{goalLabel ?? scenario.title}</h1>
-        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : goalLabel ? scenario.openingLine : scenario.description}</p>
+        {goalLabel && <p className="mt-5 text-[13px] font-medium text-[var(--text-3)]">First question</p>}
+        <p className={cn("max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]", goalLabel ? "mt-1" : "mt-4")}>{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : goalLabel ? scenario.openingLine : scenario.description}</p>
 
-        {!goalLabel && !resume && <ul className="mt-8 grid max-w-lg gap-2">
+        {!goalLabel && !resume && !firstCall && <p className="mt-3 max-w-lg text-[13px] text-[var(--text-3)]"><span className="font-medium text-foreground">{tips[0].title}</span> · {tips[0].text}</p>}
+        {!goalLabel && !resume && firstCall && <ul className="mt-8 grid max-w-lg gap-2">
           {tips.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3.5 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] ring-1 ring-ink/10">
@@ -232,7 +239,7 @@ function Lobby({
               </span>
               <span>
                 <span className="block text-[13.5px] font-medium">{title}</span>
-                <span className="block text-[12.5px] text-[var(--text-3)]">{text}</span>
+                <span className="block text-[13px] text-[var(--text-3)]">{text}</span>
               </span>
             </li>
           ))}
@@ -250,15 +257,16 @@ function Lobby({
             <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>Change goal</Link>
           )}
           {resume && <Button variant="outline" disabled={joining} onClick={onEnd}>End call</Button>}
-          <p className="text-[12px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
-          <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
+          <p className="text-[13px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
+          <p className="text-[13px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
         </div>
         {error && <p role="alert" className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
 
       <div className="animate-rise order-1 flex flex-col items-center [animation-delay:120ms] lg:order-2">
-        <VoiceOrb size={220} className="max-sm:scale-75" />
-        <p className="mt-6 text-[13px] text-[var(--text-3)]">
+        <VoiceOrb size={72} className="lg:hidden" />
+        <VoiceOrb size={220} className="max-lg:hidden" />
+        <p className="mt-2 lg:mt-6 text-[13px] text-[var(--text-3)]">
           <span className="text-foreground">{scenario.aiRole}</span> {resume ? "· Call interrupted" : "is ready when you are"}
         </p>
       </div>
@@ -456,7 +464,7 @@ function CallView({
   const label = reconnecting ? "Reconnecting…" : agent ? stateLabel[state] ?? state : stateLabel.disconnected;
 
   const livePill = (
-    <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
+    <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
       <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
       {live ? "Live" : reconnecting ? "Reconnecting" : "Connecting"}
       <span className="tabular-nums text-[var(--text-3)]">
@@ -480,16 +488,24 @@ function CallView({
         {isMicrophoneEnabled ? <Mic className="size-[18px]" /> : <MicOff className="size-[18px]" />}
       </button>
       {canHint && (
-        <Button
-          variant="ghost"
-          onClick={() => void hint.ask()}
-          disabled={!question || hint.loading}
-          title={question ? "Get a sentence to start your answer. The coach will wait." : "Available once the coach asks a question."}
-          className="btn-quiet h-11 px-4 text-[13px]"
-        >
-          {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
-          {hint.loading ? "Thinking…" : "I'm stuck"}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!question || hint.loading}
+            title={question ? undefined : "Available once the coach asks a question."}
+            className={cn(buttonVariants({ variant: "ghost" }), "btn-quiet h-11 px-4 text-[13px]")}
+          >
+            {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
+            {hint.loading ? "Thinking…" : "I'm stuck"}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="center" sideOffset={8} className="w-56">
+            <DropdownMenuItem className="min-h-11 px-3" disabled={!live} onClick={() => void sendCoachEvent(room, { type: "repeat_slowly" })}>
+              <Volume2 /> Say it more slowly
+            </DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11 px-3" onClick={() => void hint.ask()}>
+              <Lightbulb /> Help me start
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       <Button onClick={end} disabled={ending} className="btn-danger h-11 px-5 text-[13px]">
         <PhoneOff data-icon="inline-start" /> {ending ? "Ending…" : "End call"}
@@ -533,7 +549,7 @@ function CallView({
                 <span key={i} className="animate-wave w-1 rounded-full bg-ink/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
               ))}
             </div>
-            <p className="text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
+            <p className="text-[13px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
           </div>
         ) : (
           lines.map((l) =>
@@ -565,7 +581,7 @@ function CallView({
           <section ref={callRef} className="product-frame flex max-h-[calc(100dvh-105px)] scroll-mt-4 flex-col overflow-hidden max-lg:order-first max-lg:max-h-[calc(100dvh-170px)]">
             <div className="flex shrink-0 items-center justify-between px-4 pt-3.5">
               {livePill}
-              <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
+              <span className="text-[13px] text-[var(--text-4)]">{hintsLeft}</span>
             </div>
             <div className="shrink-0 px-4 py-3">{status}</div>
             {(question || hint.current) && (
@@ -574,7 +590,7 @@ function CallView({
                 {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
               </div>
             )}
-            {hint.error && <p className="shrink-0 px-4 pb-3 text-[12px] text-danger-text">{hint.error}</p>}
+            {hint.error && <p className="shrink-0 px-4 pb-3 text-[13px] text-danger-text">{hint.error}</p>}
             {controls}
           </section>
           {transcript}
@@ -588,7 +604,7 @@ function CallView({
       <section className="product-frame relative flex max-h-[calc(100dvh-105px)] flex-col overflow-hidden max-lg:max-h-[calc(100dvh-165px)] max-lg:min-h-[min(520px,calc(100dvh-165px))]">
         <div className="flex shrink-0 items-center justify-between px-5 pt-4">
           {livePill}
-          <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
+          <span className="text-[13px] text-[var(--text-4)]">{hintsLeft}</span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-5">
           <div className="m-auto flex w-full max-w-xl flex-col gap-5">
@@ -613,7 +629,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
   return (
     <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]" aria-live="polite">
       <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-brand-text uppercase">
+        <p className="flex items-center gap-2 text-[13px] font-semibold tracking-[0.08em] text-brand-text uppercase">
           <Lightbulb className="size-3.5" /> {data.fromCoach ? "No rush. Try starting with" : "Try starting with"}
         </p>
         <button type="button" onClick={onClose} aria-label="Hide hint" className="text-[var(--text-4)] hover:text-foreground">

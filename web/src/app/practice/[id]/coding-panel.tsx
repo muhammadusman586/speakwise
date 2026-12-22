@@ -108,10 +108,10 @@ export const CodingPanel = forwardRef<CodingPanelHandle, Props>(function CodingP
             <p className="text-[13.5px] leading-relaxed text-[var(--text-2)]">{problem.statement}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {problem.examples.map((ex) => (
-                <div key={ex.input} className="rounded-lg border border-ink/[0.06] bg-ink/[0.02] px-3 py-2 font-mono text-[12px] leading-relaxed">
+                <div key={ex.input} className="rounded-lg border border-ink/[0.06] bg-ink/[0.02] px-3 py-2 font-mono text-[13px] leading-relaxed">
                   <p className="text-[var(--text-3)]">{ex.input}</p>
                   <p>→ {ex.output}</p>
-                  {ex.note && <p className="font-sans text-[11.5px] text-[var(--text-4)]">{ex.note}</p>}
+                  {ex.note && <p className="font-sans text-[13px] text-[var(--text-4)]">{ex.note}</p>}
                 </div>
               ))}
             </div>
@@ -121,7 +121,7 @@ export const CodingPanel = forwardRef<CodingPanelHandle, Props>(function CodingP
 
       <div className="relative min-h-[260px] flex-1">
         {highlight && (
-          <div className="animate-rise absolute top-2 right-3 z-10 flex max-w-[70%] items-center gap-2 rounded-lg border border-amber-500/30 bg-background/90 px-2.5 py-1.5 text-[12px] shadow-sm backdrop-blur">
+          <div className="animate-rise absolute top-2 right-3 z-10 flex max-w-[70%] items-center gap-2 rounded-lg border border-amber-500/30 bg-background/90 px-2.5 py-1.5 text-[13px] shadow-sm backdrop-blur">
             <MessageSquareText className="size-3.5 shrink-0 text-amber-500" />
             <span className="font-medium">Line {highlight.line}</span>
             {highlight.note && <span className="truncate text-[var(--text-2)]">{highlight.note}</span>}
@@ -145,7 +145,7 @@ export const CodingPanel = forwardRef<CodingPanelHandle, Props>(function CodingP
 
       <div className="border-t border-ink/[0.06] bg-deep/40">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <p className="text-[12.5px] text-[var(--text-3)]">
+          <p className="text-[13px] text-[var(--text-3)]">
             {running
               ? "Running tests…"
               : !run
@@ -161,12 +161,12 @@ export const CodingPanel = forwardRef<CodingPanelHandle, Props>(function CodingP
               onClick={() => {
                 if (confirm("Reset the editor to the starting code?")) setCode(problem.starterCode);
               }}
-              className="btn-quiet h-8 px-2.5 text-[12.5px]"
+              className="btn-quiet h-8 px-2.5 text-[13px]"
               title="Reset to the starting code"
             >
               <RotateCcw data-icon="inline-start" /> Reset
             </Button>
-            <Button size="sm" onClick={() => void runFromButton()} disabled={running} className="btn-brand h-8 px-3 text-[12.5px]">
+            <Button size="sm" onClick={() => void runFromButton()} disabled={running} className="btn-brand h-8 px-3 text-[13px]">
               {running ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Play data-icon="inline-start" />} Run tests
             </Button>
           </div>
@@ -174,12 +174,12 @@ export const CodingPanel = forwardRef<CodingPanelHandle, Props>(function CodingP
         {run && (
           <div className="max-h-[180px] space-y-1.5 overflow-y-auto px-4 pb-3">
             {run.fatalError ? (
-              <p className="rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 font-mono text-[12px] text-danger-text">{run.fatalError}</p>
+              <p className="rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 font-mono text-[13px] text-danger-text">{run.fatalError}</p>
             ) : (
               <>
-                {allPassed && <p className="text-[12.5px] font-medium text-emerald-600 dark:text-emerald-400">All tests pass. Now explain your solution and its complexity.</p>}
+                {allPassed && <p className="text-[13px] font-medium text-emerald-600 dark:text-emerald-400">All tests pass. Now explain your solution and its complexity.</p>}
                 {run.results.map((r, i) => (
-                  <div key={i} className="flex items-start gap-2 font-mono text-[12px] leading-relaxed">
+                  <div key={i} className="flex items-start gap-2 font-mono text-[13px] leading-relaxed">
                     {r.passed ? (
                       <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-500" />
                     ) : (
