@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function Scenarios() {
   return (
-    <section id="scenarios" className="scroll-mt-24 py-20">
+    <section id="scenarios" className="scroll-mt-24 py-10 sm:py-20">
       <Container>
         <SectionHeading kicker="Scenarios" title="Practise the call you're dreading" />
         <ScenarioCards />
@@ -28,8 +28,8 @@ const faqs = [
 
 export function Faq() {
   return (
-    <section id="faq" className="scroll-mt-24 py-20">
-      <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+    <section id="faq" className="scroll-mt-24 py-10 sm:py-20">
+      <Container className="grid gap-6 sm:gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <div className="flex flex-col gap-4">
           <Kicker>FAQ</Kicker>
           <h2 className="title text-4xl sm:text-[44px]">Questions</h2>
@@ -49,9 +49,9 @@ export function Faq() {
 
 export function Cta() {
   return (
-    <section id="cta" className="scroll-mt-24 py-20">
+    <section id="cta" className="scroll-mt-24 py-10 sm:py-20">
       <Container>
-        <div className="relative overflow-hidden rounded-[10px] border bg-card px-8 py-16 sm:px-14">
+        <div className="relative overflow-hidden rounded-[10px] border bg-card px-6 py-10 sm:px-14 sm:py-16">
           <div className="bg-dots absolute inset-y-0 right-0 w-1/2 [mask-image:linear-gradient(to_left,black,transparent)]" />
           <div className="relative flex max-w-2xl flex-col gap-6">
             <Kicker>Start today</Kicker>
@@ -70,7 +70,7 @@ export function Footer() {
   return (
     <footer className="pb-8">
       <Container>
-        <div className="flex flex-col justify-between gap-6 rounded-[10px] border bg-card p-8 sm:p-10 md:flex-row">
+        <div className="flex flex-col justify-between gap-6 rounded-[10px] border bg-card p-6 sm:p-10 md:flex-row">
           <div className="flex flex-col gap-4">
             <Logo />
             <p className="max-w-xs text-[14px] text-muted-foreground">An AI voice coach that helps students and professionals speak with confidence in interviews and at work.</p>

@@ -32,7 +32,7 @@ export function Story({ steps }: { steps: StoryStep[] }) {
   }, []);
 
   return (
-    <div className="mt-12 grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+    <div className="mt-8 grid gap-10 sm:mt-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
       <div className="flex flex-col gap-12 lg:gap-0">
         {steps.map((s, n) => (
           <div
@@ -45,9 +45,9 @@ export function Story({ steps }: { steps: StoryStep[] }) {
           >
             <div className={cn("transition-opacity duration-500", n === active ? "lg:opacity-100" : "lg:opacity-35")}>
               <span className="font-mono text-[12px] text-primary">0{n + 1}</span>
-              <h3 className="mt-3 text-[30px] font-medium tracking-tight sm:text-[34px]">{s.title}</h3>
+              <h3 className="mt-2 text-[24px] font-medium tracking-tight sm:text-[34px]">{s.title}</h3>
               <p className="mt-2 max-w-sm text-[16px] leading-relaxed text-muted-foreground">{s.text}</p>
-              <div className="mt-6 lg:hidden">
+              <div className="mt-4 lg:hidden">
                 <Reveal>{s.visual}</Reveal>
               </div>
             </div>
