@@ -65,7 +65,7 @@ export default async function OverviewPage() {
 
   const s = dashboardStats(sessions);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
-  const suggested = scenarios.find((sc) => s.weakest && sc.focusSkills.includes(s.weakest.key)) ?? scenarios[0];
+  const suggested = scenarios.find((sc) => s.focus && sc.focusSkills.includes(s.focus.key)) ?? scenarios[0];
   const hasData = s.completed > 0;
   const level = profile?.englishLevel ? levelInfo(profile.englishLevel) : null;
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -93,7 +93,7 @@ export default async function OverviewPage() {
                 </h2>
                 <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[var(--text-3)]">
                   {hasData
-                    ? `You've finished ${s.completed} call${s.completed === 1 ? "" : "s"}, ${s.thisWeek} this week.${s.weakest ? ` Today, work on your ${s.weakest.label.toLowerCase()}.` : ""}`
+                    ? `You've finished ${s.completed} call${s.completed === 1 ? "" : "s"}, ${s.thisWeek} this week.${s.focus ? ` Today, work on your ${s.focus.label.toLowerCase()}.` : ""}`
                     : "Your coach is ready. Finish your first practice call to see your scores here."}
                 </p>
                 {level && (
@@ -128,7 +128,7 @@ export default async function OverviewPage() {
               {!s.latest ? (
                 <span className="text-[12px] text-[var(--text-3)]">No calls yet</span>
               ) : s.scoreChange === null ? (
-                <span className="text-[12px] text-[var(--text-3)]">Your first scored call</span>
+                <span className="text-[12px] text-[var(--text-3)]">{s.completed > 1 ? "First call of this type" : "Your first scored call"}</span>
               ) : (
                 <Delta value={s.scoreChange} suffix=" pts" />
               )}
@@ -206,14 +206,14 @@ export default async function OverviewPage() {
             <CardHeader>
               <CardTitle className="text-[14px] font-semibold">Skill breakdown</CardTitle>
               <CardDescription className="text-[12.5px] text-[var(--text-3)]">
-                {s.weakest ? `${s.weakest.label} needs the most work.` : "Average across all your calls."}
+                {s.focus ? `${s.focus.label} needs the most work.` : "Average across all your calls."}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3.5">
               {s.skills.map((k) => (
                 <div key={k.key} className="flex flex-col gap-1.5" title={k.hint}>
                   <div className="flex items-baseline justify-between text-[13px]">
-                    <span className={cn("text-[var(--text-2)]", s.weakest?.key === k.key && "font-medium text-foreground")}>{k.label}</span>
+                    <span className={cn("text-[var(--text-2)]", s.focus?.key === k.key && "font-medium text-foreground")}>{k.label}</span>
                     <span className="flex items-baseline gap-2 tabular-nums">
                       {k.change !== null && k.change !== 0 && (
                         <span className={cn("text-[11px]", k.change > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-danger-text")}>
@@ -238,7 +238,7 @@ export default async function OverviewPage() {
               <CardDescription className="flex items-center gap-2 text-[12.5px] font-medium text-brand-text">
                 <Sparkles className="size-3.5" /> Focus next
               </CardDescription>
-              <CardTitle className="text-[16px] font-semibold">{s.weakest ? `Work on your ${s.weakest.label.toLowerCase()}` : "Do your first call"}</CardTitle>
+              <CardTitle className="text-[16px] font-semibold">{s.focus ? `Work on your ${s.focus.label.toLowerCase()}` : "Do your first call"}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-4">
               <ol className="flex flex-col gap-3 text-[13px] leading-relaxed text-[var(--text-2)]">

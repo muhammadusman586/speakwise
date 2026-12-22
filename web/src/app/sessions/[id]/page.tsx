@@ -9,6 +9,7 @@ import { Logo } from "@/components/landing/logo";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BetterAnswers, GrammarFixes, Pronunciation, WordUpgrades } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
+import { focusSkill } from "@/lib/stats";
 import { api, type LanguageFeedback, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
 import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
@@ -214,7 +215,7 @@ function ReportView({
 
   const scored = skillRows.filter((r) => typeof scores[r.key] === "number").sort((a, b) => (scores[b.key] as number) - (scores[a.key] as number));
   const strongest = scored[0] ?? null;
-  const weakest = scored.length > 1 ? scored.at(-1)! : null;
+  const weakest = focusSkill(scores);
   const sameScore = strongest && weakest && scores[strongest.key] === scores[weakest.key];
 
   const notReady = (what: string) => (
