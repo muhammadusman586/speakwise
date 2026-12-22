@@ -133,7 +133,7 @@ export function PracticeCall({
           {!conn ? (
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+              <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[13px]")}>
                 <ArrowLeft data-icon="inline-start" /> Dashboard
               </Link>
             </div>
@@ -232,7 +232,7 @@ function Lobby({
               </span>
               <span>
                 <span className="block text-[13.5px] font-medium">{title}</span>
-                <span className="block text-[12.5px] text-[var(--text-3)]">{text}</span>
+                <span className="block text-[13px] text-[var(--text-3)]">{text}</span>
               </span>
             </li>
           ))}
@@ -250,8 +250,8 @@ function Lobby({
             <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>Change goal</Link>
           )}
           {resume && <Button variant="outline" disabled={joining} onClick={onEnd}>End call</Button>}
-          <p className="text-[12px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
-          <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
+          <p className="text-[13px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
+          <p className="text-[13px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>
         </div>
         {error && <p role="alert" className="mt-4 max-w-lg rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
       </div>
@@ -456,7 +456,7 @@ function CallView({
   const label = reconnecting ? "Reconnecting…" : agent ? stateLabel[state] ?? state : stateLabel.disconnected;
 
   const livePill = (
-    <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[11.5px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
+    <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
       <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
       {live ? "Live" : reconnecting ? "Reconnecting" : "Connecting"}
       <span className="tabular-nums text-[var(--text-3)]">
@@ -533,7 +533,7 @@ function CallView({
                 <span key={i} className="animate-wave w-1 rounded-full bg-ink/20" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
               ))}
             </div>
-            <p className="text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
+            <p className="text-[13px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
           </div>
         ) : (
           lines.map((l) =>
@@ -565,7 +565,7 @@ function CallView({
           <section ref={callRef} className="product-frame flex max-h-[calc(100dvh-105px)] scroll-mt-4 flex-col overflow-hidden max-lg:order-first max-lg:max-h-[calc(100dvh-170px)]">
             <div className="flex shrink-0 items-center justify-between px-4 pt-3.5">
               {livePill}
-              <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
+              <span className="text-[13px] text-[var(--text-4)]">{hintsLeft}</span>
             </div>
             <div className="shrink-0 px-4 py-3">{status}</div>
             {(question || hint.current) && (
@@ -574,7 +574,7 @@ function CallView({
                 {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
               </div>
             )}
-            {hint.error && <p className="shrink-0 px-4 pb-3 text-[12px] text-danger-text">{hint.error}</p>}
+            {hint.error && <p className="shrink-0 px-4 pb-3 text-[13px] text-danger-text">{hint.error}</p>}
             {controls}
           </section>
           {transcript}
@@ -588,7 +588,7 @@ function CallView({
       <section className="product-frame relative flex max-h-[calc(100dvh-105px)] flex-col overflow-hidden max-lg:max-h-[calc(100dvh-165px)] max-lg:min-h-[min(520px,calc(100dvh-165px))]">
         <div className="flex shrink-0 items-center justify-between px-5 pt-4">
           {livePill}
-          <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
+          <span className="text-[13px] text-[var(--text-4)]">{hintsLeft}</span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-5">
           <div className="m-auto flex w-full max-w-xl flex-col gap-5">
@@ -613,7 +613,7 @@ function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
   return (
     <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]" aria-live="polite">
       <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-brand-text uppercase">
+        <p className="flex items-center gap-2 text-[13px] font-semibold tracking-[0.08em] text-brand-text uppercase">
           <Lightbulb className="size-3.5" /> {data.fromCoach ? "No rush. Try starting with" : "Try starting with"}
         </p>
         <button type="button" onClick={onClose} aria-label="Hide hint" className="text-[var(--text-4)] hover:text-foreground">

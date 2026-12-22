@@ -118,7 +118,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[12.5px]")}>
+            <Link href="/dashboard" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "btn-quiet h-8 px-3 text-[13px]")}>
               <ArrowLeft data-icon="inline-start" /> Dashboard
             </Link>
           </div>
@@ -271,7 +271,7 @@ function StartPanel({ joining, error, onJoin }: { joining: boolean; error: strin
       </div>
       <ul className="w-full space-y-2 text-left">
         {tips.map(({ icon: Icon, text }) => (
-          <li key={text} className="flex items-start gap-3 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3 text-[12.5px] text-[var(--text-2)]">
+          <li key={text} className="flex items-start gap-3 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3 text-[13px] text-[var(--text-2)]">
             <Icon className="mt-0.5 size-4 shrink-0 text-[var(--text-3)]" />
             {text}
           </li>
@@ -281,8 +281,8 @@ function StartPanel({ joining, error, onJoin }: { joining: boolean; error: strin
         {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
         {joining ? "Connecting…" : "Talk to Kai"}
       </Button>
-      <p className="text-[11.5px] text-[var(--text-4)]">You can code without a call. Your work is saved in this browser.</p>
-      {error && <p className="w-full rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[12.5px] text-danger-text">{error}</p>}
+      <p className="text-[13px] text-[var(--text-4)]">You can code without a call. Your work is saved in this browser.</p>
+      {error && <p className="w-full rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
     </section>
   );
 }
@@ -327,7 +327,7 @@ function VoicePanel() {
           </div>
           <div className="min-w-0">
             <p className="text-[15px] font-semibold tracking-[-0.01em]">Kai</p>
-            <p className="mt-0.5 flex items-center gap-2 text-[12.5px] text-[var(--text-3)]">
+            <p className="mt-0.5 flex items-center gap-2 text-[13px] text-[var(--text-3)]">
               <span className={cn("size-1.5 rounded-full", !live ? "animate-pulse bg-amber-300" : state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
               {live ? stateLabel[state] ?? state : "Connecting…"}
             </p>
@@ -355,11 +355,11 @@ function VoicePanel() {
       <aside className="glass flex min-h-[260px] flex-1 flex-col overflow-hidden rounded-[14px]">
         <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
           <p className="text-[13px] font-semibold">Conversation</p>
-          <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
+          <span className="text-[13px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
         </div>
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
           {lines.length === 0 ? (
-            <p className="flex h-full items-center justify-center text-center text-[12.5px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
+            <p className="flex h-full items-center justify-center text-center text-[13px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
           ) : (
             lines.map((l) =>
               l.you ? (
@@ -401,7 +401,7 @@ function ProblemList({
   return (
     <nav className="product-frame flex max-h-[440px] flex-col overflow-hidden lg:max-h-none" aria-label="Problems">
       <div className="border-b border-ink/[0.06] px-4 py-3">
-        <p className="flex items-baseline justify-between text-[12px] font-medium text-[var(--text-3)]">
+        <p className="flex items-baseline justify-between text-[13px] font-medium text-[var(--text-3)]">
           Problems <span className="tabular-nums text-[var(--text-4)]">{solvedCount} of {problems.length} solved</span>
         </p>
         <div className="mt-2 flex gap-1" role="img" aria-label={`${solvedCount} of ${problems.length} solved`}>
@@ -437,9 +437,9 @@ function ProblemList({
                 <StatusDot status={status} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{p.title}</span>
-                  <span className="block truncate text-[11px] font-normal text-[var(--text-4)]">{p.pattern}</span>
+                  <span className="block truncate text-[13px] font-normal text-[var(--text-4)]">{p.pattern}</span>
                 </span>
-                <span className={cn("text-[10.5px] capitalize", p.difficulty === "easy" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{p.difficulty}</span>
+                <span className={cn("text-[13px] capitalize", p.difficulty === "easy" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{p.difficulty}</span>
               </button>
             </li>
           );
@@ -451,11 +451,11 @@ function ProblemList({
           onClick={() => onOpen(next.problemId)}
           className="m-2 mt-0 rounded-lg border border-ink/[0.08] bg-ink/[0.03] px-3 py-2.5 text-left transition-colors hover:border-ink/20"
         >
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-3)]">
+          <span className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-3)]">
             <Target className="size-3" /> Up next
           </span>
           <span className="mt-0.5 block truncate text-[13px] font-medium">{next.title}</span>
-          <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--text-3)]">{next.reason}</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-[var(--text-3)]">{next.reason}</span>
         </button>
       )}
     </nav>

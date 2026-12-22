@@ -95,7 +95,7 @@
   --brand-tint: #5e5ce612;
   --text-2: #3c4149;
   --text-3: #5f636b;
-  --text-4: #8a8f98;
+  --text-4: #686d75;
   --ink: #000000;
   --surface: #ffffff;
   --surface-2: #ffffff;
@@ -149,7 +149,7 @@
   --brand-tint: #7170ff14;
   --text-2: #d0d6e0;
   --text-3: #8a8f98;
-  --text-4: #62666d;
+  --text-4: #83888f;
   --ink: #ffffff;
   --surface: #0b0c0d;
   --surface-2: #0f1011;
@@ -223,6 +223,7 @@
   font-weight: 590;
   letter-spacing: -0.032em;
   line-height: 1.02;
+  padding-bottom: 0.12em;
 }
 .title {
   font-weight: 590;
@@ -368,12 +369,12 @@
   border: 1px solid #ffffff14;
   background: #ffffff05;
   padding: 0.125rem 0.625rem;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-2);
 }
 
 .eyebrow {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 560;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -392,7 +393,7 @@
   height: 30px;
   padding: 0 12px;
   border-radius: 7px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-3);
   border: 0;
 }

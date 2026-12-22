@@ -8,12 +8,12 @@ import { api, apiBlob, type MarkerKind, type Replay, type ReplayMarker } from "@
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
-  strong: { name: "Strong answers", dot: "bg-emerald-500", band: "bg-emerald-500/25", text: "text-emerald-600 dark:text-emerald-300" },
-  filler: { name: "Fillers", dot: "bg-amber-400", band: "bg-amber-400/25", text: "text-amber-600 dark:text-amber-300" },
-  hedge: { name: "Hedges", dot: "bg-orange-400", band: "bg-orange-400/25", text: "text-orange-600 dark:text-orange-300" },
+  strong: { name: "Strong answers", dot: "bg-emerald-500", band: "bg-emerald-500/25", text: "text-emerald-700 dark:text-emerald-300" },
+  filler: { name: "Fillers", dot: "bg-amber-400", band: "bg-amber-400/25", text: "text-amber-700 dark:text-amber-300" },
+  hedge: { name: "Hedges", dot: "bg-orange-400", band: "bg-orange-400/25", text: "text-orange-700 dark:text-orange-300" },
   pause: { name: "Long pauses", dot: "bg-rose-400", band: "bg-rose-400/25", text: "text-rose-600 dark:text-rose-300" },
   "slow-start": { name: "Slow starts", dot: "bg-rose-300", band: "bg-rose-300/25", text: "text-rose-600 dark:text-rose-300" },
-  fast: { name: "Too fast", dot: "bg-red-500", band: "bg-red-500/20", text: "text-red-600 dark:text-red-300" },
+  fast: { name: "Too fast", dot: "bg-red-500", band: "bg-red-500/20", text: "text-red-700 dark:text-red-300" },
   grammar: { name: "Grammar", dot: "bg-teal-400", band: "bg-teal-400/20", text: "text-teal-600 dark:text-teal-300" },
 };
 const ORDER = Object.keys(KINDS) as MarkerKind[];
@@ -63,7 +63,7 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
           <h2 className="flex items-center gap-2 text-[14px] font-semibold">
             <AudioLines className="size-4 text-[var(--text-3)]" /> Replay your call
           </h2>
-          <p className="mt-1 text-[12.5px] text-[var(--text-3)]">Click a mark to hear that moment again.</p>
+          <p className="mt-1 text-[13px] text-[var(--text-3)]">Click a mark to hear that moment again.</p>
         </div>
       </div>
       {load.state === "error" ? (
@@ -163,7 +163,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
             </button>
           );
         })}
-        {!replay.markers.length && <p className="text-[12.5px] text-[var(--text-3)]">Nothing stood out in this call. Nice and steady.</p>}
+        {!replay.markers.length && <p className="text-[13px] text-[var(--text-3)]">Nothing stood out in this call. Nice and steady.</p>}
       </div>
 
       <div className="mt-5 flex items-center gap-4">
@@ -228,7 +228,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
             ))}
             <span className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: pct(time) }} />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-[var(--text-4)]">
+          <div className="mt-1.5 flex justify-between text-[13px] tabular-nums text-[var(--text-4)]">
             <span>{clock(time)}</span>
             <span className="flex gap-3">
               <span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-sm bg-ink/25" /> You</span>
@@ -249,7 +249,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
       <p className="mt-4 min-h-[44px] rounded-lg bg-ink/[0.03] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.06]" aria-live="polite">
         {nowSaying ? (
           <>
-            <span className="mr-2 text-[11px] font-semibold tracking-[0.08em] text-[var(--text-4)] uppercase">{nowSaying.speaker === "user" ? "You" : "Coach"}</span>
+            <span className="mr-2 text-[13px] font-semibold tracking-[0.08em] text-[var(--text-4)] uppercase">{nowSaying.speaker === "user" ? "You" : "Coach"}</span>
             {nowSaying.text}
           </>
         ) : (
