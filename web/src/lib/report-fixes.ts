@@ -8,9 +8,12 @@ export interface ReportFix {
   question?: string;
 }
 
+function normalize(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim();
+}
+
 function key(kind: string, text: string) {
-  const phrase = text.normalize("NFKC").toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim();
-  return kind + ":" + phrase;
+  return kind + ":" + normalize(text);
 }
 
 export function reportFixes(language: LanguageAnalysis, notebook: NotebookItem[]): ReportFix[] {
@@ -34,4 +37,23 @@ export function highlightSentence(transcript: TranscriptSegment[]) {
     .filter(Boolean);
   const clear = sentences.filter((s) => !/\b(um+|uh+|erm+)\b/i.test(s) && s.length <= 180);
   return (clear.length ? clear : sentences).sort((a, b) => b.length - a.length)[0];
+}
+
+export function retryQuestion(fix: ReportFix, transcript: TranscriptSegment[]) {
+  const phrase = normalize(fix.original);
+  const turns: { speaker: TranscriptSegment["speaker"]; text: string }[] = [];
+  for (const { speaker, text } of transcript) {
+    if (!text.trim()) continue;
+    const previous = turns.at(-1);
+    if (previous?.speaker === speaker) previous.text += " " + text.trim();
+    else turns.push({ speaker, text: text.trim() });
+  }
+
+  const matches = new Set<string>();
+  for (const [i, turn] of turns.entries()) {
+    if (turn.speaker !== "user" || !i || !phrase) continue;
+    if (` ${normalize(turn.text)} `.includes(` ${phrase} `)) matches.add(turns[i - 1].text);
+  }
+  if (matches.size === 1) return [...matches][0];
+  return fix.question?.trim() || null;
 }

@@ -6,6 +6,7 @@ import type { ReportFix } from "@/lib/report-fixes";
 import { Button } from "@/components/ui/button";
 import type { PronunciationItem } from "@/lib/api";
 import { compareSpeech, toWords, useListen, useSpeak, type Heard } from "@/hooks/use-speech";
+import { AnswerAgain } from "./answer-again";
 import { cn } from "@/lib/utils";
 
 type Speak = ReturnType<typeof useSpeak>;
@@ -28,7 +29,7 @@ function NoMicNote({ listen }: { listen: Listen }) {
   return null;
 }
 
-export function Fix({ fix, first = false }: { fix: ReportFix; first?: boolean }) {
+export function Fix({ fix, first = false, prompt }: { fix: ReportFix; first?: boolean; prompt?: string | null }) {
   const speech = useSpeak();
   const listen = useListen();
   const id = "repeat";
@@ -74,8 +75,9 @@ export function Fix({ fix, first = false }: { fix: ReportFix; first?: boolean })
         </button>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        {prompt && <AnswerAgain question={prompt} />}
         <ListenButton id="hear" text={fix.corrected} speech={speech} label="Hear it" />
-        {fix.kind === "answer" && listen.supported && (
+        {fix.kind === "answer" && !prompt && listen.supported && (
           <Button type="button" size="sm" variant={listening ? "destructive" : "default"} onClick={practise}>
             {listening ? <Square data-icon="inline-start" /> : <Mic data-icon="inline-start" />}
             {listening ? "Done" : "Say it"}
