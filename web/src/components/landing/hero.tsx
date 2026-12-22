@@ -224,7 +224,7 @@ export function Hero() {
             See how it works
           </Link>
         </div>
-        <p className="animate-rise mt-5 text-[13px] text-[var(--text-4)] [animation-delay:300ms]">Free plan · No card needed · Works in your browser</p>
+        <p className="animate-rise mt-5 text-[13px] text-[var(--text-4)] [animation-delay:300ms]">Works in your browser</p>
 
         <div className="animate-rise relative mt-16 w-full max-w-[1080px] [animation-delay:400ms]">
           <div aria-hidden className="absolute -inset-x-20 -top-24 -z-10 h-72 bg-[radial-gradient(ellipse_at_center,#7170ff40,transparent_65%)] blur-2xl" />

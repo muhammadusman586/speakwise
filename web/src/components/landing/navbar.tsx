@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "./logo";
@@ -9,30 +9,7 @@ import { AuthButtons } from "./auth-buttons";
 import { Container } from "./frame";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
-
-const links = [
-  { href: "#how-it-works", label: "How it works" },
-  { href: "#features", label: "Features" },
-  { href: "#scenarios", label: "Scenarios" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
-];
-
-export function Announcement() {
-  return (
-    <div className="border-b border-ink/[0.06] bg-deep">
-      <Container className="flex h-10 items-center justify-between text-[13px]">
-        <p className="truncate">
-          <span className="font-medium text-foreground">Three free practice calls every month</span>
-          <span className="ml-3 hidden text-[var(--text-3)] sm:inline">Interviews, client calls and vivas.</span>
-        </p>
-        <Link href="/sign-up" className="flex shrink-0 items-center gap-1.5 font-medium text-foreground/90 hover:text-foreground">
-          Start free <ArrowRight className="size-3.5" />
-        </Link>
-      </Container>
-    </div>
-  );
-}
+import { links } from "./links";
 
 export function Navbar() {
   return (
