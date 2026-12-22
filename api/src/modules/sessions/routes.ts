@@ -30,11 +30,15 @@ export const MAX_HINTS_PER_SESSION = 10;
 export const MAX_NUDGES_PER_SESSION = 10;
 
 const RECORDING_TYPES = ["audio/webm", "audio/mp4", "audio/ogg"];
-const MAX_RECORDING_MB = 40;
+const MAX_PART_MB = 4;
+const MAX_PARTS = 12;
 const recordingQuery = z.object({
   offsetSec: z.coerce.number().min(-4 * 3600).max(600).default(0),
   durationSec: z.coerce.number().min(0).max(4 * 3600),
-});
+  part: z.coerce.number().int().min(0).default(0),
+  parts: z.coerce.number().int().min(1).max(MAX_PARTS).default(1),
+}).refine(({ part, parts }) => part < parts, { path: ["part"], message: "part must be below parts" });
+const partQuery = z.object({ part: z.coerce.number().int().min(0).default(0) });
 
 /** A pending analysis older than this is treated as lost (e.g. the API restarted) and may be retried. */
 const STALE_ANALYSIS_MS = 3 * 60_000;
@@ -271,23 +275,25 @@ export function sessionsRouter(
   router.put(
     "/:id/recording",
     user,
-    express.raw({ type: "audio/*", limit: `${MAX_RECORDING_MB}mb` }),
+    express.raw({ type: "audio/*", limit: `${MAX_PART_MB}mb` }),
     async (req, res) => {
       const session = await load(req.params.id, res);
       const mime = String(req.header("content-type") ?? "").split(";")[0]!.trim();
       if (!RECORDING_TYPES.includes(mime) || !Buffer.isBuffer(req.body) || req.body.length === 0) {
         throw new HttpError(415, "bad_recording", "Send the call audio as audio/webm, audio/mp4 or audio/ogg");
       }
-      const { offsetSec, durationSec } = recordingQuery.parse(req.query);
-      const info = { mime, bytes: req.body.length, offsetSec, durationSec, savedAt: new Date().toISOString() };
-      if (!(await store.saveRecording(session.id, info, recordings, req.body))) throw notFound("Session");
-      res.status(201).json({ recording: info });
+      const { offsetSec, durationSec, part, parts } = recordingQuery.parse(req.query);
+      const info = { mime, bytes: req.body.length, offsetSec, durationSec, savedAt: new Date().toISOString(), ...(parts > 1 ? { parts } : {}) };
+      const saved = await store.saveRecording(session.id, info, recordings, req.body, part);
+      if (!saved) throw notFound("Session");
+      res.status(saved.recording ? 201 : 202).json(saved);
     },
   );
 
   router.get("/:id/recording", user, async (req, res) => {
     const session = await load(req.params.id, res);
-    const data = session.recording ? await recordings.read(session.id) : null;
+    const { part } = partQuery.parse(req.query);
+    const data = session.recording && part < (session.recording.parts ?? 1) ? await recordings.read(session.id, part) : null;
     if (!session.recording || !data) throw notFound("Recording");
     res.set("Cache-Control", "private, no-store").type(session.recording.mime).send(data);
   });

@@ -40,8 +40,9 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
         const token = await getToken();
         const replay = await api<Replay>(`/api/sessions/${sessionId}/replay`, { token });
         if (replay.recording) {
-          const blob = await apiBlob(`/api/sessions/${sessionId}/recording`, { token }).catch(() => null);
-          if (blob && !cancelled) url = URL.createObjectURL(blob);
+          const parts = await Promise.all(Array.from({ length: replay.recording.parts ?? 1 }, (_, part) =>
+            apiBlob(`/api/sessions/${sessionId}/recording?part=${part}`, { token }))).catch(() => null);
+          if (parts && !cancelled) url = URL.createObjectURL(new Blob(parts, { type: replay.recording.mime }));
         }
         if (!cancelled) setLoad({ state: "ready", replay, audioUrl: url });
       } catch (e) {

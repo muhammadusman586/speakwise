@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, isNotNull, lt, ne, or, sql } from "drizzle-orm
 import type { CodeSnapshot, RecordingInfo, Report, TranscriptSegment } from "../analysis/types.js";
 import type { ScenarioId } from "../scenarios/data.js";
 import type { EnglishLevel } from "../profile/levels.js";
-import type { RecordingFiles } from "../recordings/files.js";
+import { savePart, type RecordingFiles } from "../recordings/files.js";
 import type { Db } from "../../db/client.js";
 import { sessions, transcriptSegments } from "../../db/schema.js";
 
@@ -56,7 +56,7 @@ export interface SessionStore {
   useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
-  saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer): Promise<boolean>;
+  saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer, part?: number): Promise<false | { recording: RecordingInfo | null }>;
   deleteOwned(id: string, userId: string, files: RecordingFiles): Promise<boolean>;
 }
 
@@ -217,13 +217,14 @@ export class PostgresSessionStore implements SessionStore {
     return rows.length > 0;
   }
 
-  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer, part = 0) {
     // Hold the row lock through the write so an upload cannot outlive deletion.
     return this.db.transaction(async (tx) => {
-      const [row] = await tx.update(sessions).set({ recording: info }).where(eq(sessions.id, id)).returning({ id: sessions.id });
+      const [row] = await tx.update(sessions).set({ recording: null }).where(eq(sessions.id, id)).returning({ id: sessions.id });
       if (!row) return false;
-      await files.save(row.id, audio);
-      return true;
+      const recording = await savePart(files, row.id, info, audio, part);
+      if (recording) await tx.update(sessions).set({ recording }).where(eq(sessions.id, id));
+      return { recording };
     });
   }
 
@@ -344,16 +345,16 @@ export class InMemorySessionStore implements SessionStore {
     return true;
   }
 
-  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer) {
+  async saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer, part = 0) {
     const s = this.sessions.get(id);
     if (!s) return false;
-    await files.save(id, audio);
+    const recording = await savePart(files, id, info, audio, part);
     if (!this.sessions.has(id)) {
       await files.remove(id);
       return false;
     }
-    s.recording = info;
-    return true;
+    s.recording = recording;
+    return { recording };
   }
 
   async deleteOwned(id: string, userId: string, files: RecordingFiles) {

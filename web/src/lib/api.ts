@@ -236,6 +236,7 @@ export interface RecordingInfo {
   offsetSec: number;
   durationSec: number;
   savedAt: string;
+  parts?: number;
 }
 
 export type MarkerKind = "filler" | "hedge" | "pause" | "slow-start" | "fast" | "grammar" | "strong";
