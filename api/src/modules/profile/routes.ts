@@ -1,3 +1,4 @@
+import { goals } from "../../db/schema.js";
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { requireUser, type AuthProvider, type Caller } from "../../lib/auth.js";
@@ -8,6 +9,7 @@ const userIdOf = (res: Response) => (res.locals.caller as Extract<Caller, { kind
 
 const updateBody = z
   .object({
+    goal: z.enum(goals).nullable().optional(),
     explainIn: z.enum(EXPLAIN_LANGUAGES).optional(),
     englishLevel: z.enum(ENGLISH_LEVELS).optional(),
   })

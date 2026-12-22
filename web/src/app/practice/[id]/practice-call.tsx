@@ -35,6 +35,7 @@ export type CodingSetup = { problem: Problem; saved: CodeSnapshot | null };
 type Conn = { serverUrl: string; token: string; transcript: TranscriptSegment[] };
 
 export function PracticeCall({
+  goalLabel,
   resume,
   sessionId,
   scenario,
@@ -42,6 +43,7 @@ export function PracticeCall({
   focus,
   coding,
 }: {
+  goalLabel?: string;
   resume: boolean;
   sessionId: string;
   scenario: Scenario;
@@ -121,7 +123,7 @@ export function PracticeCall({
           <Logo />
           <div className="hidden items-center gap-2.5 sm:flex">
             <ScenarioIcon id={scenario.id} className="size-6 rounded-md [&_svg]:size-3.5" />
-            <span className="text-[13px] font-medium">{scenario.title}</span>
+            <span className="text-[13px] font-medium">{goalLabel ?? scenario.title}</span>
             <span className="text-[13px] text-[var(--text-4)]">·</span>
             <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
           </div>
@@ -140,7 +142,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby goalLabel={returning ? undefined : goalLabel} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -165,6 +167,7 @@ export function PracticeCall({
 }
 
 function Lobby({
+  goalLabel,
   resume,
   onEnd,
   scenario,
@@ -177,6 +180,7 @@ function Lobby({
   scenario: Scenario;
   targetRole: string;
   focus: string | null;
+  goalLabel?: string;
   resume: boolean;
   onEnd: () => void;
   joining: boolean;
@@ -214,10 +218,10 @@ function Lobby({
         <span className="chip">
           <ScenarioIcon id={scenario.id} className="size-4 rounded-[4px] [&_svg]:size-2.5" /> {scenario.aiRole}
         </span>
-        <h1 className="display text-gradient mt-5 text-[40px] sm:text-[52px]">{scenario.title}</h1>
-        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : scenario.description}</p>
+        <h1 className="display text-gradient mt-5 text-[40px] sm:text-[52px]">{goalLabel ?? scenario.title}</h1>
+        <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[var(--text-2)]">{resume ? "Your coach waits up to 90 seconds after a disconnect. Resume with your saved conversation or end the call for a report." : goalLabel ? scenario.openingLine : scenario.description}</p>
 
-        {!resume && <ul className="mt-8 grid max-w-lg gap-2">
+        {!goalLabel && !resume && <ul className="mt-8 grid max-w-lg gap-2">
           {tips.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3.5 rounded-xl border border-ink/[0.06] bg-ink/[0.02] p-3.5">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink/[0.05] ring-1 ring-ink/10">
@@ -236,6 +240,9 @@ function Lobby({
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
             {joining ? "Connecting…" : resume ? "Resume call" : error ? "Retry" : "Start the call"}
           </Button>
+          {goalLabel && !joining && (
+            <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>Change goal</Link>
+          )}
           {resume && <Button variant="outline" disabled={joining} onClick={onEnd}>End call</Button>}
           <p className="text-[12px] text-[var(--text-4)] max-sm:hidden">Your browser will ask to use the microphone.</p>
           <p className="text-[12px] text-[var(--text-3)]">This call is recorded. You can delete it from History.</p>

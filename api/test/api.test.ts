@@ -11,7 +11,7 @@ import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
 import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DiskRecordingFiles, MemoryRecordingFiles } from "../src/modules/recordings/files.js";
@@ -73,12 +73,83 @@ afterAll(async () => {
   await pg?.pool.end();
 });
 
+it.skipIf(!pg)("backfills existing speech without resetting preferences or counting silent calls", async () => {
+  const client = await pg!.pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`
+      CREATE TEMP TABLE user_profiles (user_id text PRIMARY KEY, explain_in text DEFAULT 'en');
+      CREATE TEMP TABLE sessions (id int, user_id text, created_at timestamptz);
+      CREATE TEMP TABLE transcript_segments (session_id int, speaker text, text text, start_sec real);
+      INSERT INTO user_profiles VALUES ('existing', 'ur');
+      INSERT INTO sessions VALUES
+        (1, 'existing', '2026-01-01 00:00Z'), (2, 'existing', '2026-01-02 00:00Z'),
+        (3, 'silent', '2026-01-01 00:00Z'), (4, 'no-profile', '2026-01-01 00:00Z');
+      INSERT INTO transcript_segments VALUES
+        (1, 'agent', 'Hello', 0), (1, 'user', 'Hi', 4), (2, 'user', 'Hello', 1),
+        (3, 'user', '  ', 1), (3, 'agent', 'Hello', 0), (4, 'user', 'Hello', 2);
+    `);
+    await client.query(await readFile(new URL("../drizzle/0009_goal_onboarding.sql", import.meta.url), "utf8"));
+    const { rows } = await client.query("SELECT * FROM user_profiles ORDER BY user_id");
+    expect(rows).toEqual([
+      { user_id: "existing", explain_in: "ur", goal: null, first_spoken_at: new Date("2026-01-01T00:00:04Z") },
+      { user_id: "no-profile", explain_in: "en", goal: null, first_spoken_at: new Date("2026-01-01T00:00:02Z") },
+    ]);
+  } finally {
+    await client.query("ROLLBACK");
+    client.release();
+  }
+});
+
 const stores: [string, () => SessionStore, () => ProfileStore][] = [["memory", () => new InMemorySessionStore(), () => new InMemoryProfileStore()]];
 if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db), () => new PostgresProfileStore(pg.db)]);
 
 describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const store = makeStore();
   const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings: new MemoryRecordingFiles() });
+
+  it("keeps a new learner in onboarding until nonempty speech and validates goal choices", async () => {
+    const user = { "x-test-user": "new-goal" };
+    const profile = async () => (await request(app).get("/api/me/profile").set(user).expect(200)).body.profile;
+    expect(await profile()).toMatchObject({ goal: null, firstSpokenAt: null });
+    for (const goal of ["job-interview", null, "client-call", "viva"]) {
+      await request(app).patch("/api/me/profile").set(user).send({ goal }).expect(200);
+      expect((await profile()).goal).toBe(goal);
+    }
+    await request(app).patch("/api/me/profile").set(user).send({ goal: "tech-interview" }).expect(400);
+    await request(app).patch("/api/me/profile").set(user).send({ firstSpokenAt: null }).expect(400);
+    const { body } = await request(app).post("/api/sessions").set(user).send({ scenarioId: "viva" }).expect(201);
+    await request(app).post(`/api/sessions/${body.session.id}/transcript`).set(user).send({
+      segments: [
+        { speaker: "agent", text: "Hello", start: 0, end: 2 },
+        { speaker: "user", text: " \t", start: 2, end: 3 },
+      ],
+    }).expect(202);
+    expect(await profile()).toMatchObject({ goal: "viva", firstSpokenAt: null });
+  });
+
+  it("keeps the earliest learner speech across out-of-order calls and deletion", async () => {
+    const user = { "x-test-user": "existing-goal" };
+    const profile = async () => (await request(app).get("/api/me/profile").set(user).expect(200)).body.profile;
+    const base = Date.parse("2026-01-01T12:00:00Z");
+    for (const [delay, earliest] of [[60000, 60000], [0, 0], [120000, 0]] as const) {
+      const { body } = await request(app).post("/api/sessions").set(user).send({ scenarioId: "job-interview" }).expect(201);
+      const path = `/api/sessions/${body.session.id}`;
+      await request(app).post(`${path}/transcript`).set("x-agent-key", "test-agent-key").send({
+        callStartMs: base + delay,
+        segments: [
+          { speaker: "agent", text: "Hello", start: 0, end: 1 },
+          { speaker: "user", text: "Hi", start: 1.25, end: 2 },
+          { speaker: "user", text: "I'm a developer", start: 3, end: 5 },
+        ],
+      }).expect(202);
+      await request(app).post(`${path}/complete`).set(user).expect(200);
+      await request(app).delete(path).set(user).expect(204);
+      expect((await profile()).firstSpokenAt).toBe(new Date(base + earliest + 1250).toISOString());
+    }
+    await request(app).patch("/api/me/profile").set(user).send({ explainIn: "ur" }).expect(200);
+    expect((await profile()).firstSpokenAt).toBe("2026-01-01T12:00:01.250Z");
+  });
 
   it("only lets the owner delete a call and removes its audio, transcript and report", async () => {
     const dir = await mkdtemp(join(tmpdir(), "speakwise-delete-"));

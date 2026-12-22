@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
+import { needsGoalPicker } from "@/lib/goals";
 import { levelInfo } from "@/lib/levels";
 import { dashboardStats, scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,7 @@ import { loadDashboardData } from "./data";
 import { ScoreChart } from "./score-chart";
 import { SessionTable } from "./session-table";
 import { StartButton } from "./start-button";
-import { LevelCard } from "./level-card";
+import { GoalPicker } from "./goal-picker";
 import { ScenarioIcon } from "./scenario-icon";
 import { MentorCard } from "./mentor-card";
 import { DrillCard } from "./drill-card";
@@ -53,6 +54,15 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 
 export default async function OverviewPage() {
   const [user, { scenarios, allScenarios, sessions, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  if (needsGoalPicker(profile)) {
+    return (
+      <>
+        <PageHeader title="Overview" />
+        <GoalPicker saved={profile.goal} />
+      </>
+    );
+  }
+
   const s = dashboardStats(sessions);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
   const suggested = scenarios.find((sc) => s.weakest && sc.focusSkills.includes(s.weakest.key)) ?? scenarios[0];
@@ -70,7 +80,6 @@ export default async function OverviewPage() {
 
       <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-5 p-4 md:p-8">
         <ApiError message={error} />
-        {profile && !profile.englishLevel && <LevelCard profile={profile} />}
 
         <section className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <Card className="panel-glow relative gap-0 p-0" data-name="welcome">

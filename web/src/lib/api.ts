@@ -1,3 +1,5 @@
+import type { Goal } from "./goals";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 export interface Scenario {
@@ -5,6 +7,7 @@ export interface Scenario {
   kind: "practice" | "placement" | "drill";
   title: string;
   aiRole: string;
+  openingLine: string;
   description: string;
   focusSkills: string[];
   defaultDurationMin: number;
@@ -148,6 +151,8 @@ export type EnglishLevel = "A2" | "B1" | "B2" | "C1";
 export type ExplainLanguage = "en" | "ur" | "roman-ur";
 
 export interface Profile {
+  goal: Goal | null;
+  firstSpokenAt: string | null;
   englishLevel: EnglishLevel | null;
   levelSource: "placement" | "call" | "self" | null;
   levelUpdatedAt: string | null;
