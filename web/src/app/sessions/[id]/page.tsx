@@ -9,7 +9,8 @@ import { Logo } from "@/components/landing/logo";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BetterAnswers, GrammarFixes, Pronunciation, WordUpgrades } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
-import { api, type LanguageFeedback, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
+import { LoadError } from "@/components/app/load-error";
+import { api, isNotFound, type LanguageFeedback, type PracticeSession, type Report, type Scenario, type TranscriptSegment } from "@/lib/api";
 import { CEFR_NAME as CEFR, LEVELS } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
@@ -33,8 +34,9 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
       api<{ transcript: TranscriptSegment[] }>(`/api/sessions/${id}/transcript`, { token }),
       api<{ scenarios: Scenario[] }>("/api/scenarios"),
     ]);
-  } catch {
-    notFound();
+  } catch (e) {
+    if (isNotFound(e)) notFound();
+    return <main className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
   }
   const scenario = scenarios.find((s) => s.id === session.scenarioId);
 

@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/app/page-header";
-import { ApiError } from "../api-error";
+import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
 import { SettingsForm } from "./settings-form";
 
@@ -14,8 +14,7 @@ export default async function SettingsPage() {
           <h2 className="title mt-2 text-[30px]">Level &amp; language</h2>
           <p className="mt-1.5 text-[14px] text-[var(--text-3)]">The coach adapts how it speaks to your level, and explains mistakes in the language you choose.</p>
         </div>
-        <ApiError message={error} />
-        {profile && <SettingsForm profile={profile} />}
+        {error ? <LoadError /> : profile && <SettingsForm profile={profile} />}
       </div>
     </>
   );
