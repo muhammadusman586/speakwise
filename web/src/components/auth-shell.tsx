@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/landing/logo";
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
@@ -6,6 +7,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       <div className="bg-dots absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]" />
       <Logo />
       {children}
+      <Link href="/privacy" className="text-[13px] text-muted-foreground hover:text-foreground">Privacy</Link>
     </div>
   );
 }
