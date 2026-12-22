@@ -22,10 +22,10 @@ function Waveform() {
 
 function Orb() {
   return (
-    <div className="relative flex size-[210px] items-center justify-center">
+    <div className="relative flex size-[170px] md:size-[210px] items-center justify-center">
       <span className="animate-pulse-ring absolute inset-6 rounded-full border border-[#7170ff]/40" />
       <span className="animate-pulse-ring absolute inset-6 rounded-full border border-[#4ea7fc]/30 [animation-delay:0.9s]" />
-      <div className="orb animate-breathe size-[168px]">
+      <div className="orb animate-breathe size-[132px] md:size-[168px]">
         <span className="grain" />
       </div>
     </div>
@@ -64,7 +64,7 @@ function ProductShot() {
             <span className="size-2.5 rounded-full bg-ink/10" />
           </div>
           <p className="text-[12.5px] text-[var(--text-3)]">
-            Mock interview <span className="mx-1.5 text-[var(--text-4)]">/</span>
+            <span className="hidden sm:inline">Mock interview <span className="mx-1.5 text-[var(--text-4)]">/</span></span>
             <span className="text-[var(--text-2)]">Sara, hiring manager</span>
           </p>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-3)]">
@@ -73,7 +73,7 @@ function ProductShot() {
         </div>
 
         <div className="grid md:grid-cols-[1fr_1.15fr]">
-          <div className="relative flex flex-col items-center justify-center gap-5 border-ink/[0.06] px-6 py-10 md:border-r">
+          <div className="relative flex flex-col items-center justify-center gap-5 border-ink/[0.06] px-6 py-8 md:py-10 md:border-r">
             <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_70%)]" />
             <div className="relative"><Orb /></div>
             <div className="relative text-center">
@@ -91,7 +91,7 @@ function ProductShot() {
             </div>
           </div>
 
-          <div className="flex flex-col text-left">
+          <div className="hidden flex-col text-left md:flex">
             <div className="flex flex-1 flex-col gap-5 p-6">
               <Line who="Sara">Tell me about a time you fixed a production bug under pressure.</Line>
               <Line who="You" you>
@@ -135,7 +135,7 @@ function ProductShot() {
 
 export function Hero() {
   return (
-    <section className="relative isolate pt-20 pb-10 sm:pt-28">
+    <section className="relative isolate pt-14 pb-10 sm:pt-28">
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px]" />
       <div aria-hidden className="grain pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] opacity-[0.04] [mask-image:linear-gradient(to_bottom,black_40%,transparent)]" />
       <Container className="flex flex-col items-center text-center">
@@ -155,7 +155,7 @@ export function Hero() {
         </div>
         <p className="animate-rise mt-5 text-[13px] text-[var(--text-4)] [animation-delay:300ms]">Works in your browser</p>
 
-        <div className="animate-rise relative mt-16 w-full max-w-[1080px] [animation-delay:400ms]">
+        <div className="animate-rise relative mt-10 w-full sm:mt-16 max-w-[1080px] [animation-delay:400ms]">
           <div aria-hidden className="absolute -inset-x-20 -top-24 -z-10 h-72 bg-[radial-gradient(ellipse_at_center,#7170ff40,transparent_65%)] blur-2xl" />
           <ProductShot />
         </div>

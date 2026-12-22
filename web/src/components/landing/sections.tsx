@@ -1,8 +1,7 @@
-import { ArrowRight, MessageSquareQuote, PenLine, Play } from "lucide-react";
+import { Mic, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Container } from "./frame";
 import { SectionHeading } from "./section-heading";
-import { FeatureTabs } from "./feature-tabs";
 import { CountUp } from "./reveal";
 import { Story } from "./story";
 
@@ -11,7 +10,7 @@ const i = (n: number) => ({ "--i": n }) as React.CSSProperties;
 
 function Canvas({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-[340px] items-center justify-center overflow-hidden rounded-[10px] border bg-card p-8">
+    <div className="relative flex items-center justify-center overflow-hidden rounded-[10px] border bg-card p-4 sm:min-h-[340px] sm:p-8">
       <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_85%)]" />
       <div className="relative w-full max-w-[420px]">{children}</div>
     </div>
@@ -20,86 +19,6 @@ function Canvas({ children }: { children: React.ReactNode }) {
 
 function Panel({ className, children }: { className?: string; children: React.ReactNode }) {
   return <div className={cn("rounded-[10px] border bg-card shadow-[0_1px_1px_#0e15120a,0_10px_28px_-14px_#0e151229]", className)}>{children}</div>;
-}
-
-const features = [
-  {
-    icon: MessageSquareQuote,
-    tab: "Fluency and pace",
-    title: "Every filler word, counted",
-    text: "Every “um” and “basically”, your pace and your long pauses.",
-    visual: (
-      <Panel className="p-5">
-        <p className="text-[12px] text-muted-foreground">Filler words this call</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[["um", 4], ["basically", 3], ["like", 2], ["you know", 1]].map(([w, n], k) => (
-            <span key={w} style={i(k)} className="step-in rounded-md border bg-background px-2.5 py-1 text-[13px]">“{w}” <span className="font-mono text-[11px] text-muted-foreground">×{n}</span></span>
-          ))}
-        </div>
-        <p className="mt-6 text-[12px] text-muted-foreground">Speaking pace</p>
-        <div className="relative mt-3 h-2 rounded-full bg-gradient-to-r from-amber-300/70 via-emerald-500/70 to-amber-300/70">
-          <span style={i(5)} className="step-in absolute top-1/2 left-[62%] size-4 -translate-y-1/2 rounded-full border-[3px] border-card bg-foreground shadow" />
-        </div>
-        <div className="mt-2 flex justify-between font-mono text-[11px] text-muted-foreground"><span>slow</span><span className="text-foreground">148 wpm</span><span>fast</span></div>
-      </Panel>
-    ),
-  },
-  {
-    icon: PenLine,
-    tab: "Grammar and STAR",
-    title: "Your own sentences, rewritten",
-    text: "A clearer version of what you said, and a STAR check on every story.",
-    visual: (
-      <Panel className="p-5">
-        <p style={i(0)} className="step-in text-[13.5px] text-muted-foreground line-through decoration-[#eb5757]/60">I am working here since two years.</p>
-        <p style={i(2)} className="step-in mt-1.5 text-[13.5px]">I have been working here for two years.</p>
-        <div className="mt-6 grid grid-cols-4 gap-2 text-center">
-          {[["S", true], ["T", true], ["A", true], ["R", false]].map(([l, ok], k) => (
-            <div key={l as string} style={i(3 + k)} className={cn("step-in rounded-md border py-2.5 font-mono text-[13px]", ok ? "border-emerald-600/30 bg-emerald-500/8 text-emerald-600 dark:text-emerald-400" : "border-amber-600/30 bg-amber-500/10 text-amber-600 dark:text-amber-300")}>
-              {l as string}
-            </div>
-          ))}
-        </div>
-        <p style={i(8)} className="step-in mt-3 text-[12px] text-amber-600 dark:text-amber-300">Missing: finish with the result and a number.</p>
-      </Panel>
-    ),
-  },
-  {
-    icon: Play,
-    tab: "Call replay",
-    title: "Hear the exact moment",
-    text: "Tap a slip in your report and the recording jumps right to it.",
-    visual: (
-      <Panel className="p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-full bg-foreground text-background"><Play className="size-4 fill-current" /></span>
-          <div className="relative h-2 flex-1 rounded-full bg-secondary">
-            <span className="grow-x absolute inset-y-0 left-0 w-[38%] rounded-full bg-emerald-500/70" />
-            {[22, 38, 61, 80].map((x, k) => (
-              <span key={x} style={{ ...i(2 + k), left: `${x}%` }} className={cn("step-in absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-card", k % 2 ? "bg-amber-500" : "bg-[#eb5757]")} />
-            ))}
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground">01:12</span>
-        </div>
-        <div style={i(7)} className="step-in mt-5 rounded-md border bg-background px-3 py-2.5 text-[13.5px]">
-          “So, <span className="rounded bg-amber-500/15 px-1 text-amber-700 dark:text-amber-300">basically</span>, I led the move to the new billing system.”
-        </div>
-      </Panel>
-    ),
-  },
-];
-
-export function Features() {
-  return (
-    <section id="features" className="scroll-mt-24 py-20">
-      <Container>
-        <SectionHeading kicker="Features" title="Feedback you can measure" />
-        <FeatureTabs
-          items={features.map(({ icon: Icon, visual, ...f }) => ({ ...f, icon: <Icon />, visual: <Canvas>{visual}</Canvas> }))}
-        />
-      </Container>
-    </section>
-  );
 }
 
 function tone(v: number) {
@@ -129,7 +48,7 @@ const story = [
   },
   {
     title: "Get scored",
-    text: "A one-minute report: six scores, your fillers and pace, and the three things to fix.",
+    text: "See your pace, pauses and every filler word, with one thing to fix first.",
     visual: (
       <Canvas>
         <Panel>
@@ -161,26 +80,23 @@ const story = [
   },
   {
     title: "Fix and retry",
-    text: "Record your answer to the same question again and hear the difference.",
+    text: "See your own sentence rewritten, hear the moment you said it, then answer again.",
     visual: (
       <Canvas>
-        <div className="flex flex-col gap-4">
-          <Panel className="p-4 text-[13px]">
-            <p className="text-muted-foreground">Practise next</p>
-            <p style={i(0)} className="step-in mt-1.5">Finish your story with the result and a number.</p>
-          </Panel>
-          <Panel className="flex items-center gap-4 p-5">
-            <div className="flex-1 rounded-md border bg-background p-4">
-              <p className="text-[12px] text-muted-foreground">First try</p>
-              <p className="display mt-1 text-4xl">58</p>
-            </div>
-            <ArrowRight style={i(1)} className="step-in size-5 text-muted-foreground" />
-            <div style={i(2)} className="step-in flex-1 rounded-md border border-emerald-600/30 bg-emerald-500/8 p-4">
-              <p className="text-[12px] text-muted-foreground">Retry</p>
-              <p className="display mt-1 text-4xl text-emerald-600 dark:text-emerald-400"><CountUp from={58} to={81} /></p>
-            </div>
-          </Panel>
-        </div>
+        <Panel className="p-5 text-[14px]">
+          <p style={i(0)} className="step-in text-muted-foreground line-through decoration-[#eb5757]/60">I am working here since two years.</p>
+          <p style={i(1)} className="step-in mt-1.5">I have been working here for two years.</p>
+          <div className="mt-5 flex flex-col gap-2 border-t pt-4">
+            {[["First answer", "0:42"], ["Your retry", "0:31"]].map(([label, time], k) => (
+              <div key={label} style={i(2 + k)} className="step-in flex items-center gap-3 rounded-md border bg-background px-3 py-2.5">
+                <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground"><Play className="size-3 fill-current" /></span>
+                <span className="flex-1">{label}</span>
+                <span className="font-mono text-[12px] text-muted-foreground">{time}</span>
+              </div>
+            ))}
+          </div>
+          <p style={i(4)} className="step-in mt-4 flex items-center gap-2 text-[13px] text-muted-foreground"><Mic className="size-3.5" /> Answer again</p>
+        </Panel>
       </Canvas>
     ),
   },
@@ -188,7 +104,7 @@ const story = [
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-24 py-20">
+    <section id="how-it-works" className="scroll-mt-24 py-10 sm:py-20">
       <Container>
         <SectionHeading kicker="How it works" title="Talk. Get scored. Fix it." />
         <Story steps={story} />

@@ -320,7 +320,6 @@
   .flip-inner[data-open] .flip-back, .flip:focus-visible .flip-back { opacity: 1; }
   @media (hover: hover) { .flip:hover .flip-back { opacity: 1; } }
 }
-@keyframes tab-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .product-frame {
   border-radius: 14px;
