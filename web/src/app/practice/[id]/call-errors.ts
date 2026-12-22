@@ -16,6 +16,7 @@ export function callStartError(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 409) return "This call has already ended.";
     if (e.status === 401) return "Your sign-in expired. Refresh the page, then try again.";
+    if (e.status === 429) return "Too many tries. Wait a few minutes and try again.";
     if (e.status === 503) return "Voice calls are unavailable right now. Try again in a few minutes.";
     return "Something went wrong on our side. Try again in a moment.";
   }

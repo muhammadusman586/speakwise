@@ -4,15 +4,15 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 
 ## Now
 - [x] CI on GitHub: type check, lint and tests for api, web and agent on every push
-- [ ] Mistake notebook: repeated grammar/word mistakes from all calls in one page, with counts and practice
+- [x] Mistake notebook: repeated grammar/word mistakes from all calls in one page, with counts and practice
 - [ ] Empty, loading and error states across the dashboard, practice, history and mentor pages
 
 ## Next
 - [ ] English level over time on the dashboard ("B1 → B2 in 3 weeks")
-- [ ] API hardening: request validation (zod) on every route, rate limits on AI routes, consistent error format
+- [x] API hardening: request validation (zod) on every route, rate limits on AI routes, consistent error format
 - [ ] Structured logging with request ids in api and agent
 - [ ] End-to-end tests (Playwright): sign in → start practice → report, with the voice call simulated
-- [ ] First-time onboarding: placement call → pick a goal → first recommended practice
+- [ ] First-time onboarding: pick a goal → first matching call
 - [ ] Before and after recordings: first answer next to the latest one
 
 ## Later
