@@ -47,8 +47,10 @@ test("sign in, pick a goal, practise a simulated call, read the report and delet
   await page.addScriptTag({
     content: await callFixture({ apiUrl: API_URL, sessionId: id, scenario: await scenarioFor("job-interview"), authenticated: true }),
   });
+  await page.getByLabel("Job title").fill("Teacher");
   await page.getByRole("button", { name: "Start the call" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-joined", "true");
+  expect((await asUser(auth, "GET", `/api/sessions/${id}`)).body.session.targetRole).toBe("Teacher");
   await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
 
   expect((await asUser(auth, "GET", "/api/me/profile")).body.profile).toMatchObject({ goal: "job-interview", firstSpokenAt: null });
