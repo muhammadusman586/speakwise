@@ -13,6 +13,7 @@ import { EditorState, IdleCheckIn, checkInInstructions, testRunInstructions, typ
 import { codingTools } from "./coding-tools.js";
 import { runMentor } from "./mentor/session.js";
 import { RejoinWindow } from "./rejoin.js";
+import { questionToRepeat, slowSpeed, speak } from "./repeat.js";
 import { wrapUpAtSec, wrapUpInstructions } from "./drill.js";
 
 type SttOutput = stt.SpeechEvent | string;
@@ -74,14 +75,19 @@ export default defineAgent({
     const style = brief.voice ?? { speechSpeed: 1, minEndpointingDelayMs: 500, maxEndpointingDelayMs: 3000 };
     logger.info({ sessionId, scenario: brief.scenario.id, englishLevel: brief.englishLevel, style }, "starting practice call");
 
+    const coachVoice = (speed: number) =>
+      new inference.TTS({
+        model: "cartesia/sonic-3",
+        voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
+        modelOptions: speed === 1 ? {} : { speed },
+      });
+    const slowVoice = coachVoice(slowSpeed(style.speechSpeed));
+    ctx.addShutdownCallback(() => slowVoice.close());
+
     const session = new voice.AgentSession({
       stt: new inference.STT({ model: "assemblyai/assemblyai-stt-3-7-realtime-agent", language: "en" }),
       llm: new inference.LLM({ model: "openai/gpt-4.1-mini" }),
-      tts: new inference.TTS({
-        model: "cartesia/sonic-3",
-        voice: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc",
-        modelOptions: style.speechSpeed === 1 ? {} : { speed: style.speechSpeed },
-      }),
+      tts: coachVoice(style.speechSpeed),
       turnHandling: {
         turnDetection: new inference.TurnDetector(),
         endpointing: { minDelay: style.minEndpointingDelayMs, maxDelay: style.maxEndpointingDelayMs },
@@ -198,6 +204,13 @@ export default defineAgent({
           else if (event.type === "hint_shown" && event.starter) {
             silence.learnerAskedForHint();
             coach.pendingNotes.push(hintSeenNote(event.starter));
+          } else if (event.type === "repeat_slowly" && canHelp) {
+            const spoken = coach.chatCtx.items.flatMap((m) => (m instanceof llm.ChatMessage ? [{ role: m.role, text: m.textContent ?? "" }] : []));
+            const question = questionToRepeat(spoken);
+            if (!question) return;
+            silence.learnerAskedForHint();
+            session.interrupt();
+            session.say(question, { audio: speak(slowVoice, question) });
           } else if (event.type === "tests_run" && event.run && editor) {
             editor.lastRun = event.run;
             idle?.activity();

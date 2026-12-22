@@ -16,8 +16,9 @@ import {
   useVoiceAssistant,
 } from "@livekit/components-react";
 import { ConnectionState, type TextStreamReader } from "livekit-client";
-import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
+import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, Volume2, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/landing/logo";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
@@ -487,16 +488,24 @@ function CallView({
         {isMicrophoneEnabled ? <Mic className="size-[18px]" /> : <MicOff className="size-[18px]" />}
       </button>
       {canHint && (
-        <Button
-          variant="ghost"
-          onClick={() => void hint.ask()}
-          disabled={!question || hint.loading}
-          title={question ? "Get a sentence to start your answer. The coach will wait." : "Available once the coach asks a question."}
-          className="btn-quiet h-11 px-4 text-[13px]"
-        >
-          {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
-          {hint.loading ? "Thinking…" : "I'm stuck"}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!question || hint.loading}
+            title={question ? undefined : "Available once the coach asks a question."}
+            className={cn(buttonVariants({ variant: "ghost" }), "btn-quiet h-11 px-4 text-[13px]")}
+          >
+            {hint.loading ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <LifeBuoy data-icon="inline-start" />}
+            {hint.loading ? "Thinking…" : "I'm stuck"}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="center" sideOffset={8} className="w-56">
+            <DropdownMenuItem className="min-h-11 px-3" disabled={!live} onClick={() => void sendCoachEvent(room, { type: "repeat_slowly" })}>
+              <Volume2 /> Say it more slowly
+            </DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11 px-3" onClick={() => void hint.ask()}>
+              <Lightbulb /> Help me start
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       <Button onClick={end} disabled={ending} className="btn-danger h-11 px-5 text-[13px]">
         <PhoneOff data-icon="inline-start" /> {ending ? "Ending…" : "End call"}
