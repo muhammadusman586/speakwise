@@ -243,6 +243,9 @@ function Lobby({
             {joining ? <Loader2 data-icon="inline-start" className="animate-spin" /> : <Mic data-icon="inline-start" />}
             {joining ? "Connecting…" : resume ? "Resume call" : error ? "Retry" : "Start the call"}
           </Button>
+          {scenario.id === "tech-interview" && !resume && !joining && (
+            <Link href="/mentor" className="hidden text-sm font-medium text-brand-text hover:underline lg:inline-flex">Practise with Kai first</Link>
+          )}
           {goalLabel && !joining && (
             <Link href="/dashboard" className={buttonVariants({ variant: "ghost" })}>Change goal</Link>
           )}

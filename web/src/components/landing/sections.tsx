@@ -1,4 +1,4 @@
-import { ArrowRight, Code2, MessageSquareQuote, PenLine, Play } from "lucide-react";
+import { ArrowRight, MessageSquareQuote, PenLine, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Container } from "./frame";
 import { SectionHeading } from "./section-heading";
@@ -83,34 +83,6 @@ const features = [
         </div>
         <div style={i(7)} className="step-in mt-5 rounded-md border bg-background px-3 py-2.5 text-[13.5px]">
           “So, <span className="rounded bg-amber-500/15 px-1 text-amber-700 dark:text-amber-300">basically</span>, I led the move to the new billing system.”
-        </div>
-      </Panel>
-    ),
-  },
-  {
-    icon: Code2,
-    tab: "Code mentor",
-    title: "Solve coding problems out loud",
-    text: "A voice mentor reads your code, runs the tests and gives hints, not answers.",
-    visual: (
-      <Panel className="overflow-hidden">
-        <pre style={i(0)} className="step-in overflow-x-auto border-b bg-background px-4 py-3 font-mono text-[12px] leading-relaxed text-muted-foreground">{`function pairSum(nums, target) {
-  const seen = new Map();
-  for (let i = 0; i < nums.length; i++) {
-    if (seen.has(target - nums[i])) return [seen.get(target - nums[i]), i];
-    seen.set(nums[i], i);
-  }
-}`}</pre>
-        <div className="flex flex-col gap-3 p-4">
-          <div className="flex items-center justify-between text-[12.5px]">
-            <span className="text-muted-foreground">Tests</span>
-            <span style={i(3)} className="step-in font-mono text-lime-700 dark:text-lime-400">4 of 4 passed</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {["Hash map", "Stack", "Sliding window"].map((p, k) => (
-              <span key={p} style={i(4 + k)} className={cn("step-in rounded-md border px-2.5 py-1 text-[12px]", k < 2 ? "border-lime-600/30 bg-lime-500/10 text-lime-700 dark:text-lime-400" : "bg-background text-muted-foreground")}>{p}</span>
-            ))}
-          </div>
         </div>
       </Panel>
     ),
