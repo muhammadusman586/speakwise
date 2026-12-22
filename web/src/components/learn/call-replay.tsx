@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
   strong: { name: "Strong answers", dot: "bg-emerald-500", band: "bg-emerald-500/25", text: "text-emerald-700 dark:text-emerald-300" },
   filler: { name: "Fillers", dot: "bg-amber-400", band: "bg-amber-400/25", text: "text-amber-700 dark:text-amber-300" },
-  hedge: { name: "Hedges", dot: "bg-orange-400", band: "bg-orange-400/25", text: "text-orange-700 dark:text-orange-300" },
+  hedge: { name: "Unsure words", dot: "bg-orange-400", band: "bg-orange-400/25", text: "text-orange-700 dark:text-orange-300" },
   pause: { name: "Long pauses", dot: "bg-rose-400", band: "bg-rose-400/25", text: "text-rose-600 dark:text-rose-300" },
   "slow-start": { name: "Slow starts", dot: "bg-rose-300", band: "bg-rose-300/25", text: "text-rose-600 dark:text-rose-300" },
   fast: { name: "Too fast", dot: "bg-red-500", band: "bg-red-500/20", text: "text-red-700 dark:text-red-300" },

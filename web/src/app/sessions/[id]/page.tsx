@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
 import { highlightSentence, reportFixes, retryQuestion, type ReportFix } from "@/lib/report-fixes";
+import { duration } from "@/lib/duration";
 import { SKILLS } from "@/lib/stats";
 import { Fix, Pronunciation } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
@@ -159,11 +160,6 @@ function PlacementResult({ language }: { language: LanguageFeedback | null | und
 }
 
 const tone = (n: number) => (n >= 80 ? "text-emerald-700 dark:text-emerald-400" : n >= 60 ? "text-amber-700 dark:text-amber-300" : "text-danger-text");
-function fmt(seconds: number) {
-  const sec = Math.round(seconds);
-  return sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`;
-}
-
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
@@ -242,7 +238,7 @@ function ReportView({
 
   const stats = [
     { label: "Words per minute", value: m.wordsPerMinute, note: m.wordsPerMinute < 120 ? "A bit slow" : m.wordsPerMinute > 160 ? "A bit fast" : "In range" },
-    { label: "Speaking time", value: fmt(m.speakingTimeSec) },
+    { label: "Speaking time", value: duration(m.speakingTimeSec) },
     { label: "Filler words", value: m.fillers.total },
     { label: "Long pauses", value: m.pauses.longPauses },
     { label: "Unsure words", value: m.hedges.total },
