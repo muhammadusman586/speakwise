@@ -31,6 +31,7 @@ export default defineConfig({
   use: { trace: "retain-on-failure", permissions: ["microphone"], launchOptions: { args: ["--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,PrivateNetworkAccessSendPreflights"] } },
   projects: [
     { name: "call-retry", testMatch: "call-retry.spec.mjs" },
+    { name: "answer-again", testMatch: "answer-again.spec.mjs" },
     ...(hasClerk
       ? [
           { name: "main-path-desktop", testMatch: "main-path.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },

@@ -6,7 +6,7 @@ import { DeleteCall } from "@/components/app/delete-call";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
-import { highlightSentence, reportFixes, type ReportFix } from "@/lib/report-fixes";
+import { highlightSentence, reportFixes, retryQuestion, type ReportFix } from "@/lib/report-fixes";
 import { SKILLS } from "@/lib/stats";
 import { Fix, Pronunciation } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
@@ -198,7 +198,7 @@ function Corrections({ fixes, transcript }: { fixes: ReportFix[]; transcript: Tr
     <>
       <Card className="mt-4 p-5 sm:p-7">
         <h2 className="text-lg font-semibold tracking-tight">Fix this first</h2>
-        <Fix first fix={first} />
+        <Fix first fix={first} prompt={retryQuestion(first, transcript)} />
       </Card>
       {rest.length > 0 && (
         <section className="mt-6">
@@ -249,6 +249,7 @@ function ReportView({
 
   return (
     <>
+      {placement && <PlacementResult language={lang} />}
       {ready ? (
         <Corrections fixes={fixes} transcript={transcript} />
       ) : (
@@ -260,7 +261,6 @@ function ReportView({
           {lang?.status !== "pending" && report.practiseNext[0] && <p className="mt-3 text-base">{report.practiseNext[0]}</p>}
         </section>
       )}
-      {placement && <PlacementResult language={lang} />}
       {report.technical && <SolutionCard result={report.technical} />}
       <CallReplay key={lang?.status ?? "none"} sessionId={sessionId} />
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { highlightSentence, reportFixes } from "../src/lib/report-fixes.ts";
+import { highlightSentence, reportFixes, retryQuestion } from "../src/lib/report-fixes.ts";
 
 const language = {
   corrections: [{ original: "I goes", corrected: "I go", explanation: "Use go with I." }],
@@ -27,4 +27,31 @@ test("a clean report quotes only the learner, even on older transcripts", () => 
     { speaker: "agent", text: "Please describe the project in detail." },
     { speaker: "user", text: "Um, I worked on it for a long time. I led the team." },
   ]), "I led the team.");
+});
+
+test("retry uses the original coach turn for the matching learner phrase", () => {
+  const transcript = [
+    { speaker: "agent", text: "Where do you work?" },
+    { speaker: "user", text: "At home." },
+    { speaker: "agent", text: "How do you travel?" },
+    { speaker: "user", text: "Well…" },
+    { speaker: "user", text: "I GO by train." },
+  ];
+  assert.equal(retryQuestion({ original: "I go" }, transcript), "How do you travel?");
+  assert.equal(retryQuestion({ original: "well I go" }, transcript), "How do you travel?");
+  assert.equal(retryQuestion({ original: "rain" }, transcript), null);
+  assert.equal(retryQuestion({ original: "At home", question: "Where?" }, transcript), "Where do you work?");
+  assert.equal(retryQuestion({ original: "At...home", question: "Where?" }, []), "Where?");
+});
+
+test("retry never guesses between questions or uses an unrelated turn", () => {
+  const transcript = [
+    { speaker: "agent", text: "What went well?" },
+    { speaker: "user", text: "The app." },
+    { speaker: "agent", text: "What would you change?" },
+    { speaker: "user", text: "The app design." },
+  ];
+  assert.equal(retryQuestion({ original: "app" }, transcript), null);
+  assert.equal(retryQuestion({ original: "missing" }, transcript), null);
+  assert.equal(retryQuestion({ original: "app" }, transcript.slice(1, 2)), null);
 });
