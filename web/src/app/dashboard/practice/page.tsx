@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { dashboardStats } from "@/lib/stats";
 import { PLACEMENT_ID } from "@/lib/levels";
 import { cn } from "@/lib/utils";
-import { ApiError } from "../api-error";
+import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
 import { StartButton } from "../start-button";
 import { ScenarioIcon } from "../scenario-icon";
@@ -13,6 +13,14 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default async function PracticePage() {
   const { scenarios, allScenarios, sessions, profile, error } = await loadDashboardData();
+  if (error) {
+    return (
+      <>
+        <PageHeader title="Practice" />
+        <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-4 md:p-8"><LoadError /></div>
+      </>
+    );
+  }
   const { weakest } = dashboardStats(sessions);
   const placement = allScenarios.find((s) => s.id === PLACEMENT_ID);
 
@@ -34,7 +42,6 @@ export default async function PracticePage() {
             </span>
           )}
         </div>
-        <ApiError message={error} />
 
         <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {scenarios.map((s) => {

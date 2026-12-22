@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { goals, needsGoalPicker } from "@/lib/goals";
-import { api, type Profile, type PracticeSession, type Scenario } from "@/lib/api";
+import { LoadError } from "@/components/app/load-error";
+import { api, isNotFound, type Profile, type PracticeSession, type Scenario } from "@/lib/api";
 import { PracticeCall, type CodingSetup } from "./practice-call";
 import type { CodeSnapshot, Problem } from "@/lib/api";
 
@@ -17,8 +18,9 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
       api<{ session: PracticeSession }>(`/api/sessions/${id}`, { token }),
       api<{ scenarios: Scenario[] }>("/api/scenarios"),
     ]);
-  } catch {
-    notFound();
+  } catch (e) {
+    if (isNotFound(e)) notFound();
+    return <main className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
   }
   if (session.status === "completed" || session.status === "ending") redirect(`/sessions/${id}`);
 

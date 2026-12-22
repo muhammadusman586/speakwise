@@ -36,6 +36,7 @@ export default defineConfig({
       ? [
           { name: "main-path-desktop", testMatch: "main-path.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "rate-limit", testMatch: "rate-limit.spec.mjs" },
+          { name: "not-found", testMatch: "not-found.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "main-path-phone", testMatch: "main-path.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
         ]
       : []),
