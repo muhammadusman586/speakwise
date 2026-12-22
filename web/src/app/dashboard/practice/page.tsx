@@ -21,7 +21,7 @@ export default async function PracticePage() {
       </>
     );
   }
-  const { weakest } = dashboardStats(sessions);
+  const { focus } = dashboardStats(sessions);
   const placement = allScenarios.find((s) => s.id === PLACEMENT_ID);
 
   return (
@@ -36,16 +36,16 @@ export default async function PracticePage() {
               The AI stays in role for the whole call. Speak naturally and get a full report when you hang up.
             </p>
           </div>
-          {weakest && (
+          {focus && (
             <span className="chip">
-              <Target className="size-3.5 text-brand-text" /> Working on <span className="font-medium text-foreground">{weakest.label.toLowerCase()}</span>
+              <Target className="size-3.5 text-brand-text" /> Working on <span className="font-medium text-foreground">{focus.label.toLowerCase()}</span>
             </span>
           )}
         </div>
 
         <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {scenarios.map((s) => {
-            const recommended = !!weakest && s.focusSkills.includes(weakest.key);
+            const recommended = !!focus && s.focusSkills.includes(focus.key);
             const done = sessions.filter((x) => x.scenarioId === s.id && x.status === "completed" && x.report);
             const best = done.length ? Math.max(...done.map((x) => x.report!.scores.overall)) : null;
             return (
@@ -81,7 +81,7 @@ export default async function PracticePage() {
                   <div className="flex flex-wrap gap-1.5">
                     <span className="chip"><Clock className="size-3" /> ~{s.defaultDurationMin} min</span>
                     {s.focusSkills.map((k) => (
-                      <span key={k} className={cn("chip", weakest?.key === k && "border-[#7170ff]/40 bg-[#7170ff]/10 text-brand-text-2")}>{cap(k)}</span>
+                      <span key={k} className={cn("chip", focus?.key === k && "border-[#7170ff]/40 bg-[#7170ff]/10 text-brand-text-2")}>{cap(k)}</span>
                     ))}
                   </div>
                   <div className="mt-auto flex items-center justify-between gap-3 border-t border-ink/[0.06] pt-4">

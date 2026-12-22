@@ -14,6 +14,12 @@ export const SKILLS: { key: SkillKey; label: string; hint: string }[] = [
 
 export type ScoredSession = PracticeSession & { report: Report };
 
+export function focusSkill(scores: Report["scores"]) {
+  const scored = SKILLS.filter((k) => typeof scores[k.key] === "number");
+  if (scored.length < 2) return null;
+  return scored.reduce((low, k) => (scores[k.key]! <= scores[low.key]! ? k : low));
+}
+
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const dayKey = (d: Date) => d.toLocaleDateString("en-CA");
 
@@ -24,7 +30,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
 
   const overall = scored.map((s) => s.report.scores.overall);
   const latest = scored.at(-1) ?? null;
-  const previous = scored.at(-2) ?? null;
+  const previous = latest ? scored.slice(0, -1).filter((s) => s.scenarioId === latest.scenarioId).at(-1) ?? null : null;
 
   const weekAgo = now.getTime() - 7 * 864e5;
   const thisWeek = scored.filter((s) => +new Date(s.completedAt ?? s.createdAt) >= weekAgo).length;
@@ -54,7 +60,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
       change: typeof last === "number" && typeof prev === "number" ? last - prev : null,
     };
   });
-  const weakest = skills.filter((s) => s.avg !== null).sort((a, b) => a.avg! - b.avg!)[0] ?? null;
+  const focus = latest ? focusSkill(latest.report.scores) : null;
 
   const fillerCounts = new Map<string, number>();
   for (const s of scored)
@@ -88,7 +94,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
     wpm: wpm === null ? null : Math.round(wpm),
     streak,
     skills,
-    weakest,
+    focus,
     topFillers,
     trend,
     practiseNext: latest?.report.practiseNext ?? [],
