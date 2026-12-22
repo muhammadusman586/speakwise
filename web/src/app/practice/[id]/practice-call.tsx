@@ -17,6 +17,7 @@ import {
 } from "@livekit/components-react";
 import { ConnectionState, type TextStreamReader } from "livekit-client";
 import { ArrowLeft, Clock, Flame, Headphones, Target, LifeBuoy, Lightbulb, Loader2, Mic, MicOff, PhoneOff, Volume2, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Logo } from "@/components/landing/logo";
@@ -61,6 +62,7 @@ export function PracticeCall({
   const [returning, setReturning] = useState(resume);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [jobTitle, setJobTitle] = useState(targetRole);
   const ended = useRef(false);
   /** Saves the call recording; set by the call view. */
   const beforeLeave = useRef<(() => Promise<void>) | null>(null);
@@ -88,7 +90,7 @@ export function PracticeCall({
       // Ask for the microphone first so the browser prompt appears before the AI starts talking.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
-      const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: {} });
+      const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: scenario.id === "job-interview" ? { jobTitle } : {} });
       setConn(res);
     } catch (e) {
       console.warn("Could not start the call", e);
@@ -126,10 +128,10 @@ export function PracticeCall({
           <div className="hidden items-center gap-2.5 sm:flex">
             <ScenarioIcon id={scenario.id} className="size-6 rounded-md [&_svg]:size-3.5" />
             <span className="text-[13px] font-medium">{goalLabel ?? scenario.title}</span>
-            {targetRole && (
+            {jobTitle.trim() && (
               <>
                 <span className="text-[13px] text-[var(--text-4)]">·</span>
-                <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
+                <span className="max-w-64 truncate text-[13px] text-[var(--text-3)]">{jobTitle}</span>
               </>
             )}
           </div>
@@ -148,7 +150,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} jobTitle={jobTitle} onJobTitle={setJobTitle} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -178,14 +180,16 @@ function Lobby({
   resume,
   onEnd,
   scenario,
-  targetRole,
+  jobTitle,
+  onJobTitle,
   focus,
   joining,
   error,
   onJoin,
 }: {
   scenario: Scenario;
-  targetRole: string;
+  jobTitle: string;
+  onJobTitle: (value: string) => void;
   focus: string | null;
   goalLabel?: string;
   firstCall: boolean;
@@ -215,7 +219,7 @@ function Lobby({
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate level." },
       ]
     : [
-        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: targetRole ? `Target role: ${targetRole}` : "You can end the call at any time." },
+        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: "You can end the call at any time." },
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate feedback." },
         { icon: LifeBuoy, title: "Stuck? Ask for a hint", text: "Press “I'm stuck” and the coach gives you a way to start." },
       ];
@@ -244,6 +248,22 @@ function Lobby({
             </li>
           ))}
         </ul>}
+
+        {scenario.id === "job-interview" && !resume && (
+          <label className="mt-6 block max-w-xs text-[13px] font-medium">
+            Job title <span className="font-normal text-[var(--text-3)]">(optional)</span>
+            <Input
+              name="jobTitle"
+              autoComplete="organization-title"
+              maxLength={80}
+              placeholder="Teacher, accountant…"
+              value={jobTitle}
+              disabled={joining}
+              onChange={(e) => onJobTitle(e.target.value)}
+              className="mt-2 h-11 text-[16px] font-normal placeholder:text-[var(--text-3)] md:text-[14px]"
+            />
+          </label>
+        )}
 
         <div className="mt-8 flex flex-wrap items-center gap-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-md:-mx-4 md:max-lg:-mx-6 max-lg:border-t max-lg:border-ink/[0.06] max-lg:bg-background/80 max-md:px-4 md:max-lg:px-6 max-lg:py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:backdrop-blur-xl">
           <Button size="lg" onClick={onJoin} disabled={joining} className="btn-brand h-11 px-6 text-[14px]">

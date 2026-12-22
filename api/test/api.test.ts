@@ -253,6 +253,39 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     expect(res.body.error.code).toBe("validation_error");
   });
 
+  it("uses an optional job title only for a job interview that has not started", async () => {
+    const { config } = await import("../src/config.js");
+    const original = { ...config };
+    Object.assign(config, { livekitEnabled: true, LIVEKIT_API_KEY: "fixture", LIVEKIT_API_SECRET: "x".repeat(32) });
+    try {
+      const create = async (scenarioId: string) =>
+        (await request(app).post("/api/sessions").set(AS).send({ scenarioId }).expect(201)).body.session.id as string;
+      const join = (id: string, body: object) => request(app).post(`/api/sessions/${id}/token`).set(AS).send(body);
+      const role = async (id: string) => (await store.get(id))?.targetRole;
+      const id = await create("job-interview");
+      await join(id, { jobTitle: "x".repeat(81) }).expect(400);
+      await join(id, { jobTitle: " Teacher " }).expect(200);
+      expect(await role(id)).toBe("Teacher");
+      const agentUrl = `/api/agent/sessions/${id}`;
+      const agentKey = { "x-agent-key": "test-agent-key" };
+      expect((await request(app).get(agentUrl).set(agentKey).expect(200)).body.instructions).toContain("Teacher");
+      await request(app).post(`${agentUrl}/start`).set(agentKey).expect(200);
+      await join(id, { jobTitle: "Accountant" }).expect(200);
+      expect(await role(id)).toBe("Teacher");
+
+      const cleared = await create("job-interview");
+      await join(cleared, { jobTitle: "Teacher" }).expect(200);
+      await join(cleared, { jobTitle: "" }).expect(200);
+      expect(await role(cleared)).toBe("");
+
+      const viva = await create("viva");
+      await join(viva, { jobTitle: "Teacher" }).expect(200);
+      expect(await role(viva)).toBe("");
+    } finally {
+      Object.assign(config, original);
+    }
+  });
+
   it("rejoins the same learner and restores saved turns after repeated refreshes", async () => {
     const { config } = await import("../src/config.js");
     const original = { ...config };

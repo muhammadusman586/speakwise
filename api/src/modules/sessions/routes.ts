@@ -164,8 +164,12 @@ export function sessionsRouter(
       logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
       throw new HttpError(503, "voice_not_configured", "Voice calls are unavailable right now");
     }
-    const { name } = tokenBody.parse(req.body ?? {});
+    const { name, jobTitle } = tokenBody.parse(req.body ?? {});
     const scenario = getScenario(session.scenarioId)!;
+    if (jobTitle !== undefined && scenario.id === "job-interview" && session.status === "created") {
+      await store.setTargetRole(session.id, jobTitle);
+      session.targetRole = jobTitle;
+    }
     const token = await createRoomToken({
       roomName: session.roomName,
       identity: `learner-${session.id}`,

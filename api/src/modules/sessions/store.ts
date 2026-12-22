@@ -46,6 +46,7 @@ export interface SessionStore {
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
+  setTargetRole(id: string, targetRole: string): Promise<void>;
   startCall(id: string): Promise<boolean>;
   endCall(id: string): Promise<void>;
   appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech): Promise<number | undefined>;
@@ -141,6 +142,10 @@ export class PostgresSessionStore implements SessionStore {
       end: endSec,
       ...(words ? { words } : {}),
     }));
+  }
+
+  async setTargetRole(id: string, targetRole: string) {
+    await this.db.update(sessions).set({ targetRole }).where(and(eq(sessions.id, id), eq(sessions.status, "created")));
   }
 
   async startCall(id: string) {
@@ -281,6 +286,11 @@ export class InMemorySessionStore implements SessionStore {
 
   async getTranscript(id: string) {
     return [...(this.transcripts.get(id) ?? [])];
+  }
+
+  async setTargetRole(id: string, targetRole: string) {
+    const s = this.sessions.get(id);
+    if (s?.status === "created") s.targetRole = targetRole;
   }
 
   async startCall(id: string) {

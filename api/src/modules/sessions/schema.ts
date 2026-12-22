@@ -62,6 +62,9 @@ export const codeBody = z.object({
 
 export type CodeSnapshotInput = z.infer<typeof codeBody>;
 
-export const tokenBody = z.object({ name: z.string().trim().max(60).optional() });
+export const tokenBody = z.object({
+  name: z.string().trim().max(60).optional(),
+  jobTitle: z.string().trim().max(80).optional(),
+});
 
 export type CreateSessionInput = z.infer<typeof createSessionBody>;
