@@ -67,9 +67,16 @@ test("sign in, pick a goal, practise a simulated call, read the report and delet
 
   await expect(page.getByText("Call report")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("overall score")).toBeVisible();
+  await expect(page.getByText("overall score").locator("..")).toHaveText(/overall score\d+ \/ 100/);
+  await expect(page.getByText("Replay your call")).toHaveCount(0);
+  await expect(page.locator("details[open]")).toHaveCount(0);
+  await expect(page.getByText("Filler words", { exact: true })).toBeHidden();
+  await page.getByText("Numbers", { exact: true }).click();
   await expect(page.getByText("Filler words", { exact: true })).toBeVisible();
   await expect(page.getByText("Replace \"um\"")).toBeVisible();
   await expect(page.getByText("Words per minute", { exact: true })).toBeVisible();
+  await page.getByText("Transcript", { exact: true }).click();
+  await expect(page.getByText(answer, { exact: true })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBe(0);
 
