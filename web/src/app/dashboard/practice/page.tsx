@@ -9,12 +9,6 @@ import { loadDashboardData } from "../data";
 import { StartButton } from "../start-button";
 import { ScenarioIcon } from "../scenario-icon";
 
-const openers: Record<string, string> = {
-  "job-interview": "Tell me about a project you're really proud of.",
-  "client-call": "We need this live by Friday. Is that realistic?",
-  viva: "Why did you choose this method over the alternatives?",
-};
-
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export default async function PracticePage() {
@@ -54,7 +48,7 @@ export default async function PracticePage() {
                 className={cn("group relative gap-0 overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-0.5", recommended && "!shadow-[inset_0_1px_0_#ffffff14,0_0_0_1px_#7170ff55,0_0_40px_-12px_#7170ff99]")}
               >
                 <div
-                  className="relative h-44 overflow-hidden border-b border-ink/[0.06] p-5"
+                  className="relative flex min-h-44 flex-col justify-between gap-3 overflow-hidden border-b border-ink/[0.06] p-5"
                   style={{ background: "var(--surface)" }}
                 >
                   <div className="bg-dots absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
@@ -66,9 +60,9 @@ export default async function PracticePage() {
                       </span>
                     )}
                   </div>
-                  <div className="glass absolute right-5 bottom-5 left-5 rounded-xl px-3.5 py-2.5 transition-transform duration-300 group-hover:-translate-y-0.5">
+                  <div className="glass relative rounded-xl px-3.5 py-2.5 transition-transform duration-300 group-hover:-translate-y-0.5">
                     <p className="text-[10.5px] font-medium text-[var(--text-4)]">{cap(s.aiRole)}</p>
-                    <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-2)]">&ldquo;{openers[s.id] ?? s.description}&rdquo;</p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-[var(--text-2)]">&ldquo;{s.openingLine}&rdquo;</p>
                   </div>
                 </div>
 

@@ -268,6 +268,7 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
       await request(app).post(`/api/sessions/${id}/transcript`).set(AS).send({ segments }).expect(202);
       const claims = (token: string) => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString());
       expect(claims(first.token).roomConfig.departureTimeout).toBe(120);
+      expect(JSON.parse(claims(first.token).metadata)).toEqual({ sessionId: id, scenarioId: "viva" });
       for (let n = 0; n < 2; n++) {
         const resumed = (await join()).body;
         expect(resumed.roomName).toBe(first.roomName);

@@ -42,7 +42,7 @@ export function SessionTable({ sessions, scenarios, deletable = false }: { delet
                   <ScenarioIcon id={s.scenarioId} className="size-8" />
                   <span>
                     <span className="text-[13px] font-medium">{titleFor(s.scenarioId)}</span>
-                    <span className="block text-[11.5px] text-[var(--text-3)]">{s.targetRole}</span>
+                    {s.targetRole && (<span className="block text-[11.5px] text-[var(--text-3)]">{s.targetRole}</span>)}
                   </span>
                 </Link>
               </TableCell>
