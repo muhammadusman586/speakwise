@@ -3,7 +3,6 @@ import path from "node:path";
 import { HttpError } from "../../lib/errors.js";
 import type { RecordingInfo } from "../analysis/types.js";
 
-/** Where call recordings are kept. Swap for object storage (S3, R2) in production. */
 export interface RecordingFiles {
   save(sessionId: string, data: Buffer, part?: number): Promise<void>;
   read(sessionId: string, part?: number): Promise<Buffer | null>;
