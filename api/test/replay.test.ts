@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { computeMetrics } from "../src/modules/analysis/metrics.js";
 import { buildMarkers } from "../src/modules/analysis/replay.js";
 import type { Report, TranscriptSegment } from "../src/modules/analysis/types.js";
 
@@ -21,6 +22,13 @@ describe("replay markers", () => {
     };
     const m = buildMarkers([agent(0, 2.5), seg], null);
     expect(m).toEqual([{ kind: "filler", at: 3.4, label: '"um"', detail: "Filler word" }]);
+  });
+
+  it("marks the same fillers the report counts", () => {
+    const seg: TranscriptSegment = { speaker: "user", text: "Um, I like Go and, like, I use it, like most teams. You know, um, it works.", start: 3, end: 9 };
+    const markers = buildMarkers([agent(0, 2.5), seg], null).filter((x) => x.kind === "filler");
+    expect(markers.filter((x) => x.label === '"like"')).toHaveLength(2);
+    expect(markers).toHaveLength(computeMetrics([agent(0, 2.5), seg]).fillers.total);
   });
 
   it("finds slow starts, long pauses and rushed answers", () => {
