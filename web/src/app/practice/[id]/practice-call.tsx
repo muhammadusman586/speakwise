@@ -86,7 +86,6 @@ export function PracticeCall({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
       const res = await api<Conn>(`/api/sessions/${sessionId}/token`, { method: "POST", token: await getToken(), body: {} });
-      setReturning(true);
       setConn(res);
     } catch (e) {
       console.warn("Could not start the call", e);
@@ -154,7 +153,7 @@ export function PracticeCall({
             connect
             audio
             video={false}
-            onConnected={() => { connected.current = true; }}
+            onConnected={() => { connected.current = true; setReturning(true); }}
             onDisconnected={disconnected}
             onError={roomError}
             className="flex min-h-0 flex-1 flex-col"
