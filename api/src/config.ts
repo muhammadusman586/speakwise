@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default(process.env.VERCEL ? "production" : "development"),
   CORS_ORIGINS: z.string().default("http://localhost:3000"),
   LIVEKIT_URL: z.string().optional().default(""),
   LIVEKIT_API_KEY: z.string().optional().default(""),
