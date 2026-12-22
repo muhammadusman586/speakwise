@@ -1,0 +1,19 @@
+"use client";
+
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+
+export function LoadError() {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <Card className="items-center gap-3 py-12 text-center">
+      <p role="alert">We can’t load your calls right now. They are safe.</p>
+      <Button variant="outline" disabled={pending} onClick={() => startTransition(() => router.refresh())}>
+        {pending ? "Loading…" : "Try again"}
+      </Button>
+    </Card>
+  );
+}

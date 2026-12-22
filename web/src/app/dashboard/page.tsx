@@ -9,7 +9,7 @@ import { needsGoalPicker } from "@/lib/goals";
 import { levelInfo } from "@/lib/levels";
 import { dashboardStats, scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
-import { ApiError } from "./api-error";
+import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "./data";
 import { ScoreChart } from "./score-chart";
 import { SessionTable } from "./session-table";
@@ -54,6 +54,14 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 
 export default async function OverviewPage() {
   const [user, { scenarios, allScenarios, sessions, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  if (error) {
+    return (
+      <>
+        <PageHeader title="Overview" />
+        <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-4 md:p-8"><LoadError /></div>
+      </>
+    );
+  }
   if (needsGoalPicker(profile)) {
     return (
       <>
@@ -79,8 +87,6 @@ export default async function OverviewPage() {
       </PageHeader>
 
       <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-5 p-4 md:p-8">
-        <ApiError message={error} />
-
         <section className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <Card className="panel-glow relative gap-0 p-0" data-name="welcome">
             <div aria-hidden className="grain pointer-events-none absolute inset-0 opacity-[0.035]" />

@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { dashboardStats } from "@/lib/stats";
 import { cn } from "@/lib/utils";
-import { ApiError } from "../api-error";
+import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
 import { SessionTable } from "../session-table";
 import { StartButton } from "../start-button";
@@ -20,6 +20,14 @@ const duration = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.r
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show = "all" } = await searchParams;
   const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
+  if (error) {
+    return (
+      <>
+        <PageHeader title="History" />
+        <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-4 md:p-8"><LoadError /></div>
+      </>
+    );
+  }
   const s = dashboardStats(sessions);
   const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
@@ -41,7 +49,6 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <h2 className="title mt-2 text-[30px]">History</h2>
           <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Calls without learner speech or a report are hidden after 24 hours.</p>
         </div>
-        <ApiError message={error} />
 
         <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4">
           {tiles.map((t, i) => (
