@@ -1,3 +1,5 @@
+import { buildAgentInstructions, scenarios } from "../src/modules/scenarios/data.js";
+import { createSessionBody } from "../src/modules/sessions/schema.js";
 import { describe, expect, it } from "vitest";
 import { LlmLanguageCoach, buildMessages, explainRule, formatTranscript } from "../src/modules/coach/language.js";
 import { LlmHintCoach, buildHintMessages } from "../src/modules/coach/hint.js";
@@ -140,5 +142,33 @@ describe("hints", () => {
     expect(voiceStyle(null)).toEqual(voiceStyle("B1"));
     expect(toEnglishLevel("A1")).toBe("A2");
     expect(toEnglishLevel("C2")).toBe("C1");
+  });
+});
+
+describe("learner background", () => {
+  it.each(scenarios)("keeps $id neutral when no role is supplied", (scenario) => {
+    const defaults = createSessionBody.parse({ scenarioId: scenario.id });
+    expect(defaults).toMatchObject({ targetRole: "", level: "" });
+    const context = { ...defaults, scenarioTitle: scenario.title, aiRole: scenario.aiRole };
+    const prompts = [
+      buildAgentInstructions(scenario, context),
+      buildMessages(transcript, context)[1]!.content,
+      buildHintMessages({ ...context, question: scenario.openingLine, englishLevel: null, explainIn: "en" })[1]!.content,
+    ];
+    for (const prompt of prompts) {
+      expect(prompt).toContain("only what the learner says");
+      expect(prompt).not.toMatch(/software engineer|junior|target role is|\{[^}]+\}/i);
+    }
+  });
+
+  it("ignores seniority without a target role", () => {
+    expect(createSessionBody.parse({ scenarioId: "viva", level: "senior" }).level).toBe("");
+  });
+
+  it("keeps explicit seniority in hints and supports a role alone", () => {
+    const hint = buildHintMessages({ ...ctx, question: "Why?", englishLevel: null, explainIn: "en" });
+    expect(hint[1]!.content).toContain("junior Frontend Developer");
+    const role = createSessionBody.parse({ scenarioId: "job-interview", targetRole: "Teacher" });
+    expect(buildAgentInstructions(scenarios[0]!, role)).toContain("target role is Teacher.");
   });
 });

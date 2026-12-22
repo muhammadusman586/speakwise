@@ -59,8 +59,12 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
         <div className="flex items-center gap-2.5 text-[12.5px] text-[var(--text-3)]">
           <ScenarioIcon id={session.scenarioId} className="size-6 rounded-md [&_svg]:size-3.5" />
           <span className="font-medium text-[var(--text-2)]">{scenario?.title ?? session.scenarioId}</span>
-          <span className="text-[var(--text-4)]">·</span>
-          <span>{session.targetRole}</span>
+          {session.targetRole && (
+            <>
+              <span className="text-[var(--text-4)]">·</span>
+              <span>{session.targetRole}</span>
+            </>
+          )}
           <span className="hidden text-[var(--text-4)] sm:inline">·</span>
           <span className="hidden sm:inline">{date}</span>
         </div>

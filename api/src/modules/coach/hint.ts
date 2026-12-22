@@ -1,3 +1,4 @@
+import { learnerContext } from "../scenarios/learner.js";
 import { z } from "zod";
 import type { ChatMessage, JsonLlm } from "./llm.js";
 import { explainLanguageName, type EnglishLevel, type ExplainLanguage } from "../profile/levels.js";
@@ -8,6 +9,7 @@ export interface HintRequest {
   scenarioTitle: string;
   aiRole: string;
   targetRole: string;
+  level?: string;
   englishLevel: EnglishLevel | null;
   explainIn: ExplainLanguage;
 }
@@ -52,7 +54,7 @@ ${req.said ? "If they already started an answer, make the starter continue natur
       role: "user",
       content:
         `Call: ${req.scenarioTitle}. The partner (${req.aiRole}) just asked: "${req.question}"\n` +
-        `The learner is practising for: ${req.targetRole}.` +
+        learnerContext(req) +
         (req.said ? `\nWhat the learner has said so far: "${req.said}"` : ""),
     },
   ];

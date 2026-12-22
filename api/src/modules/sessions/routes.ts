@@ -170,7 +170,12 @@ export function sessionsRouter(
       roomName: session.roomName,
       identity: `learner-${session.id}`,
       name,
-      metadata: { sessionId: session.id, scenarioId: scenario.id, targetRole: session.targetRole, level: session.level },
+      metadata: {
+        sessionId: session.id,
+        scenarioId: scenario.id,
+        ...(session.targetRole && { targetRole: session.targetRole }),
+        ...(session.targetRole && session.level && { level: session.level }),
+      },
       departureTimeout: 120,
       agentMetadata: session.status === "created" ? { sessionId: session.id } : undefined,
     });
@@ -198,6 +203,7 @@ export function sessionsRouter(
         scenarioTitle: scenario.title,
         aiRole: scenario.aiRole,
         targetRole: session.targetRole,
+        level: session.level,
         englishLevel: session.englishLevel,
         explainIn,
       });

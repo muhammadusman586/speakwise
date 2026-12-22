@@ -1,3 +1,4 @@
+import { learnerContext } from "../scenarios/learner.js";
 import { z } from "zod";
 import type { LanguageAnalysis, TranscriptSegment } from "../analysis/types.js";
 import type { ChatMessage, JsonLlm } from "./llm.js";
@@ -74,7 +75,8 @@ export function buildMessages(segments: TranscriptSegment[], ctx: CallContext): 
       role: "user",
       content:
         `Practice scenario: ${ctx.scenarioTitle}. The PARTNER played: ${ctx.aiRole}. ` +
-        `The learner is practising for a ${ctx.level} ${ctx.targetRole} role.\n\nTranscript:\n${formatTranscript(segments)}`,
+        learnerContext(ctx) +
+        `\n\nTranscript:\n${formatTranscript(segments)}`,
     },
   ];
 }

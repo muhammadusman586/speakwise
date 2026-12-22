@@ -124,8 +124,12 @@ export function PracticeCall({
           <div className="hidden items-center gap-2.5 sm:flex">
             <ScenarioIcon id={scenario.id} className="size-6 rounded-md [&_svg]:size-3.5" />
             <span className="text-[13px] font-medium">{goalLabel ?? scenario.title}</span>
-            <span className="text-[13px] text-[var(--text-4)]">·</span>
-            <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
+            {targetRole && (
+              <>
+                <span className="text-[13px] text-[var(--text-4)]">·</span>
+                <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
+              </>
+            )}
           </div>
           {!conn ? (
             <div className="flex items-center gap-2">
@@ -207,7 +211,7 @@ function Lobby({
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate level." },
       ]
     : [
-        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: `Practising for a ${targetRole} role.` },
+        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: targetRole ? `Target role: ${targetRole}` : "You can end the call at any time." },
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate feedback." },
         { icon: LifeBuoy, title: "Stuck? Ask for a hint", text: "Press “I'm stuck” and the coach gives you a way to start." },
       ];
