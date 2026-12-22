@@ -369,6 +369,7 @@ function CallView({
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const transcriptions = useTranscriptions();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const callRef = useRef<HTMLElement>(null);
 
   const lines = useMemo(
     () => [
@@ -390,6 +391,11 @@ function CallView({
   const canHint = scenario.kind !== "placement";
   const hint = useHint(sessionId, question, saidSince, (starter) => void sendCoachEvent(room, { type: "hint_shown", starter }));
   useCoachHintRequests(room, async () => (canHint ? hint.ask(true) : null));
+
+  const hintOpen = !!hint.current;
+  useEffect(() => {
+    if (hintOpen) callRef.current?.scrollIntoView({ block: "nearest" });
+  }, [hintOpen]);
 
   const lastText = lines.at(-1)?.text;
   useEffect(() => {
@@ -457,7 +463,7 @@ function CallView({
   );
   const hintsLeft = canHint && hint.current ? `${hint.current.hintsLeft} hint${hint.current.hintsLeft === 1 ? "" : "s"} left` : "";
   const controls = (
-    <div className="flex items-center justify-center gap-3 border-t border-ink/[0.06] bg-deep/40 px-5 py-4 backdrop-blur">
+    <div className={cn("flex shrink-0 items-center justify-center gap-3 border-t border-ink/[0.06] bg-deep/40 px-5 py-4 backdrop-blur", coding && "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:bg-background/90 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]")}>
       <button
         type="button"
         onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
@@ -488,7 +494,7 @@ function CallView({
     </div>
   );
   const transcript = (
-    <aside className={cn("glass flex min-h-[320px] flex-col overflow-hidden rounded-[14px]", coding ? "min-h-[260px] flex-1" : "max-h-[60vh] lg:max-h-none")}>
+    <aside className={cn("glass flex flex-col overflow-hidden rounded-[14px]", coding ? "min-h-[160px] flex-1 max-lg:max-h-[60vh]" : "min-h-[320px] max-h-[60vh] lg:min-h-0 lg:max-h-none")}>
       <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
         <p className="text-[13px] font-semibold">Live transcript</p>
         <span className="text-[11.5px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
@@ -527,15 +533,15 @@ function CallView({
 
   if (coding) {
     return (
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid min-h-0 flex-1 gap-4 max-lg:pb-20 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)]">
         <CodingPanel ref={codingRef} sessionId={sessionId} problem={coding.problem} saved={coding.saved} room={room} agentReady={live} />
-        <div className="flex min-h-0 flex-col gap-4">
-          <section className="product-frame flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 pt-3.5">
+        <div className="flex min-h-0 flex-col gap-4 max-lg:contents">
+          <section ref={callRef} className="product-frame flex max-h-[calc(100dvh-105px)] scroll-mt-4 flex-col overflow-hidden max-lg:order-first max-lg:max-h-[calc(100dvh-170px)]">
+            <div className="flex shrink-0 items-center justify-between px-4 pt-3.5">
               {livePill}
               <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
             </div>
-            <div className="flex items-center gap-4 px-4 py-4">
+            <div className="flex shrink-0 items-center gap-4 px-4 py-4">
               <div className="live-orb shrink-0" data-state={agent ? state : "connecting"}>
                 <VoiceOrb size={64} rings={false} />
               </div>
@@ -549,11 +555,11 @@ function CallView({
               <BarVisualizer state={state} barCount={5} track={audioTrack} className="wave-bars ml-auto flex h-8 w-16 items-center justify-center gap-1" />
             </div>
             {hint.current && (
-              <div className="px-4 pb-3">
+              <div className="min-h-0 overflow-y-auto px-4 pt-px pb-3">
                 <HintCard data={hint.current} onClose={hint.dismiss} />
               </div>
             )}
-            {hint.error && <p className="px-4 pb-3 text-[12px] text-danger-text">{hint.error}</p>}
+            {hint.error && <p className="shrink-0 px-4 pb-3 text-[12px] text-danger-text">{hint.error}</p>}
             {controls}
           </section>
           {transcript}
@@ -563,27 +569,30 @@ function CallView({
   }
 
   return (
-    <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_400px]">
-      <section className="product-frame relative flex flex-col overflow-hidden sm:min-h-[560px]">
-        <div className="flex items-center justify-between px-5 pt-4">
+    <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_400px] lg:grid-rows-[minmax(0,1fr)]">
+      <section className="product-frame relative flex max-h-[calc(100dvh-105px)] flex-col overflow-hidden sm:max-lg:min-h-[min(560px,calc(100dvh-105px))]">
+        <div className="flex shrink-0 items-center justify-between px-5 pt-4">
           {livePill}
           <span className="text-[11.5px] text-[var(--text-4)]">{hintsLeft}</span>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-4 sm:gap-6 sm:py-8">
-          {/* Smaller on phones, so the live transcript stays in view. */}
-          <div className="live-orb max-sm:-my-12 max-sm:scale-[0.55]" data-state={agent ? state : "connecting"}>
-            <VoiceOrb size={190} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4">
+          <div className={cn("m-auto flex w-full flex-col items-center gap-3", !hint.current && "sm:gap-6 sm:py-4")}>
+            <div className={cn("flex items-center", hint.current ? "gap-3" : "flex-col gap-3 sm:gap-6")}>
+              <div className={cn("live-orb", !hint.current && "max-sm:-my-12 max-sm:scale-[0.55]")} data-state={agent ? state : "connecting"}>
+                <VoiceOrb size={hint.current ? 56 : 190} rings={!hint.current} />
+              </div>
+              <div className={cn(!hint.current && "text-center")}>
+                <p className="text-[17px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
+                <p className={cn("mt-1 flex items-center gap-2 text-[13px] text-[var(--text-3)]", !hint.current && "justify-center")}>
+                  <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
+                  {!reconnecting && state === "listening" ? "Listening to you" : label}
+                </p>
+              </div>
+            </div>
+            {!hint.current && <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-8 w-full max-w-[220px] items-center justify-center gap-1.5 sm:h-12" />}
+            {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
+            {hint.error && <p className="text-[12px] text-danger-text">{hint.error}</p>}
           </div>
-          <div className="text-center">
-            <p className="text-[17px] font-semibold tracking-[-0.01em]">{scenario.aiRole}</p>
-            <p className="mt-1 flex items-center justify-center gap-2 text-[13px] text-[var(--text-3)]">
-              <span className={cn("size-1.5 rounded-full", state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
-              {!reconnecting && state === "listening" ? "Listening to you" : label}
-            </p>
-          </div>
-          <BarVisualizer state={state} barCount={9} track={audioTrack} className="wave-bars flex h-8 w-full max-w-[220px] sm:h-12 items-center justify-center gap-1.5" />
-          {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
-          {hint.error && <p className="text-[12px] text-danger-text">{hint.error}</p>}
         </div>
 
         {controls}
