@@ -153,7 +153,7 @@ All routes are under `/api`. "user" means a Clerk session; the agent signs its c
 | POST | `/sessions/:id/transcript` | user or agent | Append transcript segments |
 | POST | `/sessions/:id/complete` | user or agent | Score the call and build the report |
 | GET | `/sessions/:id/report` | user | The report |
-| PUT / GET | `/sessions/:id/recording` | user | Upload / play the call audio |
+| PUT / GET | `/sessions/:id/recording` | user | Upload / play the call audio, in parts of up to 4 MB |
 | GET | `/sessions/:id/replay` | user | Timeline markers for the replay |
 | GET | `/notebook` | user | Repeated mistakes across calls |
 | PUT / DELETE | `/notebook/:id/got-it` | user | Hide / restore a mistake |

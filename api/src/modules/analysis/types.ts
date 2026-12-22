@@ -87,6 +87,7 @@ export interface RecordingInfo {
   offsetSec: number;
   durationSec: number;
   savedAt: string;
+  parts?: number;
 }
 
 /** The learner's code at the end of a technical interview. */

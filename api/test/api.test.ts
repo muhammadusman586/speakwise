@@ -11,7 +11,7 @@ import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
 import type { HintCoach, Hint } from "../src/modules/coach/hint.js";
 import { InMemoryProfileStore, PostgresProfileStore, type ProfileStore } from "../src/modules/profile/store.js";
 import { MAX_HINTS_PER_SESSION } from "../src/modules/sessions/routes.js";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DiskRecordingFiles, MemoryRecordingFiles } from "../src/modules/recordings/files.js";
@@ -187,6 +187,48 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  it("joins a recording sent in parts and deletes every part with the call", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "speakwise-parts-"));
+    try {
+      const recordings = new DiskRecordingFiles(dir);
+      const client = request(makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings }));
+      const created = await client.post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
+      const id = created.body.session.id;
+      const path = `/api/sessions/${id}`;
+      const send = (part: number, body: string) =>
+        client.put(`${path}/recording?durationSec=9&part=${part}&parts=3`).set(AS).type("audio/webm").send(Buffer.from(body));
+
+      expect((await send(0, "one").expect(202)).body.recording).toBeNull();
+      expect((await client.get(`${path}/replay`).set(AS)).body.recording).toBeNull();
+      await client.get(`${path}/recording`).set(AS).expect(404);
+      expect((await send(2, "three").expect(409)).body.error.code).toBe("recording_incomplete");
+      await send(1, "two").expect(202);
+      expect((await send(2, "three").expect(201)).body.recording).toMatchObject({ bytes: 11, parts: 3, durationSec: 9 });
+
+      const got = await Promise.all([0, 1, 2].map((part) => client.get(`${path}/recording?part=${part}`).set(AS).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      }).expect(200)));
+      expect(Buffer.concat(got.map((r) => r.body as Buffer)).toString()).toBe("onetwothree");
+      await client.get(`${path}/recording?part=3`).set(AS).expect(404);
+      await client.get(`${path}/recording?part=1`).set("x-test-user", "user_bob").expect(404);
+      await send(3, "four").expect(400);
+
+      expect(await readdir(dir)).toHaveLength(3);
+      await client.delete(path).set(AS).expect(204);
+      expect(await readdir(dir)).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects a recording part above the size limit", async () => {
+    const created = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
+    await request(app).put(`/api/sessions/${created.body.session.id}/recording?durationSec=9`).set(AS)
+      .type("audio/webm").send(Buffer.alloc(4 * 1024 * 1024 + 1)).expect(413);
   });
 
   it("rolls back a deletion if recording removal fails and permits retry", async () => {
