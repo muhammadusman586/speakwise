@@ -24,8 +24,8 @@ function ListenButton({ id, text, speech, rate, label = "Listen" }: { id: string
 }
 
 function NoMicNote({ listen }: { listen: Listen }) {
-  if (listen.error) return <p className="text-xs text-destructive">{listen.error}</p>;
-  if (!listen.supported) return <p className="text-xs text-muted-foreground">Speaking practice works in Chrome, Edge and Safari.</p>;
+  if (listen.error) return <p className="text-[13px] text-destructive">{listen.error}</p>;
+  if (!listen.supported) return <p className="text-[13px] text-muted-foreground">Speaking practice works in Chrome, Edge and Safari.</p>;
   return null;
 }
 
@@ -85,7 +85,7 @@ export function Fix({ fix, first = false, prompt }: { fix: ReportFix; first?: bo
         )}
         {attempt && (
           <span className="text-sm">
-            <strong className={cn(attempt.score >= 85 ? "text-emerald-600" : attempt.score >= 60 ? "text-amber-600" : "text-destructive")}>
+            <strong className={cn(attempt.score >= 85 ? "text-emerald-700 dark:text-emerald-400" : attempt.score >= 60 ? "text-amber-700 dark:text-amber-300" : "text-destructive")}>
               {attempt.score}% match
             </strong>
             {best !== null && best > attempt.score && <span className="text-muted-foreground"> · best {best}%</span>}
@@ -138,9 +138,9 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-lg font-semibold">{item.word}</p>
-          <p className="text-xs text-muted-foreground">Heard with {Math.round(item.confidence * 100)}% certainty</p>
+          <p className="text-[13px] text-muted-foreground">Heard with {Math.round(item.confidence * 100)}% certainty</p>
         </div>
-        {result?.ok && <Check className="size-5 text-emerald-600" />}
+        {result?.ok && <Check className="size-5 text-emerald-700 dark:text-emerald-400" />}
       </div>
       <p className="mt-2 text-sm text-muted-foreground">&ldquo;…{item.context}…&rdquo;</p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -154,7 +154,7 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
         )}
       </div>
       {result && (
-        <p className={cn("mt-2 text-sm", result.ok ? "text-emerald-600 dark:text-emerald-400 dark:text-emerald-400" : "text-amber-600 dark:text-amber-300 dark:text-amber-400")}>
+        <p className={cn("mt-2 text-sm", result.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300 dark:text-amber-400")}>
           {result.ok ? "Clear! The coach heard it." : `Heard: “${result.heard}”. Listen again and try once more.`}
         </p>
       )}

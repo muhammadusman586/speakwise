@@ -54,11 +54,11 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                   href={f.id === "all" ? "/dashboard/history" : `/dashboard/history?show=${f.id}`}
                   aria-current={show === f.id ? "page" : undefined}
                   className={cn(
-                    "flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 text-[12.5px] text-[var(--text-3)] transition-colors hover:text-foreground",
+                    "flex h-7 items-center max-md:h-11 gap-1.5 rounded-[7px] px-2.5 text-[13px] text-[var(--text-3)] transition-colors hover:text-foreground",
                     show === f.id && "bg-ink/[0.08] text-foreground shadow-[inset_0_1px_0_#ffffff14]",
                   )}
                 >
-                  {f.label} <span className="text-[11px] tabular-nums text-[var(--text-4)]">{counts[f.id]}</span>
+                  {f.label} <span className="text-[13px] tabular-nums text-[var(--text-2)]">{counts[f.id]}</span>
                 </Link>
               ))}
             </nav>

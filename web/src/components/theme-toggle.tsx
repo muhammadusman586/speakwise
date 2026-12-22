@@ -42,7 +42,17 @@ export function ThemeToggle({ className }: { className?: string }) {
   }
 
   return (
-    <div role="radiogroup" aria-label="Theme" className={cn("flex items-center gap-0.5 rounded-full p-0.5 ring-1 ring-ink/[0.08] bg-ink/[0.03]", className)}>
+    <>
+    <button
+      type="button"
+      aria-label="Switch theme"
+      onClick={() => choose(document.documentElement.classList.contains("dark") ? "light" : "dark")}
+      className="flex size-11 items-center justify-center rounded-full text-[var(--text-2)] md:hidden"
+    >
+      <Sun className="hidden size-5 dark:block" />
+      <Moon className="size-5 dark:hidden" />
+    </button>
+    <div role="radiogroup" aria-label="Theme" className={cn("hidden items-center gap-0.5 rounded-full md:flex p-0.5 ring-1 ring-ink/[0.08] bg-ink/[0.03]", className)}>
       {options.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
@@ -61,5 +71,6 @@ export function ThemeToggle({ className }: { className?: string }) {
         </button>
       ))}
     </div>
+    </>
   );
 }
