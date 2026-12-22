@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { links } from "./links";
 import { buttonVariants } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { SectionHeading } from "./section-heading";
-import { Container, DotMark, Kicker } from "./frame";
+import { Container, Kicker } from "./frame";
 import { Logo } from "./logo";
 import { ScenarioCards } from "./scenario-cards";
 import { cn } from "@/lib/utils";
@@ -14,42 +14,6 @@ export function Scenarios() {
       <Container>
         <SectionHeading kicker="Scenarios" title="Practise the call you're dreading" />
         <ScenarioCards />
-      </Container>
-    </section>
-  );
-}
-
-const plans = [
-  { name: "Free", price: "Rs 0", period: "forever", desc: "Try it out and see your first report.", cta: "Start free",
-    features: ["3 practice calls a month", "Up to 5 minutes per call", "Full feedback report", "Job interview scenario"] },
-  { name: "Pro", price: "Rs 1,499", period: "per month", desc: "For anyone preparing for a real interview or viva.", cta: "Go Pro", popular: true,
-    features: ["Unlimited practice calls", "Up to 20 minutes per call", "All scenarios", "Retry weakest answer", "Progress charts"] },
-  { name: "Campus", price: "Custom", period: "per institution", desc: "For universities and bootcamps.", cta: "Contact us",
-    features: ["Everything in Pro", "Student dashboards", "Custom scenarios", "Bulk seats"] },
-];
-
-export function Pricing() {
-  return (
-    <section id="pricing" className="scroll-mt-24 py-20">
-      <Container>
-        <SectionHeading kicker="Pricing" title="Simple pricing, start for free" description="No card needed for the free plan." />
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {plans.map((p) => (
-            <div key={p.name} className={cn("glow flex flex-col rounded-[10px] border bg-card p-7", p.popular && "border-primary/50 ring-1 ring-primary/30")}>
-              <div className="flex items-center justify-between">
-                <p className="text-[15px] font-medium">{p.name}</p>
-                {p.popular && <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-[11px] text-accent-foreground">Most popular</span>}
-              </div>
-              <p className="mt-1 text-[14px] text-muted-foreground">{p.desc}</p>
-              <p className="display mt-8 text-[44px]">{p.price}</p>
-              <p className="text-[13px] text-muted-foreground">{p.period}</p>
-              <ul className="mt-7 flex flex-col gap-3 border-t pt-6 text-[14px]">
-                {p.features.map((f) => <li key={f} className="flex items-center gap-2.5"><Check className="size-4 text-primary" />{f}</li>)}
-              </ul>
-              <Link href="/sign-up" className={cn(buttonVariants({ variant: p.popular ? "default" : "outline", size: "lg" }), "mt-8 h-10 w-full font-normal", p.popular ? "btn-brand" : "btn-quiet border-0")}>{p.cta}</Link>
-            </div>
-          ))}
-        </div>
       </Container>
     </section>
   );
@@ -94,7 +58,6 @@ export function Cta() {
             <h2 className="title text-4xl text-balance sm:text-[48px]">Practise it before it counts.</h2>
             <div className="flex flex-wrap gap-3">
               <Link href="/sign-up" className={cn(buttonVariants({ size: "lg" }), "btn-brand h-11 px-5 text-[15px] font-normal")}>Start a practice call</Link>
-              <Link href="#pricing" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "btn-quiet h-11 border-0 px-5 text-[15px] font-normal")}>See pricing</Link>
             </div>
           </div>
         </div>
@@ -104,27 +67,19 @@ export function Cta() {
 }
 
 export function Footer() {
-  const cols = {
-    Product: ["Features", "Scenarios", "Pricing", "FAQ"],
-    Company: ["About", "Blog", "Careers", "Contact"],
-    Legal: ["Privacy", "Terms"],
-  };
   return (
     <footer className="pb-8">
       <Container>
-        <div className="grid gap-10 rounded-[10px] border bg-card p-8 sm:p-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="flex flex-col justify-between gap-6 rounded-[10px] border bg-card p-8 sm:p-10 md:flex-row">
           <div className="flex flex-col gap-4">
             <Logo />
             <p className="max-w-xs text-[14px] text-muted-foreground">An AI voice coach that helps students and professionals speak with confidence in interviews and at work.</p>
           </div>
-          {Object.entries(cols).map(([h, items]) => (
-            <div key={h}>
-              <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><DotMark className="size-2.5" />{h}</p>
-              <ul className="mt-4 flex flex-col gap-2.5 text-[14px]">
-                {items.map((i) => <li key={i}><Link href="#" className="text-foreground/80 hover:text-foreground">{i}</Link></li>)}
-              </ul>
-            </div>
-          ))}
+          <nav aria-label="Footer" className="flex flex-wrap items-start gap-x-6 gap-y-3 text-[14px]">
+            {links.map(({ href, label }) => (
+              <Link key={href} href={href} className="text-foreground/80 hover:text-foreground">{label}</Link>
+            ))}
+          </nav>
         </div>
         <p className="px-2 pt-6 text-[13px] text-muted-foreground">© 2026 Speakwise. All rights reserved.</p>
       </Container>

@@ -1,6 +1,6 @@
 # Speakwise backlog
 
-Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top unchecked item, build it on its own branch and push it for review. Nothing merges to main without the owner's OK.
+Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top unchecked item, build it on its own branch and push it for review. Plum reviews and merges; deploys, spending and deleting user data need the owner's OK.
 
 ## Now
 - [x] CI on GitHub: type check, lint and tests for api, web and agent on every push
@@ -12,7 +12,7 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 - [x] API hardening: request validation (zod) on every route, rate limits on AI routes, consistent error format
 - [ ] Structured logging with request ids in api and agent
 - [ ] End-to-end tests (Playwright): sign in → start practice → report, with the voice call simulated
-- [ ] First-time onboarding: pick a goal → first matching call
+- [x] First-time onboarding: pick a goal → first matching call
 - [ ] Before and after recordings: first answer next to the latest one
 
 ## Later
@@ -20,4 +20,3 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 - [ ] Shareable report card image for LinkedIn
 - [ ] Accessibility pass: keyboard use, focus rings, contrast, screen reader labels
 - [ ] Deployment readiness: Dockerfiles, env docs, production Clerk/LiveKit checklist (no deploy without the owner)
-- [ ] Code mentor: more problems, then Python through a sandbox service
