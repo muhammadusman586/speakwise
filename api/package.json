@@ -16,6 +16,7 @@
   "dependencies": {
     "@clerk/express": "^2.1.106",
     "@livekit/protocol": "1.56.0",
+    "@vercel/functions": "^4.0.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
