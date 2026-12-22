@@ -137,6 +137,7 @@ Sign up, pick a scenario and start talking.
 | agent | `pnpm test` / `pnpm eval` | Unit tests / coach behaviour evals |
 | agent | `npx tsx scripts/simulate-call.ts <sessionId> answer.wav` | Run a call without a mic (48 kHz mono 16-bit WAV) |
 | web | `pnpm lint` | ESLint |
+| web | `pnpm e2e` | Playwright: sign in, simulated call, report, delete. Needs Clerk dev keys and `speakwise.tester+clerk_test@example.com` (code 424242); starts its own API (in-memory) and web on ports 4100 and 3100 |
 
 ## API
 
