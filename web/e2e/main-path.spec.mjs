@@ -35,6 +35,7 @@ test("sign in, pick a goal, practise a simulated call, read the report and delet
   const id = url.split("/").pop();
 
   await expect(page.getByRole("heading", { name: "Job interview" })).toBeVisible();
+  await expect(page.locator('a[href="/mentor"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start the call" })).toBeInViewport();
 
   await page.addInitScript(() => { window.__simulateRoom = true; });

@@ -16,7 +16,6 @@ import { SessionTable } from "./session-table";
 import { StartButton } from "./start-button";
 import { GoalPicker } from "./goal-picker";
 import { ScenarioIcon } from "./scenario-icon";
-import { MentorCard } from "./mentor-card";
 import { DrillCard } from "./drill-card";
 
 function greeting(d = new Date()) {
@@ -53,7 +52,7 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 }
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, profile, error }] = await Promise.all([currentUser(), loadDashboardData()]);
   if (error) {
     return (
       <>
@@ -312,10 +311,7 @@ export default async function OverviewPage() {
           </Card>
         </section>
 
-        <section className="grid gap-5 md:grid-cols-2">
-          <DrillCard focus={s.practiseNext[0] ?? null} doneToday={s.drillToday} streak={s.streak} />
-          <MentorCard progress={mentor} />
-        </section>
+        <DrillCard focus={s.practiseNext[0] ?? null} doneToday={s.drillToday} streak={s.streak} />
 
         <Card className="pb-0" data-name="recent">
           <CardHeader>

@@ -40,8 +40,24 @@ test("Overview and Practice use the latest call for focus, and scores compare wi
     await expect(shown("First call of this type")).toBeVisible();
     await expect(page.getByText(/pts/)).toHaveCount(0);
 
+    await expect(page.locator('a[href="/mentor"]')).toHaveCount(0);
     await page.goto(`${WEB_URL}/dashboard/practice`);
     await expect(page.getByText("Working on").locator("..")).toContainText(focus);
+
+    await page.waitForFunction(() => window.Clerk?.session);
+    const technical = await asUser(page, "POST", "/api/sessions", { scenarioId: "tech-interview" });
+    expect(technical.status).toBe(201);
+    await page.goto(`${WEB_URL}/practice/${technical.body.session.id}`);
+    await expect(page.getByRole("heading", { name: "Technical interview" })).toBeVisible();
+    const link = page.getByText("Practise with Kai first");
+    await expect(link).toHaveAttribute("href", "/mentor");
+    if (page.viewportSize().width >= 1024) {
+      await expect(link).toBeVisible();
+      await link.click();
+      await expect(page.getByText("Kai, your coding mentor")).toBeVisible();
+    } else {
+      await expect(link).toBeHidden();
+    }
   } finally {
     await user.remove();
   }
