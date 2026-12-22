@@ -1,20 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { API_URL, WEB_URL } from "./env.mjs";
 import { callFixture } from "./call-fixture.mjs";
-import { asAgent, asUser, clerkToken, scenarioFor, signIn } from "./helpers.mjs";
+import { asAgent, asUser, clerkToken, createTestUser, scenarioFor, signIn } from "./helpers.mjs";
 
 const answer = "Um, I am a software engineer and I basically build web applications for small companies every day.";
 
-test("sign in, practise a simulated call, read the report and delete the call", async ({ page, context }) => {
-  await signIn(page);
+let user;
+
+test.beforeEach(async () => {
+  user = await createTestUser();
+});
+
+test.afterEach(async () => {
+  await user?.remove();
+});
+
+test("sign in, pick a goal, practise a simulated call, read the report and delete the call", async ({ page, context }) => {
+  await signIn(page, user.email);
   const auth = await context.newPage();
   await auth.goto(`${WEB_URL}/dashboard`);
   await auth.waitForFunction(() => window.Clerk?.session);
   await page.exposeFunction("__e2eToken", () => clerkToken(auth));
 
-  await page.goto(`${WEB_URL}/dashboard/practice`);
-  await page.getByRole("heading", { name: "Choose a scenario" }).waitFor();
-  await page.getByRole("button", { name: /^Start/ }).first().click();
+  await page.goto(`${WEB_URL}/dashboard`);
+  await expect(page.getByRole("heading", { name: "What do you want to practise?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Job interview" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Client call" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  expect((await asUser(auth, "GET", "/api/me/profile")).body.profile).toMatchObject({ goal: null, firstSpokenAt: null });
+
+  await page.getByRole("button", { name: "Job interview" }).click();
   await page.waitForURL(/\/practice\/[0-9a-f-]{36}$/);
   const url = page.url();
   const id = url.split("/").pop();
@@ -32,6 +47,8 @@ test("sign in, practise a simulated call, read the report and delete the call", 
   await expect(page.locator("body")).toHaveAttribute("data-joined", "true");
   await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
 
+  expect((await asUser(auth, "GET", "/api/me/profile")).body.profile).toMatchObject({ goal: "job-interview", firstSpokenAt: null });
+
   expect((await asAgent("POST", `/api/agent/sessions/${id}/start`)).status).toBe(200);
   const spoken = await asAgent("POST", `/api/sessions/${id}/transcript`, {
     segments: [
@@ -40,6 +57,8 @@ test("sign in, practise a simulated call, read the report and delete the call", 
     ],
   });
   expect(spoken.status).toBe(202);
+
+  expect((await asUser(auth, "GET", "/api/me/profile")).body.profile.firstSpokenAt).not.toBeNull();
 
   await page.unroute(url);
   await page.getByRole("button", { name: "End call" }).click();
@@ -59,6 +78,10 @@ test("sign in, practise a simulated call, read the report and delete the call", 
   await page.getByRole("button", { name: "Delete call" }).last().click();
   await page.waitForURL(`${WEB_URL}/dashboard/history`);
   await expect(page.locator(`a[href="/sessions/${id}"]`)).toHaveCount(0);
+
+  await page.goto(`${WEB_URL}/dashboard`);
+  await expect(page.getByRole("heading", { name: "What do you want to practise?" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
   expect((await asUser(auth, "GET", `/api/sessions/${id}`)).status).toBe(404);
   await page.goto(`${WEB_URL}/sessions/${id}`);

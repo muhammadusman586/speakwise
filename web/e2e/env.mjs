@@ -20,7 +20,6 @@ export const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 export const API_URL = `http://localhost:${API_PORT}`;
 export const AGENT_KEY = "e2e-agent-key";
-export const TEST_EMAIL = process.env.E2E_EMAIL ?? "speakwise.tester+clerk_test@example.com";
 export const TEST_CODE = process.env.E2E_CODE ?? "424242";
 
 const publishable = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? process.env.CLERK_PUBLISHABLE_KEY ?? "";

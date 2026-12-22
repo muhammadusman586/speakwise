@@ -1,9 +1,26 @@
 import { expect } from "@playwright/test";
-import { AGENT_KEY, API_URL, TEST_CODE, TEST_EMAIL, WEB_URL } from "./env.mjs";
+import { randomUUID } from "node:crypto";
+import { AGENT_KEY, API_URL, TEST_CODE, WEB_URL, clerkSecret } from "./env.mjs";
 
-export async function signIn(page) {
+async function clerk(method, path, body) {
+  const res = await fetch(`https://api.clerk.com/v1${path}`, {
+    method,
+    headers: { authorization: `Bearer ${clerkSecret}`, "content-type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`Clerk ${method} ${path} failed with ${res.status}`);
+  return res.json();
+}
+
+export async function createTestUser() {
+  const email = `speakwise.e2e.${randomUUID().slice(0, 8)}+clerk_test@example.com`;
+  const user = await clerk("POST", "/users", { email_address: [email], skip_password_requirement: true });
+  return { id: user.id, email, remove: () => clerk("DELETE", `/users/${user.id}`) };
+}
+
+export async function signIn(page, email) {
   await page.goto(`${WEB_URL}/sign-in`);
-  await page.getByLabel("Email address").fill(TEST_EMAIL);
+  await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
   await page.keyboard.type(TEST_CODE, { delay: 50 });
@@ -21,8 +38,14 @@ async function call(path, init) {
 export const asAgent = (method, path, body) =>
   call(path, { method, headers: { "x-agent-key": AGENT_KEY, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
 
-export const asUser = (page, method, path) =>
-  clerkToken(page).then((token) => call(path, { method, headers: { authorization: `Bearer ${token}` } }));
+export const asUser = (page, method, path, body) =>
+  clerkToken(page).then((token) =>
+    call(path, {
+      method,
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  );
 
 export const scenarioFor = async (id) => {
   const { body } = await call("/api/scenarios");
