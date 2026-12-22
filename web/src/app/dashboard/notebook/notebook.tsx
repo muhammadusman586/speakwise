@@ -44,11 +44,11 @@ function Sources({ item }: { item: NotebookItem }) {
   );
 }
 
-export function Notebook({ items }: { items: NotebookItem[] | null }) {
+export function Notebook({ items }: { items: NotebookItem[] }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [filter, setFilter] = useState<NotebookItem["kind"]>(items?.[0]?.kind ?? "grammar");
+  const [filter, setFilter] = useState<NotebookItem["kind"]>(items[0]?.kind ?? "grammar");
   const [active, setActive] = useState<string | null>(null);
   const [undo, setUndo] = useState<NotebookItem | null>(null);
   const [error, setError] = useState(false);
@@ -70,17 +70,6 @@ export function Notebook({ items }: { items: NotebookItem[] | null }) {
         setError(true);
       }
     });
-  }
-
-  if (!items) {
-    return (
-      <Card className="items-center py-12">
-        <p role="alert">Couldn’t load your notebook.</p>
-        <Button variant="outline" disabled={pending} onClick={() => startTransition(() => router.refresh())}>
-          {pending ? "Loading…" : "Try again"}
-        </Button>
-      </Card>
-    );
   }
 
   const rows = items.filter((item) => item.kind === filter);

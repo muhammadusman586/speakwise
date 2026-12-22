@@ -13,7 +13,7 @@ test("focus is the lowest skill, or null with fewer than two scores", () => {
   assert.equal(focusSkill(scores(70, { clarity: null, grammar: null, structure: null, pace: null, pauses: null, confidence: null })), null);
 });
 
-test("overview focus comes from the latest call, not the averages", () => {
+test("practice focus comes from the latest call, not the averages", () => {
   const sessions = [
     call("a", "viva", "2026-01-01T10:00:00Z", scores(60, { fluency: 20 })),
     call("b", "viva", "2026-01-02T10:00:00Z", scores(70, { pauses: 30 })),

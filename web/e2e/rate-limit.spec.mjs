@@ -19,7 +19,8 @@ test("the 31st new session in an hour is rejected with a retry time", async ({ p
     expect(blocked.body.error.message).toMatch(/^Too many requests\. Try again in /);
 
     await page.goto(`${WEB_URL}/dashboard`);
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What do you want to practise?" })).toBeVisible();
+    await page.waitForFunction(() => window.Clerk?.session);
     for (const id of ids) expect((await asUser(page, "DELETE", `/api/sessions/${id}`)).status).toBe(204);
   } finally {
     await user.remove();
