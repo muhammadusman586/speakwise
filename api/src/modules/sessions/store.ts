@@ -58,6 +58,7 @@ export interface SessionStore {
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
   saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer, part?: number): Promise<false | { recording: RecordingInfo | null }>;
   deleteOwned(id: string, userId: string, files: RecordingFiles): Promise<boolean>;
+  deleteAllOwned(userId: string, files: RecordingFiles): Promise<void>;
 }
 
 // Keep a restarted batch's gaps and word timings relative to the first shifted turn.
@@ -240,6 +241,14 @@ export class PostgresSessionStore implements SessionStore {
       return true;
     });
   }
+
+  async deleteAllOwned(userId: string, files: RecordingFiles) {
+    for (;;) {
+      const rows = await this.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId)).limit(5);
+      if (!rows.length) return;
+      await Promise.all(rows.map(({ id }) => this.deleteOwned(id, userId, files)));
+    }
+  }
 }
 
 export class InMemorySessionStore implements SessionStore {
@@ -362,5 +371,9 @@ export class InMemorySessionStore implements SessionStore {
     await files.remove(id);
     this.transcripts.delete(id);
     return this.sessions.delete(id);
+  }
+
+  async deleteAllOwned(userId: string, files: RecordingFiles) {
+    for (const { id } of [...this.sessions.values()].filter((s) => s.userId === userId)) await this.deleteOwned(id, userId, files);
   }
 }

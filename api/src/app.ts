@@ -22,6 +22,8 @@ import { notebookRouter } from "./modules/notebook/routes.js";
 import { InMemoryNotebookStore, type NotebookStore } from "./modules/notebook/store.js";
 import { mentorRouter } from "./modules/mentor/routes.js";
 import { InMemoryMentorStore, type MentorStore } from "./modules/mentor/store.js";
+import { accountRouter } from "./modules/account/routes.js";
+import { clerkAccounts, type Accounts } from "./modules/account/accounts.js";
 import { DiskRecordingFiles, type RecordingFiles } from "./modules/recordings/files.js";
 import { BucketRecordingFiles } from "./modules/recordings/bucket.js";
 
@@ -53,6 +55,7 @@ export function createApp(
     recordings?: RecordingFiles;
     mentors?: MentorStore;
     notebook?: NotebookStore;
+    accounts?: Accounts;
     limits?: Partial<RateLimits>;
     requestLogger?: Logger;
   } = {},
@@ -65,6 +68,8 @@ export function createApp(
   const jobs = deps.jobs ?? new BackgroundJobs();
   const recordings = deps.recordings ?? defaultRecordings();
   const mentors = deps.mentors ?? new InMemoryMentorStore();
+  const notebook = deps.notebook ?? new InMemoryNotebookStore(store);
+  const accounts = deps.accounts ?? clerkAccounts();
   const limits = { ...RATE_LIMITS, ...deps.limits };
   const app = express();
 
@@ -89,8 +94,9 @@ export function createApp(
 
   app.use("/api/scenarios", scenariosRouter);
   app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles, recordings, limits }));
+  app.use("/api/me", accountRouter(auth, { store, recordings, profiles, notebook, mentors, accounts }));
   app.use("/api/me/profile", profileRouter(profiles, auth));
-  app.use("/api/notebook", notebookRouter(auth, deps.notebook ?? new InMemoryNotebookStore(store)));
+  app.use("/api/notebook", notebookRouter(auth, notebook));
   app.use("/api/mentor", mentorRouter(auth, mentors, limits.mentorToken));
   app.use("/api/agent", agentRouter(store, mentors));
 

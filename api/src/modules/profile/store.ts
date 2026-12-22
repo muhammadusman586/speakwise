@@ -19,6 +19,7 @@ export interface ProfileStore {
   recordSpeech(userId: string, at: Date, tx?: Pick<Db, "insert">): Promise<void>;
   get(userId: string): Promise<Profile>;
   update(userId: string, patch: ProfileUpdate): Promise<Profile>;
+  deleteAll(userId: string): Promise<void>;
 }
 
 const defaults = (userId: string): Profile => ({ userId, goal: null, firstSpokenAt: null, englishLevel: null, levelSource: null, levelUpdatedAt: null, explainIn: "en" });
@@ -63,6 +64,10 @@ export class PostgresProfileStore implements ProfileStore {
       .returning();
     return this.toProfile(row!);
   }
+
+  async deleteAll(userId: string) {
+    await this.db.delete(userProfiles).where(eq(userProfiles.userId, userId));
+  }
 }
 
 export class InMemoryProfileStore implements ProfileStore {
@@ -84,5 +89,9 @@ export class InMemoryProfileStore implements ProfileStore {
     if (patch.englishLevel !== undefined) next.levelUpdatedAt = new Date().toISOString();
     this.profiles.set(userId, next);
     return { ...next };
+  }
+
+  async deleteAll(userId: string) {
+    this.profiles.delete(userId);
   }
 }

@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/app/page-header";
 import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "../data";
+import { DeleteAccount } from "./delete-account";
 import { SettingsForm } from "./settings-form";
 
 export default async function SettingsPage() {
@@ -15,6 +16,7 @@ export default async function SettingsPage() {
           <p className="mt-1.5 text-[14px] text-[var(--text-3)]">The coach adapts how it speaks to your level, and explains mistakes in the language you choose.</p>
         </div>
         {error ? <LoadError /> : profile && <SettingsForm profile={profile} />}
+        <DeleteAccount />
       </div>
     </>
   );

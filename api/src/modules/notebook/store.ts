@@ -8,6 +8,7 @@ export interface NotebookStore {
   sources(userId: string, sessionId?: string): Promise<NotebookSource[]>;
   hidden(userId: string): Promise<Set<string>>;
   setHidden(userId: string, itemId: string, hidden: boolean): Promise<void>;
+  deleteAll(userId: string): Promise<void>;
 }
 
 export class PostgresNotebookStore implements NotebookStore {
@@ -48,6 +49,10 @@ export class PostgresNotebookStore implements NotebookStore {
       await this.db.delete(notebookDismissals).where(and(eq(notebookDismissals.userId, userId), eq(notebookDismissals.itemId, itemId)));
     }
   }
+
+  async deleteAll(userId: string) {
+    await this.db.delete(notebookDismissals).where(eq(notebookDismissals.userId, userId));
+  }
 }
 
 export class InMemoryNotebookStore implements NotebookStore {
@@ -77,5 +82,9 @@ export class InMemoryNotebookStore implements NotebookStore {
     if (hidden) ids.add(itemId);
     else ids.delete(itemId);
     this.dismissals.set(userId, ids);
+  }
+
+  async deleteAll(userId: string) {
+    this.dismissals.delete(userId);
   }
 }
