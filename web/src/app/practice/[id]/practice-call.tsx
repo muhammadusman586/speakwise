@@ -128,10 +128,10 @@ export function PracticeCall({
           <div className="hidden items-center gap-2.5 sm:flex">
             <ScenarioIcon id={scenario.id} className="size-6 rounded-md [&_svg]:size-3.5" />
             <span className="text-[13px] font-medium">{goalLabel ?? scenario.title}</span>
-            {targetRole && (
+            {jobTitle.trim() && (
               <>
                 <span className="text-[13px] text-[var(--text-4)]">·</span>
-                <span className="text-[13px] text-[var(--text-3)]">{targetRole}</span>
+                <span className="max-w-64 truncate text-[13px] text-[var(--text-3)]">{jobTitle}</span>
               </>
             )}
           </div>
@@ -150,7 +150,7 @@ export function PracticeCall({
 
       <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
-          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} targetRole={targetRole} jobTitle={jobTitle} onJobTitle={setJobTitle} focus={focus} joining={joining} error={error} onJoin={join} />
+          <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} jobTitle={jobTitle} onJobTitle={setJobTitle} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
           <LiveKitRoom
             serverUrl={conn.serverUrl}
@@ -180,7 +180,6 @@ function Lobby({
   resume,
   onEnd,
   scenario,
-  targetRole,
   jobTitle,
   onJobTitle,
   focus,
@@ -189,7 +188,6 @@ function Lobby({
   onJoin,
 }: {
   scenario: Scenario;
-  targetRole: string;
   jobTitle: string;
   onJobTitle: (value: string) => void;
   focus: string | null;
@@ -221,7 +219,7 @@ function Lobby({
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate level." },
       ]
     : [
-        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: targetRole ? `Target role: ${targetRole}` : "You can end the call at any time." },
+        { icon: Clock, title: `About ${scenario.defaultDurationMin} minutes`, text: "You can end the call at any time." },
         { icon: Headphones, title: "Use headphones", text: "A quiet room gives the most accurate feedback." },
         { icon: LifeBuoy, title: "Stuck? Ask for a hint", text: "Press “I'm stuck” and the coach gives you a way to start." },
       ];
