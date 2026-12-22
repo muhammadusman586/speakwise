@@ -294,7 +294,8 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   });
 
   it("returns 404 for unknown sessions and routes", async () => {
-    expect((await request(app).get("/api/sessions/missing").set(AS)).status).toBe(404);
+    expect((await request(app).get("/api/sessions/missing").set(AS)).status).toBe(400);
+    expect((await request(app).get("/api/sessions/00000000-0000-4000-8000-000000000000").set(AS)).status).toBe(404);
     expect((await request(app).get("/api/nothing")).status).toBe(404);
   });
 

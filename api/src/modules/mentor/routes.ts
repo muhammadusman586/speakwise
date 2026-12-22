@@ -3,6 +3,8 @@ import { Router, type Response } from "express";
 import { z } from "zod";
 import { problems, getProblem, toPublicProblem } from "../problems/data.js";
 import { HttpError } from "../../lib/errors.js";
+import { logger } from "../../lib/logger.js";
+import { rateLimit, type RateLimit } from "../../lib/rateLimit.js";
 import { config } from "../../config.js";
 import { createRoomToken } from "../voice/token.js";
 import { requireUser, type AuthProvider, type Caller } from "../../lib/auth.js";
@@ -21,7 +23,7 @@ const tokenBody = z.object({
 
 const userIdOf = (res: Response) => (res.locals.caller as Extract<Caller, { kind: "user" }>).userId;
 
-export function mentorRouter(auth: AuthProvider, mentors: MentorStore) {
+export function mentorRouter(auth: AuthProvider, mentors: MentorStore, tokenLimit: RateLimit) {
   const router = Router();
   const user = requireUser(auth);
 
@@ -34,9 +36,10 @@ export function mentorRouter(auth: AuthProvider, mentors: MentorStore) {
     res.json({ progress: buildProgress(problems, attempts) });
   });
 
-  router.post("/token", user, async (req, res) => {
+  router.post("/token", user, rateLimit(tokenLimit), async (req, res) => {
     if (!config.livekitEnabled) {
-      throw new HttpError(503, "voice_not_configured", "Voice calls are not configured. Set the LIVEKIT_* variables.");
+      logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
+      throw new HttpError(503, "voice_not_configured", "Voice calls are unavailable right now");
     }
     const { problemId, name } = tokenBody.parse(req.body ?? {});
     const problem = (problemId && getProblem(problemId)) || problems[0]!;

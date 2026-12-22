@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const sessionIdParam = z.uuid();
+
+const seconds = z.number().nonnegative().max(24 * 3600);
+
 export const createSessionBody = z.object({
   scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "placement", "daily-drill"]),
   targetRole: z.string().trim().min(2).max(80).default("Software Engineer"),
@@ -7,9 +11,9 @@ export const createSessionBody = z.object({
 });
 
 const word = z.object({
-  word: z.string().min(1),
-  start: z.number().nonnegative(),
-  end: z.number().nonnegative(),
+  word: z.string().min(1).max(200),
+  start: seconds,
+  end: seconds,
   confidence: z.number().min(0).max(1).optional(),
 });
 
@@ -17,8 +21,8 @@ export const segment = z
   .object({
     speaker: z.enum(["user", "agent"]),
     text: z.string().max(5000),
-    start: z.number().nonnegative(),
-    end: z.number().nonnegative(),
+    start: seconds,
+    end: seconds,
     words: z.array(word).max(2000).optional(),
   })
   .refine((s) => s.end >= s.start, { message: "end must be >= start" });
@@ -27,7 +31,7 @@ export const appendTranscriptBody = z.object({ segments: z.array(segment).min(1)
 
 export const hintBody = z.object({
   question: z.string().trim().min(1).max(1000),
-  said: z.string().trim().max(1000).optional(),
+  said: z.string().trim().max(10_000).transform((s) => s.slice(-1000)).optional(),
   /** The coach showed it after a long pause, rather than the learner asking. */
   fromCoach: z.boolean().optional(),
 });
@@ -45,8 +49,8 @@ export const codeBody = z.object({
   code: z.string().max(20_000),
   run: z
     .object({
-      passed: z.number().int().nonnegative(),
-      total: z.number().int().nonnegative(),
+      passed: z.number().int().nonnegative().max(1000),
+      total: z.number().int().nonnegative().max(1000),
       results: z.array(testResult).max(50),
       fatalError: z.string().max(500).optional(),
     })

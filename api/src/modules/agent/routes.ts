@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { sessionIdParam } from "../sessions/schema.js";
 import type { SessionStore } from "../sessions/store.js";
 import { buildAgentInstructions, getScenario } from "../scenarios/data.js";
 import { getProblem, interviewerBrief, problems } from "../problems/data.js";
@@ -10,8 +11,10 @@ import type { MentorStore } from "../mentor/store.js";
 import { buildProgress, historyBrief } from "../mentor/progress.js";
 
 const count = z.number().int().min(0).max(10_000);
+const learnerId = z.string().min(1).max(200);
+const historyQuery = z.object({ userId: learnerId });
 const attemptBody = z.object({
-  userId: z.string().min(1).max(200),
+  userId: learnerId,
   problemId: z.string().max(60),
   solved: z.boolean(),
   linesDictated: count,
@@ -30,13 +33,13 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
   router.use(requireAgent);
 
   router.post("/sessions/:id/start", async (req, res) => {
-    const id = z.uuid().parse(req.params.id);
+    const id = sessionIdParam.parse(req.params.id);
     if (!(await store.startCall(id))) throw new HttpError(409, "already_started", "This call has already started or ended");
     res.json({ started: true });
   });
 
   router.get("/sessions/:id", async (req, res) => {
-    const session = await store.get(req.params.id as string);
+    const session = await store.get(sessionIdParam.parse(req.params.id));
     if (!session) throw notFound("Session");
     if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     const scenario = getScenario(session.scenarioId)!;
@@ -76,7 +79,7 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
 
   /** What the learner has done before, one line per problem, so the mentor can pitch its help. */
   router.get("/mentor/history", async (req, res) => {
-    const userId = z.string().min(1).max(200).parse(req.query.userId);
+    const { userId } = historyQuery.parse(req.query);
     const progress = buildProgress(problems, await mentors.list(userId));
     const briefs = Object.fromEntries(problems.map((p) => [p.id, historyBrief(progress, p.id)]));
     res.json({ briefs });

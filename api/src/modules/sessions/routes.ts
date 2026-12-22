@@ -2,7 +2,7 @@ import express, { Router, type Response } from "express";
 import { z } from "zod";
 import type { RecordingFiles } from "../recordings/files.js";
 import { buildMarkers } from "../analysis/replay.js";
-import { appendTranscriptBody, codeBody, createSessionBody, hintBody, tokenBody } from "./schema.js";
+import { appendTranscriptBody, codeBody, createSessionBody, hintBody, sessionIdParam, tokenBody } from "./schema.js";
 import { getProblem, pickProblem, toPublicProblem } from "../problems/data.js";
 import type { SessionStore } from "./store.js";
 import { DEFAULT_DRILL_FOCUS, getScenario } from "../scenarios/data.js";
@@ -16,6 +16,7 @@ import type { ProfileStore } from "../profile/store.js";
 import { toEnglishLevel } from "../profile/levels.js";
 import { logger } from "../../lib/logger.js";
 import { HttpError, notFound } from "../../lib/errors.js";
+import { rateLimit, type RateLimits } from "../../lib/rateLimit.js";
 import { config } from "../../config.js";
 import { createRoomToken } from "../voice/token.js";
 import { requireUser, requireUserOrAgent, type AuthProvider, type Caller } from "../../lib/auth.js";
@@ -41,10 +42,10 @@ const STALE_ANALYSIS_MS = 3 * 60_000;
 export function sessionsRouter(
   store: SessionStore,
   auth: AuthProvider,
-  deps: { coach: LanguageCoach | null; hints: HintCoach | null; jobs: BackgroundJobs; profiles: ProfileStore; recordings: RecordingFiles },
+  deps: { coach: LanguageCoach | null; hints: HintCoach | null; jobs: BackgroundJobs; profiles: ProfileStore; recordings: RecordingFiles; limits: RateLimits },
 ) {
   const router = Router();
-  const { coach, hints, jobs, profiles, recordings } = deps;
+  const { coach, hints, jobs, profiles, recordings, limits } = deps;
 
   const startLanguageAnalysis = async (sessionId: string, report: Report): Promise<Report> => {
     if (!coach) return report;
@@ -92,14 +93,14 @@ export function sessionsRouter(
   const userOrAgent = requireUserOrAgent(auth);
 
   /** Loads a session the caller may access. Other users' sessions look like 404 so IDs can't be probed. */
-  const load = async (id: string, res: Response) => {
-    const s = await store.get(id);
+  const load = async (id: unknown, res: Response) => {
+    const s = await store.get(sessionIdParam.parse(id));
     const caller = callerOf(res);
     if (!s || (caller.kind === "user" && s.userId !== caller.userId)) throw notFound("Session");
     return s;
   };
 
-  router.post("/", user, async (req, res) => {
+  router.post("/", user, rateLimit(limits.createSession), async (req, res) => {
     const body = createSessionBody.parse(req.body);
     const userId = userIdOf(res);
     const { englishLevel } = await profiles.get(userId);
@@ -120,23 +121,23 @@ export function sessionsRouter(
   });
 
   router.get("/:id", user, async (req, res) => {
-    res.json({ session: await load(req.params.id as string, res) });
+    res.json({ session: await load(req.params.id, res) });
   });
 
   router.delete("/:id", user, async (req, res) => {
-    if (!(await store.deleteOwned(req.params.id as string, userIdOf(res), recordings))) throw notFound("Session");
+    if (!(await store.deleteOwned(sessionIdParam.parse(req.params.id), userIdOf(res), recordings))) throw notFound("Session");
     res.status(204).end();
   });
 
   router.get("/:id/problem", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     const problem = session.problemId ? getProblem(session.problemId) : undefined;
     if (!problem) throw notFound("Problem");
     res.json({ problem: toPublicProblem(problem), code: session.code });
   });
 
   router.put("/:id/code", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     if (!session.problemId) throw new HttpError(409, "no_problem", "This session has no coding problem");
     const body = codeBody.parse(req.body);
     if (!(await store.saveCode(session.id, { ...body, savedAt: new Date().toISOString() }))) {
@@ -146,18 +147,18 @@ export function sessionsRouter(
   });
 
   router.get("/:id/transcript", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     res.json({ transcript: await store.getTranscript(session.id) });
   });
 
   router.post("/:id/end", userOrAgent, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     await store.endCall(session.id);
     res.json({ ended: true });
   });
 
-  router.post("/:id/token", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+  router.post("/:id/token", user, rateLimit(limits.sessionToken), async (req, res) => {
+    const session = await load(req.params.id, res);
     if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!config.livekitEnabled) {
       logger.error("Voice calls are not configured. Set the LIVEKIT_* variables.");
@@ -177,8 +178,8 @@ export function sessionsRouter(
     res.set("Cache-Control", "no-store").json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token, transcript });
   });
 
-  router.post("/:id/hint", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+  router.post("/:id/hint", user, rateLimit(limits.hint), async (req, res) => {
+    const session = await load(req.params.id, res);
     if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
     if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
     const { question, said, fromCoach } = hintBody.parse(req.body);
@@ -208,7 +209,7 @@ export function sessionsRouter(
   });
 
   router.post("/:id/transcript", userOrAgent, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
     const { segments } = appendTranscriptBody.parse(req.body);
     const count = await store.appendTranscript(session.id, segments);
@@ -216,9 +217,9 @@ export function sessionsRouter(
     res.status(202).json({ transcriptSegments: count });
   });
 
-  router.post("/:id/complete", userOrAgent, async (req, res) => {
+  router.post("/:id/complete", userOrAgent, rateLimit(limits.complete), async (req, res) => {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const session = await load(req.params.id as string, res);
+      const session = await load(req.params.id, res);
       if (session.status === "completed") {
         res.json({ report: session.report });
         return;
@@ -237,10 +238,10 @@ export function sessionsRouter(
     throw new HttpError(409, "transcript_changing", "The transcript is still being saved. Try again.");
   });
 
-  router.post("/:id/analyse", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+  router.post("/:id/analyse", user, rateLimit(limits.analyse), async (req, res) => {
+    const session = await load(req.params.id, res);
     if (!session.report) throw new HttpError(409, "report_not_ready", "Finish the call first");
-    if (!coach) throw new HttpError(503, "coach_not_configured", "The language coach is not configured");
+    if (!coach) throw new HttpError(503, "coach_not_configured", "The language coach is not available right now");
     const lang = session.report.language;
     const stalePending = lang?.status === "pending" && Date.now() - Date.parse(lang.startedAt) > STALE_ANALYSIS_MS;
     if (lang && lang.status !== "failed" && !stalePending) {
@@ -255,7 +256,7 @@ export function sessionsRouter(
     user,
     express.raw({ type: "audio/*", limit: `${MAX_RECORDING_MB}mb` }),
     async (req, res) => {
-      const session = await load(req.params.id as string, res);
+      const session = await load(req.params.id, res);
       const mime = String(req.header("content-type") ?? "").split(";")[0]!.trim();
       if (!RECORDING_TYPES.includes(mime) || !Buffer.isBuffer(req.body) || req.body.length === 0) {
         throw new HttpError(415, "bad_recording", "Send the call audio as audio/webm, audio/mp4 or audio/ogg");
@@ -268,14 +269,14 @@ export function sessionsRouter(
   );
 
   router.get("/:id/recording", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     const data = session.recording ? await recordings.read(session.id) : null;
     if (!session.recording || !data) throw notFound("Recording");
     res.set("Cache-Control", "private, no-store").type(session.recording.mime).send(data);
   });
 
   router.get("/:id/replay", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     const transcript = await store.getTranscript(session.id);
     const end = transcript.reduce((n, s) => Math.max(n, s.end), 0);
     res.json({
@@ -287,7 +288,7 @@ export function sessionsRouter(
   });
 
   router.get("/:id/report", user, async (req, res) => {
-    const session = await load(req.params.id as string, res);
+    const session = await load(req.params.id, res);
     if (!session.report) throw new HttpError(404, "report_not_ready", "The report is generated when the session is completed");
     res.json({ report: session.report });
   });

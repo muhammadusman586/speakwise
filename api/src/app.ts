@@ -5,6 +5,7 @@ import { pinoHttp } from "pino-http";
 import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
+import { RATE_LIMITS, type RateLimits } from "./lib/rateLimit.js";
 import { scenariosRouter } from "./modules/scenarios/routes.js";
 import { sessionsRouter } from "./modules/sessions/routes.js";
 import { InMemorySessionStore, type SessionStore } from "./modules/sessions/store.js";
@@ -47,6 +48,7 @@ export function createApp(
     recordings?: RecordingFiles;
     mentors?: MentorStore;
     notebook?: NotebookStore;
+    limits?: Partial<RateLimits>;
   } = {},
 ) {
   const store = deps.store ?? new InMemorySessionStore();
@@ -57,13 +59,15 @@ export function createApp(
   const jobs = deps.jobs ?? new BackgroundJobs();
   const recordings = deps.recordings ?? new DiskRecordingFiles(config.RECORDINGS_DIR);
   const mentors = deps.mentors ?? new InMemoryMentorStore();
+  const limits = { ...RATE_LIMITS, ...deps.limits };
   const app = express();
 
   app.disable("x-powered-by");
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigins }));
-  app.use(express.json({ limit: "1mb" }));
+  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["Retry-After"] }));
   app.use(pinoHttp({ logger }));
+  app.use(["/api/sessions/:id/transcript", "/api/sessions/:id/code"], express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "32kb" }));
   app.use(auth.middleware);
 
   app.get("/health", (_req, res) => {
@@ -77,10 +81,10 @@ export function createApp(
   });
 
   app.use("/api/scenarios", scenariosRouter);
-  app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles, recordings }));
+  app.use("/api/sessions", sessionsRouter(store, auth, { coach, hints, jobs, profiles, recordings, limits }));
   app.use("/api/me/profile", profileRouter(profiles, auth));
   app.use("/api/notebook", notebookRouter(auth, deps.notebook ?? new InMemoryNotebookStore(store)));
-  app.use("/api/mentor", mentorRouter(auth, mentors));
+  app.use("/api/mentor", mentorRouter(auth, mentors, limits.mentorToken));
   app.use("/api/agent", agentRouter(store, mentors));
 
   app.use(notFoundHandler);
