@@ -281,7 +281,7 @@ export default defineAgent({
     });
 
     rejoin.leave();
-    await session.start({ agent: coach, room: ctx.room, inputOptions: { closeOnDisconnect: false } });
+    await session.start({ agent: coach, room: ctx.room, record: false, inputOptions: { closeOnDisconnect: false } });
     await ctx.connect();
     void sendClock();
     if ([...ctx.room.remoteParticipants.values()].some((p) => p.kind !== ParticipantKind.AGENT)) rejoin.join();

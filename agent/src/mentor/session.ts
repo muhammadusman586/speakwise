@@ -121,7 +121,7 @@ export async function runMentor(ctx: JobContext, problemId?: string, userId?: st
   }, 3_000);
   ctx.addShutdownCallback(async () => clearInterval(watcher));
 
-  await session.start({ agent: mentor, room: ctx.room });
+  await session.start({ agent: mentor, room: ctx.room, record: false });
   await ctx.connect();
 
   // Give the browser a moment to send its first editor snapshot, so the greeting can react to it.
