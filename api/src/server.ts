@@ -15,13 +15,13 @@ async function main() {
   let close = async () => {};
   if (config.DATABASE_URL) {
     const { db, pool } = createDb(config.DATABASE_URL);
-    await runMigrations(db);
+    if (!process.env.VERCEL) await runMigrations(db);
     store = new PostgresSessionStore(db);
     profiles = new PostgresProfileStore(db);
     notebook = new PostgresNotebookStore(db);
     mentors = new PostgresMentorStore(db);
     close = () => pool.end();
-    logger.info("Storage: Postgres (migrations applied)");
+    logger.info(process.env.VERCEL ? "Storage: Postgres" : "Storage: Postgres (migrations applied)");
   } else {
     if (config.NODE_ENV === "production") throw new Error("DATABASE_URL is required in production");
     store = new InMemorySessionStore();

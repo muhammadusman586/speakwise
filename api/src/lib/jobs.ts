@@ -1,3 +1,4 @@
+import { waitUntil } from "@vercel/functions";
 import { logger } from "./logger.js";
 
 export class BackgroundJobs {
@@ -8,6 +9,7 @@ export class BackgroundJobs {
       .catch((err) => logger.error({ err, job: name }, "background job failed"))
       .finally(() => this.running.delete(p));
     this.running.add(p);
+    waitUntil(p);
   }
 
   async idle() {
