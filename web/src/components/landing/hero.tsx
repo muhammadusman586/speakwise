@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Mic, PhoneOff, Sparkles } from "lucide-react";
+import { LifeBuoy, Lightbulb, Mic, PhoneOff } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Container } from "./frame";
@@ -51,8 +51,6 @@ function Line({ who, children, you }: { who: string; children: React.ReactNode; 
   );
 }
 
-const filler = "rounded-[4px] bg-amber-400/15 px-1 text-amber-600 dark:text-amber-300 ring-1 ring-amber-400/25";
-
 function ProductShot() {
   return (
     <div className="product-frame p-[7px]">
@@ -64,8 +62,8 @@ function ProductShot() {
             <span className="size-2.5 rounded-full bg-ink/10" />
           </div>
           <p className="text-[12.5px] text-[var(--text-3)]">
-            <span className="hidden sm:inline">Mock interview <span className="mx-1.5 text-[var(--text-4)]">/</span></span>
-            <span className="text-[var(--text-2)]">Sara, hiring manager</span>
+            <span className="hidden sm:inline">Job interview <span className="mx-1.5 text-[var(--text-4)]">/</span></span>
+            <span className="text-[var(--text-2)]">Hiring manager</span>
           </p>
           <span className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-3)]">
             <span className="size-1.5 animate-pulse rounded-full bg-[#eb5757]" /> 02:14
@@ -77,13 +75,16 @@ function ProductShot() {
             <div className="bg-dots absolute inset-0 [mask-image:radial-gradient(circle_at_center,black,transparent_70%)]" />
             <div className="relative"><Orb /></div>
             <div className="relative text-center">
-              <p className="text-[15px] font-medium">Sara is listening</p>
-              <p className="mt-1 text-[13px] text-[var(--text-3)]">Question 4 of 6 · Behavioural</p>
+              <p className="text-[15px] font-medium">Hiring manager</p>
+              <p className="mt-1 text-[13px] text-[var(--text-3)]">Listening to you</p>
             </div>
             <div className="relative w-full max-w-[260px]"><Waveform /></div>
             <div className="relative flex gap-2">
               <span className="flex size-9 items-center justify-center rounded-full bg-ink/[0.06] ring-1 ring-ink/10">
                 <Mic className="size-4 text-[var(--text-2)]" />
+              </span>
+              <span className="flex h-9 items-center gap-2 rounded-full bg-ink/[0.06] px-4 text-[13px] font-medium text-[var(--text-2)] ring-1 ring-ink/10">
+                <LifeBuoy className="size-3.5" /> I&apos;m stuck
               </span>
               <span className="flex h-9 items-center gap-2 rounded-full bg-[#eb5757]/15 px-4 text-[13px] font-medium text-danger-text ring-1 ring-[#eb5757]/30">
                 <PhoneOff className="size-3.5" /> End call
@@ -92,39 +93,15 @@ function ProductShot() {
           </div>
 
           <div className="hidden flex-col text-left md:flex">
-            <div className="flex flex-1 flex-col gap-5 p-6">
-              <Line who="Sara">Tell me about a time you fixed a production bug under pressure.</Line>
-              <Line who="You" you>
-                So, <mark className={filler}>um</mark>, <mark className={filler}>basically</mark> last year our checkout page went
-                down on a Friday evening and I…
-              </Line>
-              <div className="ml-9 flex items-start gap-2.5 rounded-lg border border-[#7170ff]/25 bg-[#7170ff]/[0.07] p-3">
-                <Sparkles className="mt-0.5 size-3.5 shrink-0 text-brand-text" />
-                <p className="text-[13px] leading-relaxed text-[var(--text-2)]">
-                  Strong start. Drop “basically” and lead with the result: <span className="text-foreground">“I restored checkout in 40 minutes.”</span>
+            <div className="flex flex-1 flex-col justify-center gap-6 p-8">
+              <Line who="Hiring manager">Tell me about a time you fixed an urgent problem at work.</Line>
+              <Line who="You" you>Last year our checkout page went down on a Friday evening, and I…</Line>
+              <div className="ml-9 rounded-2xl bg-[#7170ff]/[0.07] p-4 ring-1 ring-[#7170ff]/30">
+                <p className="flex items-center gap-2 text-[13px] font-semibold tracking-[0.08em] text-brand-text uppercase">
+                  <Lightbulb className="size-3.5" /> Try starting with
                 </p>
+                <p className="mt-2 text-[17px] leading-snug font-medium">“The first thing I did was…”</p>
               </div>
-            </div>
-            <div className="grid grid-cols-3 border-t border-ink/[0.06]">
-              {[
-                { label: "Pace", value: "148", unit: "wpm", note: "In range", tone: "text-emerald-600 dark:text-emerald-400", bar: 72, c: "bg-emerald-400" },
-                { label: "Fillers", value: "6", unit: "so far", note: "Watch it", tone: "text-amber-600 dark:text-amber-300", bar: 45, c: "bg-amber-300" },
-                { label: "Clarity", value: "92", unit: "%", note: "Strong", tone: "text-emerald-600 dark:text-emerald-400", bar: 92, c: "bg-emerald-400" },
-              ].map((m, i) => (
-                <div key={m.label} className={cn("px-5 py-4", i > 0 && "border-l border-ink/[0.06]")}>
-                  <div className="flex items-center justify-between">
-                    <p className="text-[12px] text-[var(--text-3)]">{m.label}</p>
-                    <p className={cn("text-[11px]", m.tone)}>{m.note}</p>
-                  </div>
-                  <p className="mt-1 text-[26px] font-semibold tracking-[-0.03em] tabular-nums">
-                    {m.value}
-                    <span className="ml-1 text-[12px] font-normal tracking-normal text-[var(--text-4)]">{m.unit}</span>
-                  </p>
-                  <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-ink/[0.06]">
-                    <div className={cn("h-full rounded-full", m.c)} style={{ width: `${m.bar}%` }} />
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>

@@ -34,13 +34,13 @@ const story = [
     visual: (
       <Canvas>
         <Panel className="flex flex-col gap-2.5 p-4 text-[13.5px]">
-          <div style={i(0)} className="step-in max-w-[85%] rounded-lg bg-secondary px-3 py-2">Tell me about a time you fixed a bug under pressure.</div>
+          <div style={i(0)} className="step-in max-w-[85%] rounded-lg bg-secondary px-3 py-2">Tell me about a time you fixed an urgent problem at work.</div>
           <div style={i(2)} className="step-in ml-auto max-w-[85%] rounded-lg bg-primary px-3 py-2 text-primary-foreground">
-            So, <span className="rounded bg-amber-300/30 px-1">um</span>, <span className="rounded bg-amber-300/30 px-1">basically</span> our checkout went down on a Friday…
+            Last year our checkout page went down on a Friday…
           </div>
           <div style={i(4)} className="step-in max-w-[85%] rounded-lg bg-secondary px-3 py-2">What did you do first?</div>
           <div style={i(5)} className="step-in flex items-center gap-2 pt-1 font-mono text-[11px] text-muted-foreground">
-            <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Sara is listening
+            <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Listening to you
           </div>
         </Panel>
       </Canvas>
