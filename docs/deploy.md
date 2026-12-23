@@ -129,7 +129,7 @@ Set `CORS_ORIGINS` in the API project to the website's production address, then 
 7. Delete a call and check that its files leave the bucket.
 8. Optional: a call of about 18 minutes or more is saved in two parts. Checking this uses over a quarter of the month's AI credit.
 
-If something fails, check the Vercel project's **Logs** (kept for 1 hour) and `lk agent logs`.
+If something fails, check the Vercel project's **Logs** (kept for 1 hour) and `lk agent logs`. Every API response has an `X-Request-Id`; search the logs for it, or for the session id, to follow one request.
 
 ## Later changes
 

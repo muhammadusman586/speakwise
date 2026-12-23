@@ -153,7 +153,7 @@ describe.each(pg ? ["memory", "postgres"] : ["memory"])("API hardening (%s)", (m
       expect(blocked.body.error).toEqual({ code: "rate_limited", message: expect.stringMatching(/^Too many requests\. Try again in /) });
       expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
       expect(Number(blocked.headers["retry-after"])).toBeLessThanOrEqual(60);
-      expect(blocked.headers["access-control-expose-headers"]).toBe("Retry-After");
+      expect(blocked.headers["access-control-expose-headers"]).toContain("Retry-After");
       expect((await request(app).post(url).set(bob).send({})).status).not.toBe(429);
     });
 

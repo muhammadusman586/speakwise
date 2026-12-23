@@ -23,3 +23,16 @@ it("reads the call status from the agent endpoint", async () => {
     send.mockRestore();
   }
 });
+
+it("names the failed request by the id it sent, without the learner's id", async () => {
+  const send = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ error: { code: "internal_error" } }, { status: 500 }));
+  try {
+    const error = await speakwiseApi.mentorHistory("user_private").catch((err: Error) => err);
+    const id = (send.mock.calls[0]?.[1]?.headers as Record<string, string>)["x-request-id"];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(String(error)).toContain(`(request ${id})`);
+    expect(String(error)).not.toContain("user_private");
+  } finally {
+    send.mockRestore();
+  }
+});

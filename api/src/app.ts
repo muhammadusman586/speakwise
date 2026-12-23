@@ -2,10 +2,10 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import type { Logger } from "pino";
-import { pinoHttp } from "pino-http";
 import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
+import { requestLog } from "./lib/requestLog.js";
 import { RATE_LIMITS, type RateLimits } from "./lib/rateLimit.js";
 import { scenariosRouter } from "./modules/scenarios/routes.js";
 import { sessionsRouter } from "./modules/sessions/routes.js";
@@ -71,12 +71,13 @@ export function createApp(
   const notebook = deps.notebook ?? new InMemoryNotebookStore(store);
   const accounts = deps.accounts ?? clerkAccounts();
   const limits = { ...RATE_LIMITS, ...deps.limits };
+  const requestLogger = deps.requestLogger ?? logger;
   const app = express();
 
   app.disable("x-powered-by");
+  app.use(requestLog(requestLogger));
   app.use(helmet());
-  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["Retry-After"] }));
-  app.use(pinoHttp({ logger: deps.requestLogger ?? logger }));
+  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["Retry-After", "X-Request-Id"] }));
   app.use(["/api/sessions/:id/transcript", "/api/sessions/:id/code"], express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "32kb" }));
   app.use(auth.middleware);
@@ -101,6 +102,6 @@ export function createApp(
   app.use("/api/agent", agentRouter(store, mentors));
 
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(errorHandler(requestLogger));
   return app;
 }
