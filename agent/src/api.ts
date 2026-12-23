@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { config } from "./config.js";
 import type { Segment } from "./transcript.js";
 import type { AttemptStats, MentorProblem } from "./mentor/state.js";
@@ -19,14 +20,15 @@ export interface SessionBrief {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const requestId = randomUUID();
   const res = await fetch(`${config.API_URL}${path}`, {
     ...init,
-    headers: { "content-type": "application/json", "x-agent-key": config.AGENT_API_KEY, ...init.headers },
+    headers: { "content-type": "application/json", "x-agent-key": config.AGENT_API_KEY, "x-request-id": requestId, ...init.headers },
     signal: AbortSignal.timeout(10_000),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(`${init.method ?? "GET"} ${path} failed with ${res.status}: ${JSON.stringify(body)}`);
+    const err = new Error(`${init.method ?? "GET"} ${path.split("?")[0]} failed with ${res.status}: ${JSON.stringify(body)} (request ${requestId})`);
     (err as Error & { status?: number }).status = res.status;
     throw err;
   }

@@ -62,10 +62,10 @@ export const AGENT_NAME = "speakwise-coach";
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
-    const logger = log().child({ room: ctx.room.name });
     const meta = JSON.parse(ctx.job.metadata || "{}") as { sessionId?: string; mode?: string; problemId?: string; userId?: string };
     if (meta.mode === "mentor") return runMentor(ctx, meta.problemId, meta.userId);
     const { sessionId } = meta;
+    const logger = log().child({ room: ctx.room.name, sessionId });
     if (!sessionId) {
       logger.error("job has no sessionId in its metadata; leaving");
       return;
@@ -73,7 +73,7 @@ export default defineAgent({
 
     const { brief, callStartMs, messages } = prepareCall(await speakwiseApi.brief(sessionId), Date.now());
     const style = brief.voice ?? { speechSpeed: 1, minEndpointingDelayMs: 500, maxEndpointingDelayMs: 3000 };
-    logger.info({ sessionId, scenario: brief.scenario.id, englishLevel: brief.englishLevel, style }, "starting practice call");
+    logger.info({ scenario: brief.scenario.id, englishLevel: brief.englishLevel, style }, "starting practice call");
 
     const coachVoice = (speed: number) =>
       new inference.TTS({
@@ -127,9 +127,9 @@ export default defineAgent({
       try {
         await speakwiseApi.end(sessionId);
         await speakwiseApi.complete(sessionId);
-        logger.info({ sessionId, segments: uploader.sent }, "session completed");
+        logger.info({ segments: uploader.sent }, "session completed");
       } catch (err) {
-        logger.warn({ err, sessionId }, "could not complete the session");
+        logger.warn({ err }, "could not complete the session");
       }
     });
 
@@ -299,7 +299,7 @@ export default defineAgent({
           if (rejoin.away) return rejoin.end();
           // Let them finish the sentence they are in, briefly.
           for (let i = 0; i < 15 && session.userState === "speaking"; i++) await new Promise((r) => setTimeout(r, 1000));
-          logger.info({ sessionId }, "time is up; wrapping up the drill");
+          logger.info("time is up; wrapping up the drill");
           session.interrupt();
           try {
             await session.generateReply({ instructions: wrapUpInstructions(brief.focus), allowInterruptions: false }).waitForPlayout();

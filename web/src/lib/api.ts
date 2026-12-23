@@ -228,6 +228,9 @@ export async function api<T>(path: string, opts: { token?: string | null; method
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
+    if (typeof window === "undefined" && res.status >= 500) {
+      console.error(JSON.stringify({ msg: "api request failed", path: path.split("?")[0], status: res.status, requestId: res.headers.get("x-request-id") }));
+    }
     throw new ApiError(res.status, err?.error?.code ?? null, err?.error?.message ?? `Request failed (${res.status})`);
   }
   if (res.status === 204) return undefined as T;
