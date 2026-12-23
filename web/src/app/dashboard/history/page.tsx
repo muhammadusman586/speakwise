@@ -47,7 +47,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
         <div>
           <p className="eyebrow">Your calls</p>
           <h2 className="title mt-2 text-[30px]">History</h2>
-          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Calls without learner speech or a report are hidden after 24 hours.</p>
+          <p className="mt-1.5 text-[14px] text-[var(--text-3)]">Calls where you didn&apos;t speak are hidden after a day.</p>
         </div>
 
         <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4">
