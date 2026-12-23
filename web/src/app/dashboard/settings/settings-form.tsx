@@ -6,7 +6,7 @@ import { useAuth } from "@clerk/nextjs";
 import { Check, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { VoiceOrb } from "@/components/app/voice-orb";
-import { api, type EnglishLevel, type ExplainLanguage, type Profile } from "@/lib/api";
+import { api, type EnglishLevel, type ExplainLanguage, type LevelPoint, type Profile } from "@/lib/api";
 import { EXPLAIN_OPTIONS, LEVELS, PLACEMENT_ID } from "@/lib/levels";
 import { cn } from "@/lib/utils";
 import { StartButton } from "../start-button";
@@ -50,7 +50,7 @@ function Option({ selected, onClick, children, className }: { selected: boolean;
   );
 }
 
-export function SettingsForm({ profile }: { profile: Profile }) {
+export function SettingsForm({ profile, levels }: { profile: Profile; levels: LevelPoint[] }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [level, setLevel] = useState(profile.englishLevel);
@@ -96,7 +96,7 @@ export function SettingsForm({ profile }: { profile: Profile }) {
                   ? "Not set yet."
                   : profile.levelSource === "self"
                     ? "You chose this level. It stays until you change it or retake the level check."
-                    : "Set by your calls. It updates as you improve."}
+                    : "Set by your calls. It changes when two longer calls in a row agree."}
               </p>
             </div>
           </div>
@@ -119,6 +119,15 @@ export function SettingsForm({ profile }: { profile: Profile }) {
               </div>
             ))}
           </div>
+          {levels.length > 1 && (
+            <ol aria-label="Your level over time" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--text-3)]">
+              {levels.slice(-4).map((p) => (
+                <li key={p.at}>
+                  <span className="font-medium text-foreground">{p.level}</span> {new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Karachi" })}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       </Card>
 

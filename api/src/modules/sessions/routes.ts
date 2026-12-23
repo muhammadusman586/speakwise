@@ -13,7 +13,7 @@ import { MIN_WORDS_FOR_ANALYSIS, learnerWordCount, type LanguageCoach } from "..
 import type { BackgroundJobs } from "../../lib/jobs.js";
 import type { HintCoach } from "../coach/hint.js";
 import type { ProfileStore } from "../profile/store.js";
-import { toEnglishLevel } from "../profile/levels.js";
+import { levelHistory } from "../profile/history.js";
 import { logger } from "../../lib/logger.js";
 import { HttpError, notFound } from "../../lib/errors.js";
 import { rateLimit, type RateLimits } from "../../lib/rateLimit.js";
@@ -77,14 +77,11 @@ export function sessionsRouter(
         });
         if (!(await store.get(sessionId))) return;
         next = applyLanguage(session.report ?? pending, analysis);
-        // The latest measured level drives how the coach speaks in the next call,
-        // except that a level the learner picked themselves stays until they retake the level check.
         const isPlacement = scenario.kind === "placement";
-        if (isPlacement || profile.levelSource !== "self") {
-          await profiles.update(session.userId, {
-            englishLevel: toEnglishLevel(analysis.level),
-            levelSource: isPlacement ? "placement" : "call",
-          });
+        const [calls, latest] = await Promise.all([store.listByUser(session.userId), profiles.get(session.userId)]);
+        const level = levelHistory(calls.map((c) => (c.id === sessionId ? { ...c, report: next } : c))).at(-1)?.level;
+        if (level && (isPlacement || (latest.levelSource !== "self" && latest.englishLevel !== level))) {
+          await profiles.update(session.userId, { englishLevel: level, levelSource: isPlacement ? "placement" : "call" });
         }
       } catch (err) {
         logger.warn({ err, sessionId }, "language analysis failed");
@@ -122,7 +119,8 @@ export function sessionsRouter(
   });
 
   router.get("/", user, async (_req, res) => {
-    res.json({ sessions: await store.listByUser(userIdOf(res)) });
+    const sessions = await store.listByUser(userIdOf(res));
+    res.json({ sessions, levels: levelHistory(sessions) });
   });
 
   router.get("/:id", user, async (req, res) => {

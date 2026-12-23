@@ -5,7 +5,7 @@ import { DeleteAccount } from "./delete-account";
 import { SettingsForm } from "./settings-form";
 
 export default async function SettingsPage() {
-  const { profile, error } = await loadDashboardData();
+  const { profile, levels, error } = await loadDashboardData();
   return (
     <>
       <PageHeader title="Level & language" />
@@ -15,7 +15,7 @@ export default async function SettingsPage() {
           <h2 className="title mt-2 text-[30px]">Level &amp; language</h2>
           <p className="mt-1.5 text-[14px] text-[var(--text-3)]">The coach adapts how it speaks to your level, and explains mistakes in the language you choose.</p>
         </div>
-        {error ? <LoadError /> : profile && <SettingsForm profile={profile} />}
+        {error ? <LoadError /> : profile && <SettingsForm profile={profile} levels={levels} />}
         <DeleteAccount />
       </div>
     </>
