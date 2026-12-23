@@ -150,6 +150,11 @@ export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 export type EnglishLevel = "A2" | "B1" | "B2" | "C1";
 export type ExplainLanguage = "en" | "ur" | "roman-ur";
 
+export interface LevelPoint {
+  level: EnglishLevel;
+  at: string;
+}
+
 export interface Profile {
   goal: Goal | null;
   firstSpokenAt: string | null;

@@ -6,7 +6,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { PageHeader } from "@/components/app/page-header";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { needsGoalPicker } from "@/lib/goals";
-import { levelInfo } from "@/lib/levels";
+import { levelInfo, levelProgress } from "@/lib/levels";
 import { dashboardStats, scoreTone } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { LoadError } from "@/components/app/load-error";
@@ -53,7 +53,7 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 }
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
   if (error) {
     return (
       <>
@@ -76,6 +76,7 @@ export default async function OverviewPage() {
   const suggested = scenarios.find((sc) => s.focus && sc.focusSkills.includes(s.focus.key)) ?? scenarios[0];
   const hasData = s.completed > 0;
   const level = profile?.englishLevel ? levelInfo(profile.englishLevel) : null;
+  const progress = levelProgress(levels, profile);
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -108,8 +109,12 @@ export default async function OverviewPage() {
                     className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] transition-colors hover:border-ink/20"
                   >
                     <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[13px] font-semibold text-brand-text">{level.id}</span>
-                    <span className="font-medium text-foreground">{level.name}</span>
-                    <span className="hidden truncate text-[var(--text-3)] sm:inline">· {level.coach}</span>
+                    <span className={cn("font-medium text-foreground", progress && "hidden sm:inline")}>{level.name}</span>
+                    {progress ? (
+                      <span className="truncate text-emerald-700 dark:text-emerald-400">{progress}</span>
+                    ) : (
+                      <span className="hidden truncate text-[var(--text-3)] sm:inline">· {level.coach}</span>
+                    )}
                   </Link>
                 )}
                 <div className="mt-6 flex flex-wrap items-center gap-2.5">

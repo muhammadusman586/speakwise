@@ -1,4 +1,4 @@
-import type { CefrLevel, EnglishLevel, ExplainLanguage } from "./api";
+import type { CefrLevel, EnglishLevel, ExplainLanguage, LevelPoint, Profile } from "./api";
 
 export const LEVELS: { id: EnglishLevel; name: string; canDo: string; coach: string }[] = [
   {
@@ -28,6 +28,18 @@ export const LEVELS: { id: EnglishLevel; name: string; canDo: string; coach: str
 ];
 
 export const levelInfo = (id: EnglishLevel) => LEVELS.find((l) => l.id === id)!;
+
+export function levelProgress(levels: LevelPoint[], profile: Pick<Profile, "englishLevel" | "levelSource"> | null) {
+  const first = levels[0];
+  const last = levels.at(-1);
+  if (!first || !last || profile?.levelSource === "self" || profile?.englishLevel !== last.level) return null;
+  const rank = (id: EnglishLevel) => LEVELS.findIndex((l) => l.id === id);
+  if (rank(last.level) <= rank(first.level)) return null;
+  const days = Math.round((Date.parse(last.at) - Date.parse(first.at)) / 864e5);
+  if (days < 1) return `Up from ${first.level}`;
+  const [n, unit] = days < 14 ? [days, "day"] : [Math.round(days / 7), "week"];
+  return `Up from ${first.level} in ${n} ${unit}${n === 1 ? "" : "s"}`;
+}
 
 export const CEFR_NAME: Record<CefrLevel, string> = {
   A1: "Beginner",
