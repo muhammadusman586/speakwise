@@ -20,5 +20,5 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 ## Later
 - [ ] New scenarios: IELTS speaking mock with band estimate, visa interview, daily standup, small talk
 - [ ] Shareable report card image for LinkedIn
-- [ ] Accessibility pass: keyboard use, focus rings, contrast, screen reader labels
+- [x] Accessibility pass: keyboard use, focus rings, contrast, screen reader labels
 - [x] Deployment readiness: Dockerfiles, env docs, production Clerk/LiveKit checklist (no deploy without the owner)
