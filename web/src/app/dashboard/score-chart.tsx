@@ -14,6 +14,7 @@ export function ScoreChart({ data }: { data: DashboardStats["trend"] }) {
     <ChartContainer
       config={config}
       className="aspect-auto h-64 w-full"
+      role="group"
       aria-label={`Overall score over your last ${data.length} calls, latest ${data.at(-1)?.overall ?? "none"} out of 100`}
     >
       <AreaChart data={data} margin={{ left: 0, right: 12, top: 12 }}>

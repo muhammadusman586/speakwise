@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { api, type NotebookItem } from "@/lib/api";
 import { Notebook } from "./notebook";
 
+export const metadata = { title: "Notebook" };
+
 export default async function NotebookPage() {
   const { getToken } = await auth.protect();
   const token = await getToken();

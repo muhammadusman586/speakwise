@@ -28,7 +28,7 @@ export function SessionTable({ sessions, scenarios, deletable = false }: { delet
           <TableHead className="hidden md:table-cell text-right">Speaking</TableHead>
           <TableHead className="hidden md:table-cell text-right">Fillers/min</TableHead>
           <TableHead className="text-right">Score</TableHead>
-          <TableHead className="w-10" />
+          <TableHead className="w-10"><span className="sr-only">Action</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

@@ -59,16 +59,17 @@ test("text is readable and controls are easy to tap on a phone", async ({ page }
     expect((await asAgent("POST", `/api/sessions/${id}/complete`)).status).toBe(200);
     const lobby = await create();
     const pages = ["/dashboard", "/dashboard/history", "/dashboard/notebook", "/dashboard/settings", `/sessions/${id}`, `/practice/${lobby}`];
+    const contrastOnly = ["/", "/dashboard/practice", "/mentor", "/privacy"];
     const found = {};
     for (const theme of ["light", "dark"]) {
-      for (const path of pages) {
+      for (const path of [...contrastOnly, ...pages]) {
         await page.goto(`${WEB_URL}${path}`);
         await page.evaluate((value) => localStorage.setItem("theme", value), theme);
         await page.reload();
         await expect(page.locator("main").first()).toBeVisible();
         await page.addStyleTag({ content: "*,*::before,*::after{animation:none!important;transition:none!important}" });
         await page.evaluate(() => document.querySelectorAll("details").forEach((el) => { el.open = true; }));
-        const list = await page.evaluate(problems);
+        const list = (await page.evaluate(problems)).filter((problem) => problem.startsWith("contrast") || !contrastOnly.includes(path));
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         if (wide > 0) list.push(`overflow ${wide}`);
         if (list.length) found[`${theme} ${path.replace(/[0-9a-f-]{36}/, "id")}`] = list;

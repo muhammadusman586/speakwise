@@ -17,6 +17,8 @@ const filters = [
 
 const duration = (sec: number) => (sec < 60 ? `${sec}s` : sec < 3600 ? `${Math.round(sec / 60)}m` : `${Math.floor(sec / 3600)}h ${Math.round((sec % 3600) / 60)}m`);
 
+export const metadata = { title: "History" };
+
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show = "all" } = await searchParams;
   const { allScenarios: scenarios, sessions, error } = await loadDashboardData();

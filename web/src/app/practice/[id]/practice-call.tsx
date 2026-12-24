@@ -149,7 +149,7 @@ export function PracticeCall({
         </div>
       </header>
 
-      <main className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
+      <main id="main" tabIndex={-1} className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
         {!conn ? (
           <Lobby goalLabel={returning ? undefined : goalLabel} firstCall={firstCall} resume={returning} onEnd={() => void finish()} scenario={scenario} jobTitle={jobTitle} onJobTitle={setJobTitle} focus={focus} joining={joining} error={error} onJoin={join} />
         ) : (
@@ -164,15 +164,22 @@ export function PracticeCall({
             onError={roomError}
             className="flex min-h-0 flex-1 flex-col"
           >
+            <CallHeading title={goalLabel ?? scenario.title} />
             <CallView history={conn.transcript} onLost={disconnected} sessionId={sessionId} scenario={scenario} coding={coding} onEnd={finish} beforeLeaveRef={beforeLeave} />
             <RoomAudioRenderer />
             <StartAudio label="Tap to turn on sound" className={cn(buttonVariants({ size: "lg" }), "btn-brand fixed bottom-8 left-1/2 z-50 -translate-x-1/2")} />
-            {error && <p className="mt-4 text-center text-sm text-[#eb5757]">{error}</p>}
+            {error && <p role="alert" className="mt-4 text-center text-sm text-danger-text">{error}</p>}
           </LiveKitRoom>
         )}
       </main>
     </div>
   );
+}
+
+function CallHeading({ title }: { title: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return <h1 ref={ref} tabIndex={-1} className="sr-only">{title}</h1>;
 }
 
 function Lobby({
@@ -436,7 +443,7 @@ function CallView({
   const lastText = lines.at(-1)?.text;
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTo({ top: el.scrollHeight });
   }, [lines.length, lastText, showTranscript]);
 
   // A coach departure can also be a network change. Confirm completion before leaving.
@@ -491,7 +498,7 @@ function CallView({
   const livePill = (
     <span className={cn("flex items-center gap-2 rounded-full px-2.5 py-1 text-[13px] font-medium ring-1", live ? "bg-[#eb5757]/10 text-danger-text ring-[#eb5757]/30" : "bg-ink/[0.04] text-[var(--text-3)] ring-ink/10")}>
       <span className={cn("size-1.5 rounded-full", live ? "bg-[#ff6b6b] shadow-[0_0_8px_#ff6b6b] animate-pulse" : "bg-amber-300 animate-pulse")} />
-      {live ? "Live" : reconnecting ? "Reconnecting" : "Connecting"}
+      <span role="status">{live ? "Live" : reconnecting ? "Reconnecting" : "Connecting"}</span>
       <span className="tabular-nums text-[var(--text-3)]">
         {scenario.timeLimitSec ? `${clock(Math.max(0, scenario.timeLimitSec - elapsed))} left` : clock(elapsed)}
       </span>
@@ -566,7 +573,7 @@ function CallView({
       >
         {showTranscript ? "Hide transcript" : "Show transcript"}
       </button>
-      <div id="call-transcript" ref={scrollRef} className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto p-4", !showTranscript && "max-lg:hidden")}>
+      <div id="call-transcript" ref={scrollRef} className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto scroll-smooth p-4", !showTranscript && "max-lg:hidden")}>
         {lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <div className="flex h-6 items-end gap-1">
@@ -581,14 +588,14 @@ function CallView({
             l.you ? (
               <div key={l.id} className="flex justify-end">
                 <p className="max-w-[85%] rounded-2xl rounded-br-md bg-gradient-to-b from-[#7170ff]/30 to-[#7170ff]/15 px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-[#7170ff]/30">
-                  {l.text}
+                  <span className="sr-only">You: </span>{l.text}
                 </p>
               </div>
             ) : (
               <div key={l.id} className="flex items-start gap-2.5">
                 <VoiceOrb size={22} rings={false} className="mt-0.5 shrink-0" />
                 <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">
-                  {l.text}
+                  <span className="sr-only">{scenario.aiRole}: </span>{l.text}
                 </p>
               </div>
             ),
@@ -612,10 +619,10 @@ function CallView({
             {(question || hint.current) && (
               <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-px pb-3">
                 {question && <p data-question className="text-[17px] leading-snug font-medium wrap-anywhere">{question}</p>}
-                {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
+                <div role="status" className="contents">{hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}</div>
               </div>
             )}
-            {hint.error && <p className="shrink-0 px-4 pb-3 text-[13px] text-danger-text">{hint.error}</p>}
+            {hint.error && <p role="alert" className="shrink-0 px-4 pb-3 text-[13px] text-danger-text">{hint.error}</p>}
             {controls}
           </section>
           {transcript}
@@ -637,8 +644,8 @@ function CallView({
             {question && (
               <p data-question className={cn("leading-snug font-medium tracking-tight wrap-anywhere", question.length > 180 ? "text-[18px] sm:text-[20px]" : "text-[20px] sm:text-[24px]")}>{question}</p>
             )}
-            {hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}
-            {hint.error && <p className="text-[13px] text-danger-text">{hint.error}</p>}
+            <div role="status" className="contents">{hint.current && <HintCard data={hint.current} onClose={hint.dismiss} />}</div>
+            {hint.error && <p role="alert" className="text-[13px] text-danger-text">{hint.error}</p>}
           </div>
         </div>
 
@@ -652,12 +659,12 @@ function CallView({
 function HintCard({ data, onClose }: { data: HintState; onClose: () => void }) {
   const { hint } = data;
   return (
-    <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]" aria-live="polite">
+    <div className="animate-rise w-full max-w-xl rounded-2xl p-4 ring-1 ring-[#7170ff]/30 [background:radial-gradient(ellipse_60%_100%_at_0%_0%,#7170ff26,transparent_70%),#ffffff05]">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold tracking-[0.08em] text-brand-text uppercase">
           <Lightbulb className="size-3.5" /> {data.fromCoach ? "No rush. Try starting with" : "Try starting with"}
         </p>
-        <button type="button" onClick={onClose} aria-label="Hide hint" className="text-[var(--text-4)] hover:text-foreground">
+        <button type="button" onClick={onClose} aria-label="Hide hint" className="-m-1 rounded-md p-1 text-[var(--text-4)] hover:text-foreground">
           <X className="size-4" />
         </button>
       </div>

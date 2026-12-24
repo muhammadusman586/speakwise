@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Logo } from "@/components/landing/logo";
 
 export const metadata: Metadata = {
-  title: "Privacy — Speakwise",
+  title: "Privacy",
   description: "What Speakwise stores, who processes it, and how to delete it.",
 };
 
@@ -44,7 +44,7 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-[680px] px-6 py-10 sm:py-16">
+    <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[680px] px-6 py-10 sm:py-16">
       <Logo />
       <h1 className="title mt-12 text-4xl sm:text-[44px]">Privacy</h1>
       <p className="mt-4 text-[16px] text-muted-foreground">Your calls are recorded so you can replay them and get a report.</p>

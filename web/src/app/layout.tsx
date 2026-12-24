@@ -11,7 +11,7 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Speakwise — Practise the conversations that get you hired",
+  title: { default: "Speakwise — Practise the conversations that get you hired", template: "%s · Speakwise" },
   description:
     "Live voice practice for interviews, client calls and vivas. Talk to an AI that stays in role, then get a report on fillers, pace, pauses, grammar and structure.",
 };
@@ -24,6 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <ClerkProvider appearance={{ theme: shadcn, userProfile: { elements: { profileSection__danger: { display: "none" } } } }}>
+          <a href="#main" className="fixed top-3 left-3 z-[100] -translate-y-20 rounded-full bg-foreground px-4 py-2.5 text-[13px] font-medium text-background focus:translate-y-0">
+            Skip to content
+          </a>
           <ClearOnSignOut />
           {children}
         </ClerkProvider>

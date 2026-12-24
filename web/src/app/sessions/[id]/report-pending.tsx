@@ -47,7 +47,7 @@ export function ReportPending({ sessionId }: { sessionId: string }) {
 
   return (
     <Card className="panel-glow mt-8">
-      <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
+      <CardContent role="status" className="flex flex-col items-center gap-4 py-16 text-center">
         {failed ? (
           <>
             <p className="font-medium">We couldn&apos;t build a report for this call.</p>

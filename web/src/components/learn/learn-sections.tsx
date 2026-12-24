@@ -24,7 +24,7 @@ function ListenButton({ id, text, speech, rate, label = "Listen" }: { id: string
 }
 
 function NoMicNote({ listen }: { listen: Listen }) {
-  if (listen.error) return <p className="text-[13px] text-destructive">{listen.error}</p>;
+  if (listen.error) return <p role="alert" className="text-[13px] text-destructive">{listen.error}</p>;
   if (!listen.supported) return <p className="text-[13px] text-muted-foreground">Speaking practice works in Chrome, Edge and Safari.</p>;
   return null;
 }
@@ -83,7 +83,7 @@ export function Fix({ fix, first = false, prompt }: { fix: ReportFix; first?: bo
             {listening ? "Done" : "Say it"}
           </Button>
         )}
-        {attempt && (
+        <span role="status" className="contents">{attempt && (
           <span className="text-sm">
             <strong className={cn(attempt.score >= 85 ? "text-emerald-700 dark:text-emerald-400" : attempt.score >= 60 ? "text-amber-700 dark:text-amber-300" : "text-destructive")}>
               {attempt.score}% match
@@ -91,7 +91,7 @@ export function Fix({ fix, first = false, prompt }: { fix: ReportFix; first?: bo
             {best !== null && best > attempt.score && <span className="text-muted-foreground"> · best {best}%</span>}
             {attempt.score < 100 && <span className="text-muted-foreground"> · highlighted words were missed</span>}
           </span>
-        )}
+        )}</span>
       </div>
       {fix.kind === "answer" && listen.error && <NoMicNote listen={listen} />}
     </div>
@@ -153,11 +153,11 @@ function PronunciationCard({ item, speech, listen }: { item: PronunciationItem; 
           </Button>
         )}
       </div>
-      {result && (
+      <div role="status">{result && (
         <p className={cn("mt-2 text-sm", result.ok ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300 dark:text-amber-400")}>
           {result.ok ? "Clear! The coach heard it." : `Heard: “${result.heard}”. Listen again and try once more.`}
         </p>
-      )}
+      )}</div>
     </div>
   );
 }

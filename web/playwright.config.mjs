@@ -47,6 +47,8 @@ export default defineConfig({
           { name: "not-found", testMatch: "not-found.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "focus-desktop", testMatch: "focus.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "focus-phone", testMatch: "focus.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
+          { name: "accessibility-desktop", testMatch: "accessibility.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
+          { name: "accessibility-phone", testMatch: "accessibility.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
           { name: "main-path-phone", testMatch: "main-path.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },
         ]
       : []),

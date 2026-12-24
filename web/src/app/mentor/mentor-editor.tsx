@@ -6,7 +6,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { EditorView } from "@codemirror/view";
 import { CheckCircle2, ChevronDown, Loader2, MessageSquareText, Play, RotateCcw, Sparkles, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { editorLook, highlightField, setHighlight, setSuggestion, suggestionField, suggestionKeys, useDarkMode } from "@/components/code/editor-kit";
+import { editorLook, editorName, highlightField, setHighlight, setSuggestion, suggestionField, suggestionKeys, useDarkMode } from "@/components/code/editor-kit";
 import type { Problem, TestRun } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +40,7 @@ export const MentorEditor = forwardRef<MentorEditorHandle, Props>(function Mento
       suggestionField,
       suggestionKeys,
       editorLook,
+      editorName,
       EditorView.lineWrapping,
       EditorView.updateListener.of((u) => {
         const has = !!u.state.field(suggestionField, false)?.s;
@@ -77,9 +78,9 @@ export const MentorEditor = forwardRef<MentorEditorHandle, Props>(function Mento
   const allPassed = run && !run.fatalError && run.passed === run.total;
 
   return (
-    <section className="product-frame flex min-h-[620px] min-w-0 flex-col overflow-hidden">
+    <section className="group/editor product-frame flex min-h-[620px] min-w-0 flex-col overflow-hidden">
       <div className="border-b border-ink/[0.06] px-5 py-3.5">
-        <button type="button" onClick={() => setShowStatement((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
+        <button type="button" aria-expanded={showStatement} onClick={() => setShowStatement((v) => !v)} className="flex w-full items-center justify-between gap-3 text-left">
           <span className="flex items-center gap-2.5">
             <span className="text-[15px] font-semibold tracking-[-0.01em]">{problem.title}</span>
             <span className="chip capitalize">{problem.difficulty}</span>
@@ -132,14 +133,14 @@ export const MentorEditor = forwardRef<MentorEditorHandle, Props>(function Mento
           height="100%"
           className="absolute inset-0 overflow-hidden [&_.cm-editor]:bg-transparent! [&_.cm-gutters]:bg-transparent! [&_.cm-theme]:h-full"
           basicSetup={{ foldGutter: false, highlightActiveLineGutter: true }}
-          aria-label="Code editor"
         />
       </div>
 
       <div className="border-t border-ink/[0.06] bg-deep/40">
         <div className="flex items-center justify-between gap-3 px-4 py-2.5">
           <p className="text-[13px] text-[var(--text-3)]">
-            {running ? "Running tests…" : !run ? `${problem.tests.length} tests · JavaScript` : run.fatalError ? "Your code did not run" : `${run.passed} of ${run.total} tests passed`}
+            <span role="status">{running ? "Running tests…" : !run ? `${problem.tests.length} tests · JavaScript` : run.fatalError ? "Your code did not run" : `${run.passed} of ${run.total} tests passed`}</span>
+            <span className="hidden md:group-has-[.cm-focused]/editor:inline"> · Esc then Tab to leave</span>
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -164,11 +165,12 @@ export const MentorEditor = forwardRef<MentorEditorHandle, Props>(function Mento
               <p className="rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 font-mono text-[13px] text-danger-text">{run.fatalError}</p>
             ) : (
               <>
-                {allPassed && <p className="text-[13px] font-medium text-emerald-600 dark:text-emerald-400">All tests pass. Can you explain the time and space complexity?</p>}
+                {allPassed && <p className="text-[13px] font-medium text-emerald-700 dark:text-emerald-400">All tests pass. Can you explain the time and space complexity?</p>}
                 {run.results.map((r, i) => (
                   <div key={i} className="flex items-start gap-2 font-mono text-[13px] leading-relaxed">
-                    {r.passed ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-500" /> : <XCircle className="mt-0.5 size-3.5 shrink-0 text-[#eb5757]" />}
+                    {r.passed ? <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-500" /> : <XCircle className="mt-0.5 size-3.5 shrink-0 text-[#eb5757]" />}
                     <span className="min-w-0 break-words">
+                      <span className="sr-only">{r.passed ? "Passed" : "Failed"} </span>
                       <span className="text-[var(--text-3)]">({r.input})</span>
                       {r.passed ? (
                         <span> → {r.actual}</span>

@@ -72,7 +72,7 @@
   --muted-foreground: #6b6f76;
   --accent: #5e5ce614;
   --accent-foreground: #4b49d1;
-  --destructive: #d93f3f;
+  --destructive: #bd3030;
   --border: #0000001a;
   --input: #00000024;
   --ring: #5e5ce6;
@@ -103,7 +103,7 @@
   --brand-text: #5250d8;
   --brand-text-2: #4644c4;
   --brand-text-3: #3b39b0;
-  --danger-text: #c93838;
+  --danger-text: #c23434;
   --grid: #0000000d;
   --grid-strong: #00000024;
   --track: #0000000f;
@@ -126,7 +126,7 @@
   --muted-foreground: #8a8f98;
   --accent: #7170ff1f;
   --accent-foreground: #a8a7ff;
-  --destructive: #eb5757;
+  --destructive: #f07a7a;
   --border: #ffffff14;
   --input: #ffffff1f;
   --ring: #7170ff;
@@ -298,8 +298,17 @@
 .reveal:not([data-shown]) .step-in, .reveal:not([data-shown]) .grow-x { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .reveal, .reveal:not([data-shown]) { opacity: 1; transform: none; transition: none; }
-  .step-in, .grow-x, .animate-fade-swap { animation: none; }
+  .step-in, .grow-x, .animate-fade-swap, .animate-rise, .animate-wave, .animate-breathe, .animate-pulse, .animate-pulse-ring, .orb::before { animation: none; }
+  .animate-pulse-ring { opacity: 0; }
+  *, *::before, *::after { scroll-behavior: auto !important; }
 }
+
+:focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+main:focus-visible, h1:focus-visible, .cm-content:focus-visible { outline: none; }
 /* Cards with a soft light that follows the mouse (see CursorGlow). */
 @layer components { .glow { position: relative; isolation: isolate; } }
 .glow::after {
@@ -423,7 +432,7 @@
 }
 
 .btn-danger {
-  background: linear-gradient(180deg, #f26464, #d93f3f) !important;
+  background: linear-gradient(180deg, #d63c3c, #c93838) !important;
   color: #fff !important;
   border-radius: 9999px !important;
   box-shadow: inset 0 1px 0 #ffffff40, 0 0 0 1px #ff6b6b55, 0 8px 24px -8px #eb5757aa;

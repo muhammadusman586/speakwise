@@ -10,7 +10,7 @@ export default function Home() {
     <PageFrame>
       <CursorGlow />
       <Navbar />
-      <main className="flex-1">
+      <main id="main" tabIndex={-1} className="flex-1">
         <Hero />
         <Divider />
         <HowItWorks />
