@@ -44,6 +44,7 @@ async function finish(page, audio, text) {
   }
   await asUser(page, "POST", `${path}/end`);
   expect((await asAgent("POST", `${path}/complete`)).status).toBe(200);
+  await expect.poll(async () => (await asUser(page, "GET", path)).body.session.report?.language?.status ?? "none", { timeout: 20_000 }).not.toBe("pending");
   return id;
 }
 
@@ -60,6 +61,17 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await page.goto(`${WEB_URL}/sessions/${first}`);
     expect(await (await response).json()).toEqual({ comparison: null });
     await expect(card).toHaveCount(0);
+    const replay = page.locator('[data-slot="card"]').filter({ hasText: "Replay your call" });
+    const together = replay.getByRole("button", { name: '"um" at 0:01, Too fast at 0:01' });
+    const heard = replay.getByRole("status");
+    await together.click();
+    await expect(heard).toContainText("Too fast");
+    await together.click();
+    await expect(heard).toContainText("um");
+    await together.press("Enter");
+    await expect(heard).toContainText("Too fast");
+    await together.press("Space");
+    await expect(heard).toContainText("um");
 
     const downloads = [];
     page.on("request", (r) => {
@@ -69,6 +81,8 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await expect(card).toBeVisible();
     await expect(card).toContainText("20 fillers/min");
     await expect(card).toContainText("0 fillers/min");
+    const timeline = replay.getByRole("slider");
+    const marker = replay.getByRole("button", { name: /Too fast at/ });
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ["light", "dark"]) {
@@ -79,6 +93,9 @@ test("compares recorded opening answers and plays only the selected answer", asy
           const box = await button.boundingBox();
           expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
         }
+        await expect(timeline.getByRole("button")).toHaveCount(0);
+        const target = await marker.boundingBox();
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(24);
         if (process.env.SHOTS) {
           await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
           await card.screenshot({ path: `${process.env.SHOTS}/comparison-${width}-${theme}.png` });
@@ -92,7 +109,6 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await button("Play first call").click();
     await expect(card.getByRole("alert")).toHaveText("Couldn’t play this clip.");
     await page.unroute(olderAudio);
-    const replay = page.locator('[data-slot="card"]').filter({ hasText: "Replay your call" });
     const full = replay.locator("audio");
     const play = replay.getByRole("button", { name: "Play", exact: true });
     const players = card.locator("audio");
@@ -130,8 +146,6 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await expect(players.last()).toHaveJSProperty("paused", true);
     expect(await players.last().evaluate((el) => el.currentTime)).toBeCloseTo(2, 1);
 
-    const timeline = replay.getByRole("slider");
-    const marker = replay.getByRole("button", { name: /Too fast at/ });
     for (const control of [play, marker, timeline]) {
       await button("Play this call").click();
       await expect(button("Pause this call")).toBeVisible();
@@ -144,6 +158,28 @@ test("compares recorded opening answers and plays only the selected answer", asy
       if (control === play) expect(await full.evaluate((el) => el.currentTime)).toBeGreaterThanOrEqual(stopped);
     }
 
+    const at = () => full.evaluate((el) => el.currentTime);
+    const end = Number(await timeline.getAttribute("aria-valuemax"));
+    for (const key of ["Enter", "Space"]) {
+      await replay.getByRole("button", { name: "Pause", exact: true }).click();
+      await timeline.press("End");
+      await expect(timeline).toHaveAttribute("aria-valuenow", String(end));
+      await expect.poll(at).toBeGreaterThan(6);
+      await timeline.press("ArrowLeft");
+      await expect(timeline).toHaveAttribute("aria-valuenow", String(end - 5));
+      await timeline.press("Home");
+      await expect(timeline).toHaveAttribute("aria-valuenow", "0");
+      await expect.poll(at).toBeCloseTo(1, 1);
+      await timeline.press("End");
+      await expect.poll(at).toBeGreaterThan(6);
+      await expect(full).toHaveJSProperty("paused", true);
+      await marker.press(key);
+      await expect(full).toHaveJSProperty("paused", false);
+      const landed = await at();
+      expect(landed).toBeGreaterThanOrEqual(1);
+      expect(landed).toBeLessThan(2);
+    }
+
     await page.route(`**/sessions/${latest}/comparison`, (route) => route.fulfill({ status: 500 }));
     const failure = page.waitForResponse((r) => r.url().endsWith(`/${latest}/comparison`));
     await page.reload();
@@ -151,6 +187,9 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await expect(card).toHaveCount(0);
     await expect(page.getByText("Replay your call")).toBeVisible();
     await expect(page.getByText("Call report")).toBeVisible();
+    await page.route(`**/sessions/${latest}/replay`, (route) => route.fulfill({ status: 500 }));
+    await page.reload();
+    await expect(replay.getByRole("alert")).toBeVisible();
   } finally {
     await user.remove();
   }
