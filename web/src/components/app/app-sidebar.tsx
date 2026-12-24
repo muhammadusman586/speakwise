@@ -35,6 +35,7 @@ export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCo
 
   return (
     <Sidebar collapsible="icon" variant="inset">
+      <nav aria-label="Main" className="contents">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -59,14 +60,14 @@ export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCo
                   <SidebarMenuButton
                     isActive={pathname === item.href}
                     tooltip={item.label}
-                    render={<Link href={item.href} />}
+                    render={<Link href={item.href} aria-current={pathname === item.href ? "page" : undefined} />}
                     className="h-8 text-[13px] text-[var(--text-3)] hover:text-foreground data-active:bg-ink/[0.07] data-active:font-medium data-active:text-foreground data-active:shadow-[inset_0_1px_0_#ffffff0d]"
                   >
                     <item.icon />
                     <span>{item.label}</span>
                   </SidebarMenuButton>
                   {item.href === "/dashboard/history" && sessionCount > 0 && (
-                    <SidebarMenuBadge>{sessionCount}</SidebarMenuBadge>
+                    <SidebarMenuBadge>{sessionCount}<span className="sr-only"> calls</span></SidebarMenuBadge>
                   )}
                 </SidebarMenuItem>
               ))}
@@ -95,6 +96,7 @@ export function AppSidebar({ streak, sessionCount }: { streak: number; sessionCo
           </div>
         </div>
       </SidebarFooter>
+      </nav>
       <SidebarRail />
     </Sidebar>
   );

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { VoiceOrb } from "@/components/app/voice-orb";
 import { api, type EnglishLevel, type ExplainLanguage, type LevelPoint, type Profile } from "@/lib/api";
 import { EXPLAIN_OPTIONS, LEVELS, PLACEMENT_ID } from "@/lib/levels";
+import { moveRadio } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
 import { StartButton } from "../start-button";
 
@@ -27,12 +28,13 @@ function Signal({ step, active }: { step: number; active: boolean }) {
   );
 }
 
-function Option({ selected, onClick, children, className }: { selected: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
+function Option({ selected, tabbable, onClick, children, className }: { selected: boolean; tabbable: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={selected}
+      tabIndex={tabbable ? 0 : -1}
       onClick={onClick}
       className={cn(
         "relative flex w-full gap-3 rounded-xl border border-ink/[0.07] bg-ink/[0.015] p-4 text-left transition-all hover:border-ink/15 hover:bg-ink/[0.035]",
@@ -55,7 +57,7 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
   const router = useRouter();
   const [level, setLevel] = useState(profile.englishLevel);
   const [explainIn, setExplainIn] = useState(profile.explainIn);
-  const [status, setStatus] = useState<{ text: string; busy: boolean } | null>(null);
+  const [status, setStatus] = useState<{ text: string; busy: boolean; failed?: boolean } | null>(null);
 
   async function save(patch: { englishLevel?: EnglishLevel; explainIn?: ExplainLanguage }) {
     setStatus({ text: "Saving…", busy: true });
@@ -64,7 +66,7 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
       setStatus({ text: "Saved. Your next call uses this.", busy: false });
       router.refresh();
     } catch (e) {
-      setStatus({ text: e instanceof Error ? e.message : "Could not save", busy: false });
+      setStatus({ text: e instanceof Error ? e.message : "Could not save", busy: false, failed: true });
     }
   }
 
@@ -137,11 +139,12 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
             <h3 className="text-[14px] font-semibold">Change your level</h3>
             <p className="mt-1 text-[13px] text-[var(--text-3)]">The coach changes its speed, words and follow-ups to match.</p>
           </div>
-          <div role="radiogroup" aria-label="English level" className="grid gap-2 sm:grid-cols-2">
+          <div role="radiogroup" aria-label="English level" onKeyDown={moveRadio} className="grid gap-2 sm:grid-cols-2">
             {LEVELS.map((l, i) => (
               <Option
                 key={l.id}
                 selected={level === l.id}
+                tabbable={level ? level === l.id : i === 0}
                 className="flex-col gap-2"
                 onClick={() => {
                   setLevel(l.id);
@@ -166,11 +169,12 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
               Used for grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints. Corrected sentences stay in English.
             </p>
           </div>
-          <div role="radiogroup" aria-label="Explanation language" className="grid gap-2">
+          <div role="radiogroup" aria-label="Explanation language" onKeyDown={moveRadio} className="grid gap-2">
             {EXPLAIN_OPTIONS.map((o) => (
               <Option
                 key={o.id}
                 selected={explainIn === o.id}
+                tabbable={explainIn === o.id}
                 className="items-center"
                 onClick={() => {
                   setExplainIn(o.id);
@@ -195,11 +199,13 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
         </Card>
       </div>
 
-      {status && (
-        <p role="status" className="flex items-center gap-2 text-[13px] text-[var(--text-3)]">
-          {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />} {status.text}
-        </p>
-      )}
+      <div role="status" className="contents">
+        {status && (
+          <p className={cn("flex items-center gap-2 text-[13px]", status.failed ? "text-danger-text" : "text-[var(--text-3)]")}>
+            {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : !status.failed && <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />} {status.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

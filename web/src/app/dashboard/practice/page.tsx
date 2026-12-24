@@ -11,6 +11,8 @@ import { ScenarioIcon } from "../scenario-icon";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+export const metadata = { title: "Practice" };
+
 export default async function PracticePage() {
   const { scenarios, allScenarios, sessions, profile, error } = await loadDashboardData();
   if (error) {

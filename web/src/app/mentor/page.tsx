@@ -4,7 +4,7 @@ import { api, type MentorProgress, type Problem } from "@/lib/api";
 import { LoadError } from "@/components/app/load-error";
 import { MentorWorkspace } from "./mentor-workspace";
 
-export const metadata: Metadata = { title: "Code mentor · Speakwise" };
+export const metadata: Metadata = { title: "Code mentor" };
 
 export default async function MentorPage() {
   const { getToken } = await auth.protect();
@@ -15,7 +15,7 @@ export default async function MentorPage() {
     api<{ progress: MentorProgress }>("/api/mentor/progress", { token }).then((r) => r.progress, () => null),
   ]).catch(() => null);
   if (!data) {
-    return <main className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError message="We can’t load the code mentor right now." /></main>;
+    return <main id="main" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError message="We can’t load the code mentor right now." /></main>;
   }
   return <MentorWorkspace problems={data[0].problems} initialProgress={data[1]} />;
 }

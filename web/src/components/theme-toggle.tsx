@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { moveRadio } from "@/lib/radio-keys";
 import { cn } from "@/lib/utils";
 
 type Theme = "light" | "dark" | "system";
@@ -52,13 +53,14 @@ export function ThemeToggle({ className }: { className?: string }) {
       <Sun className="hidden size-5 dark:block" />
       <Moon className="size-5 dark:hidden" />
     </button>
-    <div role="radiogroup" aria-label="Theme" className={cn("hidden items-center gap-0.5 rounded-full md:flex p-0.5 ring-1 ring-ink/[0.08] bg-ink/[0.03]", className)}>
+    <div role="radiogroup" aria-label="Theme" onKeyDown={(e) => moveRadio(e)?.click()} className={cn("hidden items-center gap-0.5 rounded-full md:flex p-0.5 ring-1 ring-ink/[0.08] bg-ink/[0.03]", className)}>
       {options.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
           type="button"
           role="radio"
           aria-checked={theme === value}
+          tabIndex={theme === value || (!theme && value === "dark") ? 0 : -1}
           aria-label={label}
           title={label}
           onClick={() => choose(value)}

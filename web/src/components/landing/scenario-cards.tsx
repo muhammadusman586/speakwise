@@ -21,7 +21,6 @@ export function ScenarioCards() {
           key={s.label}
           type="button"
           aria-pressed={open === n}
-          aria-label={`${s.label}. The AI plays ${s.role} and asks: ${s.question}`}
           onClick={() => setOpen(open === n ? null : n)}
           className="flip group h-[156px] sm:h-[200px] text-left [perspective:1000px]"
         >

@@ -37,7 +37,7 @@ export function LanguagePending({ sessionId, startedAt }: { sessionId: string; s
   if (stuck) return <RetryAnalysis sessionId={sessionId} message="This is taking longer than it should." />;
 
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
+    <div role="status" className="flex items-center gap-4 rounded-xl border border-primary/30 bg-primary/5 p-5">
       <div className="flex h-8 items-end gap-1">
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className="animate-wave w-1.5 rounded-full bg-primary" style={{ animationDelay: `${i * 0.12}s`, height: "100%" }} />
@@ -73,7 +73,7 @@ export function RetryAnalysis({ sessionId, message }: { sessionId: string; messa
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-5">
       <div>
         <p className="font-medium">{message}</p>
-        <p className="text-sm text-muted-foreground">{error ?? "Your speech scores are safe. Run the English check again."}</p>
+        <p role={error ? "alert" : undefined} className="text-sm text-muted-foreground">{error ?? "Your speech scores are safe. Run the English check again."}</p>
       </div>
       <Button onClick={retry} disabled={busy}>
         <RotateCcw data-icon="inline-start" /> {busy ? "Starting…" : "Try again"}

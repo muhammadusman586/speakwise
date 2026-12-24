@@ -22,6 +22,8 @@ import { ReportPending } from "./report-pending";
 import { CallReplay } from "@/components/learn/call-replay";
 import { ThemeToggle } from "@/components/theme-toggle";
 
+export const metadata = { title: "Call report" };
+
 export default async function SessionReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { getToken } = await auth.protect();
@@ -38,7 +40,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
     ]);
   } catch (e) {
     if (isNotFound(e)) notFound();
-    return <main className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
+    return <main id="main" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
   }
   const scenario = scenarios.find((s) => s.id === session.scenarioId);
 
@@ -64,7 +66,7 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[792px] flex-1 px-4 py-6 wrap-anywhere">
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[792px] flex-1 px-4 py-6 wrap-anywhere">
         <h1 className="flex items-center gap-2 text-[13px] text-[var(--text-2)]">
           <span className="sr-only">Call report</span>
           <ScenarioIcon id={session.scenarioId} className="size-6 rounded-md [&_svg]:size-3.5" />

@@ -30,7 +30,7 @@ function Delta({ value, lowerIsBetter = false, suffix = "" }: { value: number | 
   if (value === null || value === 0) return <span className="text-[var(--text-3)]">No change</span>;
   const good = lowerIsBetter ? value < 0 : value > 0;
   return (
-    <span className={cn("rounded-full px-1.5 py-0.5 text-[13px] font-medium", good ? "bg-emerald-400/10 text-emerald-600 dark:text-emerald-400" : "bg-[#eb5757]/10 text-danger-text")}>
+    <span className={cn("rounded-full px-1.5 py-0.5 text-[13px] font-medium", good ? "bg-emerald-400/10 text-emerald-700 dark:text-emerald-400" : "bg-[#eb5757]/10 text-danger-text")}>
       {value > 0 ? "▲" : "▼"} {Math.abs(value)}
       {suffix} {good ? "better" : "worse"}
     </span>
@@ -51,6 +51,8 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
     </div>
   );
 }
+
+export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
   const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
@@ -227,7 +229,7 @@ export default async function OverviewPage() {
                     <span className={cn("text-[var(--text-2)]", s.focus?.key === k.key && "font-medium text-foreground")}>{k.label}</span>
                     <span className="flex items-baseline gap-2 tabular-nums">
                       {k.change !== null && k.change !== 0 && (
-                        <span className={cn("text-[13px]", k.change > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-danger-text")}>
+                        <span className={cn("text-[13px]", k.change > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-danger-text")}>
                           {k.change > 0 ? "▲" : "▼"}{Math.abs(k.change)}
                         </span>
                       )}
@@ -289,7 +291,7 @@ export default async function OverviewPage() {
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink/10 py-8 text-center">
                   <span className="flex size-9 items-center justify-center rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/25">
-                    <Gauge className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    <Gauge className="size-4 text-emerald-700 dark:text-emerald-400" />
                   </span>
                   <p className="text-[13px] text-[var(--text-3)]">{hasData ? "No filler words so far. Nice." : "Shows up after your first call."}</p>
                 </div>

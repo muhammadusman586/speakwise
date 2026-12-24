@@ -124,7 +124,8 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
           </div>
         </div>
       </header>
-      <main className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col p-4 md:p-6">
+      <main id="main" tabIndex={-1} className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col p-4 md:p-6">
+        <h1 className="sr-only">Code mentor</h1>
         {mounted && storageKey ? (
           <Workspace storageKey={storageKey} problems={problems} progress={progress} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
         ) : (
@@ -282,7 +283,7 @@ function StartPanel({ joining, error, onJoin }: { joining: boolean; error: strin
         {joining ? "Connecting…" : "Talk to Kai"}
       </Button>
       <p className="text-[13px] text-[var(--text-4)]">You can code without a call. Your work is saved in this browser.</p>
-      {error && <p className="w-full rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
+      {error && <p role="alert" className="w-full rounded-lg border border-[#eb5757]/30 bg-[#eb5757]/10 px-3 py-2 text-[13px] text-danger-text">{error}</p>}
     </section>
   );
 }
@@ -315,7 +316,7 @@ function VoicePanel() {
   );
   const lastText = lines.at(-1)?.text;
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [lines.length, lastText]);
 
   return (
@@ -331,6 +332,7 @@ function VoicePanel() {
               <span className={cn("size-1.5 rounded-full", !live ? "animate-pulse bg-amber-300" : state === "speaking" ? "bg-brand-text" : state === "listening" ? "bg-emerald-400" : "bg-[var(--text-4)]")} />
               {live ? stateLabel[state] ?? state : "Connecting…"}
             </p>
+            <p role="status" className="sr-only">{live ? "Connected to Kai" : "Connecting to Kai"}</p>
           </div>
           <BarVisualizer state={state} barCount={5} track={audioTrack} className="wave-bars ml-auto flex h-8 w-16 items-center justify-center gap-1" />
         </div>
@@ -357,19 +359,19 @@ function VoicePanel() {
           <p className="text-[13px] font-semibold">Conversation</p>
           <span className="text-[13px] text-[var(--text-4)]">{lines.length ? `${lines.length} message${lines.length === 1 ? "" : "s"}` : "Waiting"}</span>
         </div>
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto scroll-smooth p-4">
           {lines.length === 0 ? (
             <p className="flex h-full items-center justify-center text-center text-[13px] text-[var(--text-3)]">The conversation appears here as you talk.</p>
           ) : (
             lines.map((l) =>
               l.you ? (
                 <div key={l.id} className="flex justify-end">
-                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-ink/[0.08] px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-ink/10">{l.text}</p>
+                  <p className="max-w-[85%] rounded-2xl rounded-br-md bg-ink/[0.08] px-3.5 py-2 text-[13.5px] leading-relaxed ring-1 ring-ink/10"><span className="sr-only">You: </span>{l.text}</p>
                 </div>
               ) : (
                 <div key={l.id} className="flex items-start gap-2.5">
                   <VoiceOrb size={22} rings={false} className="mt-0.5 shrink-0" />
-                  <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]">{l.text}</p>
+                  <p className="max-w-[85%] rounded-2xl rounded-tl-md bg-ink/[0.045] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.07]"><span className="sr-only">Kai: </span>{l.text}</p>
                 </div>
               ),
             )
@@ -427,7 +429,7 @@ function ProblemList({
               <button
                 type="button"
                 onClick={() => onOpen(p.id)}
-                aria-current={p.id === current}
+                aria-current={p.id === current || undefined}
                 title={tip}
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
@@ -436,10 +438,10 @@ function ProblemList({
               >
                 <StatusDot status={status} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{p.title}</span>
-                  <span className="block truncate text-[13px] font-normal text-[var(--text-4)]">{p.pattern}</span>
+                  <span className="block truncate">{p.title}<span className="sr-only">, {tip}</span></span>
+                  <span className="block truncate text-[13px] font-normal text-[var(--text-3)]">{p.pattern}</span>
                 </span>
-                <span className={cn("text-[13px] capitalize", p.difficulty === "easy" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>{p.difficulty}</span>
+                <span className={cn("text-[13px] capitalize", p.difficulty === "easy" ? "text-emerald-800 dark:text-emerald-400" : "text-amber-800 dark:text-amber-400")}>{p.difficulty}</span>
               </button>
             </li>
           );

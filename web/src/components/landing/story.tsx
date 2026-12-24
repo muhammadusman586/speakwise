@@ -43,7 +43,7 @@ export function Story({ steps }: { steps: StoryStep[] }) {
             data-step={n}
             className="flex flex-col justify-center lg:min-h-[62vh]"
           >
-            <div className={cn("transition-opacity duration-500", n === active ? "lg:opacity-100" : "lg:opacity-35")}>
+            <div className={cn("transition-colors duration-500", n !== active && "lg:text-muted-foreground")}>
               <span className="font-mono text-[12px] text-primary">0{n + 1}</span>
               <h3 className="mt-2 text-[24px] font-medium tracking-tight sm:text-[34px]">{s.title}</h3>
               <p className="mt-2 max-w-sm text-[16px] leading-relaxed text-muted-foreground">{s.text}</p>
@@ -62,7 +62,7 @@ export function Story({ steps }: { steps: StoryStep[] }) {
               <span key={s.title} className={cn("h-1 flex-1 rounded-full transition-colors duration-500", n <= active ? "bg-primary" : "bg-ink/10")} />
             ))}
           </div>
-          <div key={active} className="reveal animate-fade-swap" data-shown aria-live="polite">
+          <div key={active} className="reveal animate-fade-swap" data-shown>
             {steps[active]!.visual}
           </div>
         </div>

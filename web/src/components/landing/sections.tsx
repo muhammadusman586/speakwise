@@ -25,7 +25,7 @@ function tone(v: number) {
   return v >= 75 ? "bg-emerald-500" : v >= 60 ? "bg-amber-500" : "bg-[#eb5757]";
 }
 
-const fill = "rounded bg-amber-500/15 px-1 text-amber-700 ring-1 ring-amber-500/25 dark:text-amber-300";
+const fill = "rounded bg-amber-500/10 px-1 text-amber-700 ring-1 ring-amber-500/25 dark:text-amber-300";
 
 const story = [
   {

@@ -4,6 +4,8 @@ import { loadDashboardData } from "../data";
 import { DeleteAccount } from "./delete-account";
 import { SettingsForm } from "./settings-form";
 
+export const metadata = { title: "Level & language" };
+
 export default async function SettingsPage() {
   const { profile, levels, error } = await loadDashboardData();
   return (

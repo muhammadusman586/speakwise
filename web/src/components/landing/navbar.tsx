@@ -16,7 +16,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
       <Container className="flex h-16 items-center justify-between">
         <Logo />
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 text-[13.5px] text-[var(--text-3)] transition-colors hover:text-foreground">
               {l.label}
@@ -34,7 +34,7 @@ export function Navbar() {
           <SheetContent side="right" className="p-6">
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <Logo />
-            <nav className="mt-6 flex flex-col gap-1">
+            <nav aria-label="Main" className="mt-6 flex flex-col gap-1">
               {links.map((l) => (
                 <Link key={l.href} href={l.href} className="rounded-md px-2 py-2 text-base hover:bg-muted">
                   {l.label}

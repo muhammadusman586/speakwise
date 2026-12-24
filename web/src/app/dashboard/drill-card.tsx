@@ -29,7 +29,7 @@ export function DrillCard({ focus, doneToday, streak }: { focus: string | null; 
         <p className="flex items-start gap-2 text-[13px] leading-relaxed text-[var(--text-3)]">
           {doneToday ? (
             <>
-              <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> Nice. Come back tomorrow to keep the streak, or go again now.
+              <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" /> Nice. Come back tomorrow to keep the streak, or go again now.
             </>
           ) : (
             "A short call with quick questions on just this one thing. It ends on its own after three minutes."

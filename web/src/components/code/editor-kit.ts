@@ -131,6 +131,8 @@ export const suggestionKeys = Prec.highest(
   ]),
 );
 
+export const editorName = EditorView.contentAttributes.of({ "aria-label": "Code editor. Press Escape, then Tab, to leave." });
+
 export const editorLook = EditorView.theme({
   "&": { backgroundColor: "transparent", fontSize: "13.5px", height: "100%" },
   ".cm-gutters": { backgroundColor: "transparent", border: "none", color: "var(--text-4)" },
@@ -147,7 +149,7 @@ export const editorLook = EditorView.theme({
     border: "1px solid rgb(16 185 129 / 0.4)",
     color: "rgb(16 185 129)",
   },
-  "&.cm-focused": { outline: "none" },
+  "&.cm-focused": { outline: "2px solid var(--ring)", outlineOffset: "-2px" },
   ".cm-scroller": { overflow: "auto" },
 });
 

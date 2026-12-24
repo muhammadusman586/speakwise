@@ -6,6 +6,8 @@ import { api, isNotFound, type Profile, type PracticeSession, type Scenario } fr
 import { PracticeCall, type CodingSetup } from "./practice-call";
 import type { CodeSnapshot, Problem } from "@/lib/api";
 
+export const metadata = { title: "Practice call" };
+
 export default async function PracticePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { getToken } = await auth.protect();
@@ -20,7 +22,7 @@ export default async function PracticePage({ params }: { params: Promise<{ id: s
     ]);
   } catch (e) {
     if (isNotFound(e)) notFound();
-    return <main className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
+    return <main id="main" tabIndex={-1} className="mx-auto flex min-h-screen w-full max-w-[1120px] flex-col justify-center p-4"><LoadError /></main>;
   }
   if (session.status === "completed" || session.status === "ending") redirect(`/sessions/${id}`);
 

@@ -38,6 +38,7 @@ export function MentorCard({ progress }: { progress: MentorProgress | null }) {
               >
                 {p.status === "solved" && <Check className="size-3" strokeWidth={2.5} />}
                 {p.pattern}
+                <span className="sr-only">{p.status === "solved" ? "solved" : p.status === "tried" ? "tried" : "not tried"}</span>
               </li>
             ))}
           </ul>

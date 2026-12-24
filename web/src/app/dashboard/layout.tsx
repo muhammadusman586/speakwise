@@ -12,7 +12,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar streak={stats.streak} sessionCount={sessions.length} />
-      <SidebarInset>{children}</SidebarInset>
+      <SidebarInset id="main" tabIndex={-1}>{children}</SidebarInset>
     </SidebarProvider>
   );
 }
