@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { api, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
 import { loadRecording, seekRecording } from "./recording";
 import { ThenAndNow, type Playback } from "./then-and-now";
+import { groupMarks, pickMark } from "@/lib/replay-marks";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
@@ -27,6 +28,8 @@ const clock = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; replay: Replay; audioUrl: string | null };
 
@@ -88,7 +91,7 @@ function ReplayCard({ load, claim }: Playback & { load: Exclude<Load, { state: "
         </div>
       </div>
       {load.state === "error" ? (
-        <p className="p-6 text-[13px] text-danger-text">{load.message}</p>
+        <p role="alert" className="p-6 text-[13px] text-danger-text">{load.message}</p>
       ) : (
         <Player claim={claim} replay={load.replay} audioUrl={load.audioUrl} />
       )}
@@ -98,6 +101,9 @@ function ReplayCard({ load, claim }: Playback & { load: Exclude<Load, { state: "
 
 function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioUrl: string | null }) {
   const audio = useRef<HTMLAudioElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const lastX = useRef(0);
+  const [width, setWidth] = useState(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hidden, setHidden] = useState<Set<MarkerKind>>(new Set());
@@ -112,6 +118,14 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
   }, [replay.markers]);
   const shown = replay.markers.filter((m) => !hidden.has(m.kind));
   const nowSaying = replay.segments.find((s) => time >= s.start && time <= s.end + 0.3);
+
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Keep the clock in call time. MediaRecorder files often report no duration, so we use ours.
   useEffect(() => {
@@ -161,6 +175,13 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
     seek(m.at - LEAD_IN_SEC);
   }
 
+  function press(group: ReplayMarker[], e: React.MouseEvent) {
+    const again = e.detail === 0 || (active && group.includes(active) && Math.abs(e.clientX - lastX.current) < 5);
+    lastX.current = e.clientX;
+    const x = e.clientX - track.current!.getBoundingClientRect().left;
+    jump(pickMark(group, active, again ? null : { all: shown, x, xOf }));
+  }
+
   function toggle() {
     const el = audio.current;
     if (!el) return;
@@ -168,6 +189,8 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
     else el.pause();
   }
 
+  const xOf = (m: ReplayMarker) => Math.min(1, Math.max(0, m.at / duration)) * width;
+  const groups = width ? groupMarks(shown, xOf) : [];
   const pct = (sec: number) => `${Math.min(100, Math.max(0, (sec / duration) * 100))}%`;
 
   return (
@@ -183,9 +206,9 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
               type="button"
               aria-pressed={!off}
               onClick={() => setHidden((h) => { const n = new Set(h); if (off) n.delete(k); else n.add(k); return n; })}
-              className={cn("chip gap-1.5 transition-opacity", off && "opacity-45")}
+              className={cn("chip gap-1.5 transition-colors", off && "text-[var(--text-4)]!")}
             >
-              <span className={cn("size-2 rounded-full", KINDS[k].dot)} /> {KINDS[k].name} <span className="tabular-nums text-[var(--text-4)]">{counts[k]}</span>
+              <span className={cn("size-2 rounded-full transition-opacity", KINDS[k].dot, off && "opacity-45")} /> {KINDS[k].name} <span className="tabular-nums text-[var(--text-4)]">{counts[k]}</span>
             </button>
           );
         })}
@@ -204,53 +227,63 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
         </button>
 
         <div className="min-w-0 flex-1">
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label="Call timeline"
-            aria-valuemin={0}
-            aria-valuemax={Math.round(duration)}
-            aria-valuenow={Math.round(time)}
-            aria-valuetext={`${clock(time)} of ${clock(duration)}`}
-            onClick={(e) => {
-              setActive(null);
-              const r = e.currentTarget.getBoundingClientRect();
-              seek(((e.clientX - r.left) / r.width) * duration);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowRight") seek(time + 5, playing);
-              else if (e.key === "ArrowLeft") seek(time - 5, playing);
-              else if (e.key === " ") {
-                e.preventDefault();
-                toggle();
-              }
-            }}
-            className="relative h-16 cursor-pointer rounded-lg bg-ink/[0.03] ring-1 ring-ink/[0.06] outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
-          >
-            {/* Who was speaking: you on the top lane, the coach on the bottom. */}
-            {replay.segments.map((s, i) => (
-              <span
-                key={i}
-                className={cn("absolute h-3 rounded-sm", s.speaker === "user" ? "top-[18px] bg-ink/25" : "bottom-[14px] bg-ink/10")}
-                style={{ left: pct(s.start), width: `max(2px, calc(${pct(s.end)} - ${pct(s.start)}))` }}
-              />
-            ))}
-            {shown.filter((m) => m.end !== undefined).map((m, i) => (
-              <span key={`b${i}`} className={cn("absolute inset-y-1 rounded-sm", KINDS[m.kind].band)} style={{ left: pct(m.at), width: `max(3px, calc(${pct(m.end!)} - ${pct(m.at)}))` }} />
-            ))}
-            {shown.map((m, i) => (
+          <div ref={track} className="relative h-16">
+            <div
+              role="slider"
+              tabIndex={0}
+              aria-label="Call timeline"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(duration)}
+              aria-valuenow={Math.round(time)}
+              aria-valuetext={`${clock(time)} of ${clock(duration)}`}
+              onClick={(e) => {
+                setActive(null);
+                const r = e.currentTarget.getBoundingClientRect();
+                seek(((e.clientX - r.left) / r.width) * duration);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") seek(time + 5, playing);
+                else if (e.key === "ArrowLeft") seek(time - 5, playing);
+                else if (e.key === "Home" || e.key === "End") {
+                  e.preventDefault();
+                  seek(e.key === "Home" ? 0 : duration, playing);
+                } else if (e.key === " ") {
+                  e.preventDefault();
+                  toggle();
+                }
+              }}
+              className={cn("absolute inset-0 cursor-pointer rounded-lg bg-ink/[0.03] ring-1 ring-ink/[0.06]", FOCUS)}
+            >
+              {/* Who was speaking: you on the top lane, the coach on the bottom. */}
+              {replay.segments.map((s, i) => (
+                <span
+                  key={i}
+                  className={cn("absolute h-3 rounded-sm", s.speaker === "user" ? "top-[18px] bg-ink/25" : "bottom-[14px] bg-ink/10")}
+                  style={{ left: pct(s.start), width: `max(2px, calc(${pct(s.end)} - ${pct(s.start)}))` }}
+                />
+              ))}
+              {shown.filter((m) => m.end !== undefined).map((m, i) => (
+                <span key={`b${i}`} className={cn("absolute inset-y-1 rounded-sm", KINDS[m.kind].band)} style={{ left: pct(m.at), width: `max(3px, calc(${pct(m.end!)} - ${pct(m.at)}))` }} />
+              ))}
+            </div>
+            {groups.map((group, i) => (
               <button
-                key={`m${i}`}
+                key={i}
                 type="button"
-                title={`${clock(m.at)} · ${m.label}${m.detail ? ` · ${m.detail}` : ""}`}
-                aria-label={`${m.label} at ${clock(m.at)}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  jump(m);
-                }}
-                className={cn("absolute top-1 size-2.5 -translate-x-1/2 rounded-full ring-2 ring-background transition-transform hover:scale-150", KINDS[m.kind].dot, active === m && "scale-150")}
-                style={{ left: pct(m.at) }}
-              />
+                title={group.marks.map((m) => `${clock(m.at)} · ${m.label}${m.detail ? ` · ${m.detail}` : ""}`).join("\n")}
+                aria-label={group.marks.map((m) => `${m.label} at ${clock(m.at)}`).join(", ")}
+                onClick={(e) => press(group.marks, e)}
+                className={cn("absolute top-0 h-6 cursor-pointer rounded-full", FOCUS)}
+                style={{ left: group.left, width: group.width }}
+              >
+                {group.marks.map((m, j) => (
+                  <span
+                    key={j}
+                    className={cn("absolute top-1 size-2.5 -translate-x-1/2 rounded-full ring-2 ring-background transition-transform hover:scale-150", KINDS[m.kind].dot, active === m && "scale-150")}
+                    style={{ left: xOf(m) - group.left }}
+                  />
+                ))}
+              </button>
             ))}
             <span className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: pct(time) }} />
           </div>
@@ -272,7 +305,7 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
         </p>
       )}
 
-      <p className="mt-4 min-h-[44px] rounded-lg bg-ink/[0.03] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.06]" aria-live="polite">
+      <p className="mt-4 min-h-[44px] rounded-lg bg-ink/[0.03] px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-2)] ring-1 ring-ink/[0.06]">
         {nowSaying ? (
           <>
             <span className="mr-2 text-[13px] font-semibold tracking-[0.08em] text-[var(--text-4)] uppercase">{nowSaying.speaker === "user" ? "You" : "Coach"}</span>
