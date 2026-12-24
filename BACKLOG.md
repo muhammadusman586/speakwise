@@ -15,7 +15,7 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 - [x] Structured logging with request ids in api and agent
 - [x] End-to-end tests (Playwright): sign in → start practice → report, with the voice call simulated
 - [x] First-time onboarding: pick a goal → first matching call
-- [ ] Before and after recordings: first answer next to the latest one
+- [x] Before and after recordings: first answer next to the latest one
 
 ## Later
 - [ ] New scenarios: IELTS speaking mock with band estimate, visa interview, daily standup, small talk

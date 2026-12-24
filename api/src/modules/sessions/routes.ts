@@ -1,3 +1,4 @@
+import { comparisonFor } from "./comparison.js";
 import express, { Router, type Response } from "express";
 import { z } from "zod";
 import type { RecordingFiles } from "../recordings/files.js";
@@ -295,6 +296,11 @@ export function sessionsRouter(
     const data = session.recording && part < (session.recording.parts ?? 1) ? await recordings.read(session.id, part) : null;
     if (!session.recording || !data) throw notFound("Recording");
     res.set("Cache-Control", "private, no-store").type(session.recording.mime).send(data);
+  });
+
+  router.get("/:id/comparison", user, async (req, res) => {
+    const session = await load(req.params.id, res);
+    res.set("Cache-Control", "private, no-store").json({ comparison: await comparisonFor(store, session) });
   });
 
   router.get("/:id/replay", user, async (req, res) => {

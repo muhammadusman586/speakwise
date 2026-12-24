@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { AudioLines, Pause, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { api, apiBlob, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
+import { api, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
+import { loadRecording, seekRecording } from "./recording";
+import { ThenAndNow, type Playback } from "./then-and-now";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
@@ -30,6 +32,17 @@ type Load = { state: "loading" } | { state: "error"; message: string } | { state
 
 export function CallReplay({ sessionId }: { sessionId: string }) {
   const { getToken } = useAuth();
+  const owner = useRef<{ audio: HTMLAudioElement; interrupt?: () => void } | null>(null);
+  const claim = useCallback<Playback["claim"]>((audio, interrupt) => {
+    if (owner.current && owner.current.audio !== audio) {
+      owner.current.audio.pause();
+      owner.current.interrupt?.();
+    }
+    owner.current = { audio, interrupt };
+    return () => {
+      if (owner.current?.audio === audio) owner.current = null;
+    };
+  }, []);
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
   useEffect(() => {
@@ -40,9 +53,8 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
         const token = await getToken();
         const replay = await api<Replay>(`/api/sessions/${sessionId}/replay`, { token });
         if (replay.recording) {
-          const parts = await Promise.all(Array.from({ length: replay.recording.parts ?? 1 }, (_, part) =>
-            apiBlob(`/api/sessions/${sessionId}/recording?part=${part}`, { token }))).catch(() => null);
-          if (parts && !cancelled) url = URL.createObjectURL(new Blob(parts, { type: replay.recording.mime }));
+          const blob = await loadRecording(sessionId, replay.recording, token).catch(() => null);
+          if (blob && !cancelled) url = URL.createObjectURL(blob);
         }
         if (!cancelled) setLoad({ state: "ready", replay, audioUrl: url });
       } catch (e) {
@@ -55,8 +67,16 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
     };
   }, [getToken, sessionId]);
 
-  if (load.state === "loading" || (load.state === "ready" && !load.audioUrl)) return null;
+  if (load.state === "loading") return null;
+  return (
+    <>
+      {load.state === "error" || load.audioUrl ? <ReplayCard claim={claim} load={load} /> : null}
+      <ThenAndNow claim={claim} sessionId={sessionId} latestUrl={load.state === "ready" ? load.audioUrl : null} />
+    </>
+  );
+}
 
+function ReplayCard({ load, claim }: Playback & { load: Exclude<Load, { state: "loading" }> }) {
   return (
     <Card className="mt-6 gap-0 p-0">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/[0.06] p-6 pb-5">
@@ -70,13 +90,13 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
       {load.state === "error" ? (
         <p className="p-6 text-[13px] text-danger-text">{load.message}</p>
       ) : (
-        <Player replay={load.replay} audioUrl={load.audioUrl} />
+        <Player claim={claim} replay={load.replay} audioUrl={load.audioUrl} />
       )}
     </Card>
   );
 }
 
-function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null }) {
+function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioUrl: string | null }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -122,13 +142,18 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
     };
   }, [duration, offset]);
 
+  function start(el: HTMLAudioElement) {
+    claim(el);
+    void el.play().catch(() => undefined);
+  }
+
   function seek(callSec: number, play = true) {
     const t = Math.min(duration, Math.max(0, callSec));
     setTime(t);
     const el = audio.current;
     if (!el) return;
-    el.currentTime = Math.max(0, t + offset);
-    if (play) void el.play().catch(() => undefined);
+    seekRecording(el, t, offset);
+    if (play) start(el);
   }
 
   function jump(m: ReplayMarker) {
@@ -139,7 +164,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
   function toggle() {
     const el = audio.current;
     if (!el) return;
-    if (el.paused) void el.play().catch(() => undefined);
+    if (el.paused) start(el);
     else el.pause();
   }
 
@@ -190,7 +215,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
             onClick={(e) => {
               setActive(null);
               const r = e.currentTarget.getBoundingClientRect();
-              seek(((e.clientX - r.left) / r.width) * duration, !!audioUrl && !audio.current?.paused);
+              seek(((e.clientX - r.left) / r.width) * duration);
             }}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight") seek(time + 5, playing);

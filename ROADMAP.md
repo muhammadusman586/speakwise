@@ -35,7 +35,7 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 ## Step 4 — Show progress
 - [x] **English level over time:** estimated level after each call ("B1 → B2 in 3 weeks")
 - [x] **Call replay:** every call is recorded; the report has a player with timeline markers for fillers and weak answers
-- [ ] **Before and after recordings:** first answer next to the latest one (recordings are now stored, so this is unblocked)
+- [x] **Before and after recordings:** first answer next to the latest one (recordings are now stored, so this is unblocked)
 - [ ] **Shareable report card:** a summary image to post on LinkedIn
 
 ## Step 5 — Smarter live coach (ideas from Ducky, rebuilt in TypeScript)
