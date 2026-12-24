@@ -19,7 +19,9 @@ type Clip = {
 
 type Comparison = { question: string; first: Clip; latest: Clip };
 
-export function ThenAndNow({ sessionId, latestUrl }: { sessionId: string; latestUrl: string | null }) {
+export type Playback = { claim: (audio: HTMLAudioElement, interrupt?: () => void) => () => void };
+
+export function ThenAndNow({ sessionId, latestUrl, claim }: Playback & { sessionId: string; latestUrl: string | null }) {
   const { getToken } = useAuth();
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function ThenAndNow({ sessionId, latestUrl }: { sessionId: string; latest
       </div>
       <div className="grid divide-y divide-ink/[0.06] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         {[comparison.first, comparison.latest].map((clip, i) => (
-          <Answer key={clip.sessionId} clip={clip} label={i ? "This call" : "First call"}
+          <Answer claim={claim} key={clip.sessionId} clip={clip} label={i ? "This call" : "First call"}
             url={i ? latestUrl : null} active={active === clip.sessionId} setActive={setActive} />
         ))}
       </div>
@@ -50,7 +52,7 @@ export function ThenAndNow({ sessionId, latestUrl }: { sessionId: string; latest
   );
 }
 
-function Answer({ clip, label, url, active, setActive }: {
+function Answer({ clip, label, url, active, setActive, claim }: Playback & {
   clip: Clip;
   label: string;
   url: string | null;
@@ -72,6 +74,10 @@ function Answer({ clip, label, url, active, setActive }: {
     const el = audio.current;
     if (!active || !el) return;
     let cancelled = false;
+    const release = claim(el, () => {
+      cancelled = true;
+      setActive(null);
+    });
     let timer: ReturnType<typeof setTimeout>;
     const { offsetSec } = clip.recording;
     const finish = () => {
@@ -108,13 +114,14 @@ function Answer({ clip, label, url, active, setActive }: {
     });
     return () => {
       cancelled = true;
+      release();
       clearTimeout(timer);
       el.removeEventListener("playing", schedule);
       el.removeEventListener("timeupdate", schedule);
       el.removeEventListener("ended", finish);
       el.pause();
     };
-  }, [active, clip, getToken, setActive, url]);
+  }, [active, claim, clip, getToken, setActive, url]);
 
   const action = active ? playing ? "Pause" : "Cancel" : "Play";
   return (

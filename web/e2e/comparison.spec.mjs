@@ -31,8 +31,8 @@ async function finish(page, audio, text) {
   expect((await asAgent("POST", `/api/agent/sessions/${id}/start`)).status).toBe(200);
   expect((await asAgent("POST", `${path}/transcript`, { segments: [
     { speaker: "agent", text: openingLine, start: 0, end: 1 },
-    { speaker: "user", text, start: 1, end: 5 },
-    { speaker: "agent", text: "Tell me more.", start: 5, end: 6 },
+    { speaker: "user", text, start: 1, end: 4 },
+    { speaker: "agent", text: "Tell me more.", start: 4, end: 6 },
   ] })).status).toBe(202);
   const split = Math.floor(audio.length / 2);
   for (const [part, data] of [audio.subarray(0, split), audio.subarray(split)].entries()) {
@@ -67,7 +67,7 @@ test("compares recorded opening answers and plays only the selected answer", asy
     });
     await page.goto(`${WEB_URL}/sessions/${latest}`);
     await expect(card).toBeVisible();
-    await expect(card).toContainText("15 fillers/min");
+    await expect(card).toContainText("20 fillers/min");
     await expect(card).toContainText("0 fillers/min");
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -92,11 +92,33 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await button("Play first call").click();
     await expect(card.getByRole("alert")).toHaveText("Couldn’t play this clip.");
     await page.unroute(olderAudio);
+    const replay = page.locator('[data-slot="card"]').filter({ hasText: "Replay your call" });
+    const full = replay.locator("audio");
+    const play = replay.getByRole("button", { name: "Play", exact: true });
+    const players = card.locator("audio");
+    const pending = [];
+    await page.route(olderAudio, (route) => { pending.push(route); });
+    await button("Play first call").click();
+    await expect.poll(() => pending.length).toBe(2);
+    await expect(button("Cancel first call")).toBeVisible();
+    await play.click();
+    await expect(button("Play first call")).toBeVisible();
+    await Promise.all(pending.map(async (route) => {
+      await route.continue();
+      const response = await route.request().response();
+      await response.finished();
+    }));
+    await page.unroute(olderAudio);
+    await expect(full).toHaveJSProperty("paused", false);
+    await expect(players.first()).toHaveJSProperty("paused", true);
+    await expect.poll(() => full.evaluate((el) => el.currentTime)).toBeGreaterThan(0.3);
+    await expect(button("Play first call")).toBeVisible();
+
     downloads.length = 0;
     await button("Play first call").press("Enter");
     await expect(button("Pause first call")).toBeVisible();
     expect(downloads).toHaveLength(2);
-    const players = card.locator("audio");
+    await expect(full).toHaveJSProperty("paused", true);
     const position = await players.first().evaluate((el) => el.currentTime);
     expect(position).toBeGreaterThanOrEqual(2);
     expect(position).toBeLessThan(3);
@@ -107,6 +129,20 @@ test("compares recorded opening answers and plays only the selected answer", asy
     await expect(button("Play this call")).toBeVisible({ timeout: 6000 });
     await expect(players.last()).toHaveJSProperty("paused", true);
     expect(await players.last().evaluate((el) => el.currentTime)).toBeCloseTo(2, 1);
+
+    const timeline = replay.getByRole("slider");
+    const marker = replay.getByRole("button", { name: /Too fast at/ });
+    for (const control of [play, marker, timeline]) {
+      await button("Play this call").click();
+      await expect(button("Pause this call")).toBeVisible();
+      await expect(full).toHaveJSProperty("paused", true);
+      const stopped = await full.evaluate((el) => el.currentTime);
+      await control.click();
+      await expect(full).toHaveJSProperty("paused", false);
+      await expect(players.last()).toHaveJSProperty("paused", true);
+      await expect(button("Play this call")).toBeVisible();
+      if (control === play) expect(await full.evaluate((el) => el.currentTime)).toBeGreaterThanOrEqual(stopped);
+    }
 
     await page.route(`**/sessions/${latest}/comparison`, (route) => route.fulfill({ status: 500 }));
     const failure = page.waitForResponse((r) => r.url().endsWith(`/${latest}/comparison`));
