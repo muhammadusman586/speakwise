@@ -45,6 +45,7 @@ export interface SessionStore {
   create(input: NewSession): Promise<Session>;
   get(id: string): Promise<Session | undefined>;
   listByUser(userId: string): Promise<Session[]>;
+  earlierRecordings(userId: string, scenarioId: ScenarioId, before: string, limit: number): Promise<Session[]>;
   getTranscript(id: string): Promise<TranscriptSegment[]>;
   setTargetRole(id: string, targetRole: string): Promise<void>;
   startCall(id: string): Promise<boolean>;
@@ -127,6 +128,17 @@ export class PostgresSessionStore implements SessionStore {
       ),
     )).orderBy(desc(sessions.createdAt));
     return rows.map((r) => this.toSession(r));
+  }
+
+  async earlierRecordings(userId: string, scenarioId: ScenarioId, before: string, limit: number) {
+    const rows = await this.db.select().from(sessions).where(and(
+      eq(sessions.userId, userId),
+      eq(sessions.scenarioId, scenarioId),
+      eq(sessions.status, "completed"),
+      isNotNull(sessions.recording),
+      lt(sessions.completedAt, new Date(before)),
+    )).orderBy(asc(sessions.completedAt), asc(sessions.id)).limit(limit);
+    return rows.map((row) => this.toSession(row));
   }
 
   async getTranscript(id: string) {
@@ -291,6 +303,15 @@ export class InMemorySessionStore implements SessionStore {
         s.createdAt >= cutoff || this.transcripts.get(s.id)?.some((t) => t.speaker === "user" && t.text.trim())
       )
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((s) => ({ ...s }));
+  }
+
+  async earlierRecordings(userId: string, scenarioId: ScenarioId, before: string, limit: number) {
+    return [...this.sessions.values()]
+      .filter((s) => s.userId === userId && s.scenarioId === scenarioId && s.status === "completed" &&
+        s.recording && s.completedAt && s.completedAt < before)
+      .sort((a, b) => a.completedAt!.localeCompare(b.completedAt!) || a.id.localeCompare(b.id))
+      .slice(0, limit)
       .map((s) => ({ ...s }));
   }
 

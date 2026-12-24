@@ -1,0 +1,121 @@
+import { expect, test } from "@playwright/test";
+import { API_URL, WEB_URL } from "./env.mjs";
+import { asAgent, asUser, clerkToken, createTestUser, scenarioFor, signIn } from "./helpers.mjs";
+
+async function silentRecording(page) {
+  const bytes = await page.evaluate(async () => {
+    const context = new AudioContext();
+    const destination = context.createMediaStreamDestination();
+    const silence = context.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(destination);
+    silence.start();
+    const recorder = new MediaRecorder(destination.stream, { mimeType: "audio/webm" });
+    const data = new Promise((resolve) => { recorder.ondataavailable = (event) => resolve(event.data); });
+    recorder.start();
+    silence.onended = () => recorder.stop();
+    silence.stop(context.currentTime + 7);
+    const blob = await data;
+    await context.close();
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  return Buffer.from(bytes);
+}
+
+async function finish(page, audio, text) {
+  const scenarioId = "job-interview";
+  const { openingLine } = await scenarioFor(scenarioId);
+  const { body } = await asUser(page, "POST", "/api/sessions", { scenarioId });
+  const { id } = body.session;
+  const path = `/api/sessions/${id}`;
+  expect((await asAgent("POST", `/api/agent/sessions/${id}/start`)).status).toBe(200);
+  expect((await asAgent("POST", `${path}/transcript`, { segments: [
+    { speaker: "agent", text: openingLine, start: 0, end: 1 },
+    { speaker: "user", text, start: 1, end: 5 },
+    { speaker: "agent", text: "Tell me more.", start: 5, end: 6 },
+  ] })).status).toBe(202);
+  const split = Math.floor(audio.length / 2);
+  for (const [part, data] of [audio.subarray(0, split), audio.subarray(split)].entries()) {
+    const response = await page.request.put(`${API_URL}${path}/recording?offsetSec=1&durationSec=7&part=${part}&parts=2`, {
+      headers: { authorization: `Bearer ${await clerkToken(page)}`, "content-type": "audio/webm" },
+      data,
+    });
+    expect(response.status()).toBe(part ? 201 : 202);
+  }
+  await asUser(page, "POST", `${path}/end`);
+  expect((await asAgent("POST", `${path}/complete`)).status).toBe(200);
+  return id;
+}
+
+test("compares recorded opening answers and plays only the selected answer", async ({ page }) => {
+  const user = await createTestUser();
+  try {
+    await signIn(page, user.email);
+    await page.waitForFunction(() => window.Clerk?.session);
+    const audio = await silentRecording(page);
+    const first = await finish(page, audio, "Um, I build websites for small businesses in Lahore.");
+    const latest = await finish(page, audio, "I help local shops take orders online and manage deliveries.");
+    const card = page.getByRole("region", { name: "Then and now" });
+    const response = page.waitForResponse((r) => r.url().endsWith(`/${first}/comparison`));
+    await page.goto(`${WEB_URL}/sessions/${first}`);
+    expect(await (await response).json()).toEqual({ comparison: null });
+    await expect(card).toHaveCount(0);
+
+    const downloads = [];
+    page.on("request", (r) => {
+      if (r.url().includes(`/${first}/recording?`)) downloads.push(r.url());
+    });
+    await page.goto(`${WEB_URL}/sessions/${latest}`);
+    await expect(card).toBeVisible();
+    await expect(card).toContainText("15 fillers/min");
+    await expect(card).toContainText("0 fillers/min");
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((value) => document.documentElement.classList.toggle("dark", value === "dark"), theme);
+        await expect(card).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        for (const button of await card.getByRole("button").all()) {
+          const box = await button.boundingBox();
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        }
+        if (process.env.SHOTS) {
+          await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+          await card.screenshot({ path: `${process.env.SHOTS}/comparison-${width}-${theme}.png` });
+        }
+      }
+    }
+    expect(downloads).toHaveLength(0);
+    const button = (name) => card.getByRole("button", { name });
+    const olderAudio = `**/sessions/${first}/recording?*`;
+    await page.route(olderAudio, (route) => route.fulfill({ status: 404 }));
+    await button("Play first call").click();
+    await expect(card.getByRole("alert")).toHaveText("Couldn’t play this clip.");
+    await page.unroute(olderAudio);
+    downloads.length = 0;
+    await button("Play first call").press("Enter");
+    await expect(button("Pause first call")).toBeVisible();
+    expect(downloads).toHaveLength(2);
+    const players = card.locator("audio");
+    const position = await players.first().evaluate((el) => el.currentTime);
+    expect(position).toBeGreaterThanOrEqual(2);
+    expect(position).toBeLessThan(3);
+    await button("Play this call").click();
+    await expect(button("Pause this call")).toBeVisible();
+    await expect(players.first()).toHaveJSProperty("paused", true);
+    await expect(players.last()).toHaveJSProperty("paused", false);
+    await expect(button("Play this call")).toBeVisible({ timeout: 6000 });
+    await expect(players.last()).toHaveJSProperty("paused", true);
+    expect(await players.last().evaluate((el) => el.currentTime)).toBeCloseTo(2, 1);
+
+    await page.route(`**/sessions/${latest}/comparison`, (route) => route.fulfill({ status: 500 }));
+    const failure = page.waitForResponse((r) => r.url().endsWith(`/${latest}/comparison`));
+    await page.reload();
+    expect((await failure).status()).toBe(500);
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText("Replay your call")).toBeVisible();
+    await expect(page.getByText("Call report")).toBeVisible();
+  } finally {
+    await user.remove();
+  }
+});

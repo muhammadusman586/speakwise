@@ -34,6 +34,7 @@ export default defineConfig({
     { name: "answer-again", testMatch: "answer-again.spec.mjs" },
     ...(hasClerk
       ? [
+          { name: "comparison", testMatch: "comparison.spec.mjs" },
           { name: "main-path-desktop", testMatch: "main-path.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "rate-limit", testMatch: "rate-limit.spec.mjs" },
           { name: "readable-phone", testMatch: "readable.spec.mjs", use: { viewport: { width: 390, height: 844 }, isMobile: true } },

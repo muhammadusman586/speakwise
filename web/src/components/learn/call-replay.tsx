@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { AudioLines, Pause, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { api, apiBlob, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
+import { api, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
+import { loadRecording, seekRecording } from "./recording";
+import { ThenAndNow } from "./then-and-now";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
@@ -40,9 +42,8 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
         const token = await getToken();
         const replay = await api<Replay>(`/api/sessions/${sessionId}/replay`, { token });
         if (replay.recording) {
-          const parts = await Promise.all(Array.from({ length: replay.recording.parts ?? 1 }, (_, part) =>
-            apiBlob(`/api/sessions/${sessionId}/recording?part=${part}`, { token }))).catch(() => null);
-          if (parts && !cancelled) url = URL.createObjectURL(new Blob(parts, { type: replay.recording.mime }));
+          const blob = await loadRecording(sessionId, replay.recording, token).catch(() => null);
+          if (blob && !cancelled) url = URL.createObjectURL(blob);
         }
         if (!cancelled) setLoad({ state: "ready", replay, audioUrl: url });
       } catch (e) {
@@ -55,8 +56,16 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
     };
   }, [getToken, sessionId]);
 
-  if (load.state === "loading" || (load.state === "ready" && !load.audioUrl)) return null;
+  if (load.state === "loading") return null;
+  return (
+    <>
+      {load.state === "error" || load.audioUrl ? <ReplayCard load={load} /> : null}
+      <ThenAndNow sessionId={sessionId} latestUrl={load.state === "ready" ? load.audioUrl : null} />
+    </>
+  );
+}
 
+function ReplayCard({ load }: { load: Exclude<Load, { state: "loading" }> }) {
   return (
     <Card className="mt-6 gap-0 p-0">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/[0.06] p-6 pb-5">
@@ -127,7 +136,7 @@ function Player({ replay, audioUrl }: { replay: Replay; audioUrl: string | null 
     setTime(t);
     const el = audio.current;
     if (!el) return;
-    el.currentTime = Math.max(0, t + offset);
+    seekRecording(el, t, offset);
     if (play) void el.play().catch(() => undefined);
   }
 

@@ -1,3 +1,4 @@
+import { getScenario, type ScenarioId } from "../src/modules/scenarios/data.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { sql } from "drizzle-orm";
@@ -107,6 +108,60 @@ if (pg) stores.push(["postgres", () => new PostgresSessionStore(pg.db), () => ne
 describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const store = makeStore();
   const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings: new MemoryRecordingFiles() });
+
+  const answer = "Um, I build tools for small shops in Lahore.";
+  async function recorded(userId: string, scenarioId: ScenarioId = "job-interview", text = answer, audio = true) {
+    const { id } = await store.create({ userId, scenarioId, targetRole: "", level: "beginner", englishLevel: null });
+    await store.appendTranscript(id, [
+      { speaker: "agent", text: getScenario(scenarioId)!.openingLine, start: 0, end: 3 },
+      { speaker: "user", text, start: 4, end: 14 },
+    ]);
+    await store.complete(id, null);
+    if (audio) await request(app).put(`/api/sessions/${id}/recording?durationSec=18&offsetSec=1`)
+      .set("x-test-user", userId).set("content-type", "audio/webm").send(Buffer.from("test")).expect(201);
+    return id;
+  }
+
+  const compare = (id: string, user = "compare") =>
+    request(app).get(`/api/sessions/${id}/comparison`).set("x-test-user", user);
+
+  it("compares only the earliest usable prior recording of the same learner and scenario", async () => {
+    const other = await recorded("other-compare");
+    await compare(other).expect(404);
+    await recorded("compare", "client-call");
+    await recorded("compare", "job-interview", answer, false);
+    await recorded("compare", "job-interview", "Just me.");
+    const first = await recorded("compare");
+    await compare(first).expect(200, { comparison: null });
+    await recorded("compare");
+    const latest = await recorded("compare");
+    const reads = vi.spyOn(store, "getTranscript");
+    try {
+      const { body } = await compare(latest).expect(200);
+      const side = { start: 4, end: 14, text: answer, fillersPerMinute: 6, recording: { offsetSec: 1 } };
+      expect(body.comparison).toMatchObject({
+        question: getScenario("job-interview")!.openingLine,
+        first: { ...side, sessionId: first },
+        latest: { ...side, sessionId: latest },
+      });
+      expect(reads).toHaveBeenCalledTimes(3);
+    } finally {
+      reads.mockRestore();
+    }
+    await compare(await recorded("compare", "job-interview", answer, false)).expect(200, { comparison: null });
+    await compare(await recorded("compare", "job-interview", "Hi")).expect(200, { comparison: null });
+  });
+
+  it("checks at most five earlier recordings", async () => {
+    for (let i = 0; i < 5; i++) await recorded("limit-compare", "viva", "Too short.");
+    await recorded("limit-compare", "viva");
+    await compare(await recorded("limit-compare", "viva"), "limit-compare").expect(200, { comparison: null });
+  });
+
+  it.each(["daily-drill", "tech-interview"] as const)("skips variable questions in %s", async (scenario) => {
+    await recorded("excluded", scenario);
+    await compare(await recorded("excluded", scenario), "excluded").expect(200, { comparison: null });
+  });
 
   it("keeps a new learner in onboarding until nonempty speech and validates goal choices", async () => {
     const user = { "x-test-user": "new-goal" };
