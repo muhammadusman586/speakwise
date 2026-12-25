@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { AudioLines, Pause, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { api, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
+import { api, type LanguageFeedback, type MarkerKind, type Replay, type ReplayMarker } from "@/lib/api";
 import { loadRecording, seekRecording } from "./recording";
 import { ThenAndNow, type Playback } from "./then-and-now";
-import { groupMarks, pickMark } from "@/lib/replay-marks";
+import { groupMarks, keepMarks, pickMark, type MarkGroup } from "@/lib/replay-marks";
 import { cn } from "@/lib/utils";
 
 const KINDS: Record<MarkerKind, { name: string; dot: string; band: string; text: string }> = {
@@ -31,9 +31,9 @@ const clock = (sec: number) => {
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; replay: Replay; audioUrl: string | null };
+type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; replay: Replay };
 
-export function CallReplay({ sessionId }: { sessionId: string }) {
+export function CallReplay({ sessionId, checkStatus }: { sessionId: string; checkStatus?: LanguageFeedback["status"] }) {
   const { getToken } = useAuth();
   const owner = useRef<{ audio: HTMLAudioElement; interrupt?: () => void } | null>(null);
   const claim = useCallback<Playback["claim"]>((audio, interrupt) => {
@@ -48,38 +48,53 @@ export function CallReplay({ sessionId }: { sessionId: string }) {
   }, []);
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
+  const [recording, setRecording] = useState<Blob | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const latestRequest = useRef(0);
+  const shownRequest = useRef(0);
+  const download = useRef<Promise<Blob | null> | null>(null);
+
   useEffect(() => {
-    let url: string | null = null;
-    let cancelled = false;
+    const request = ++latestRequest.current;
     (async () => {
       try {
         const token = await getToken();
         const replay = await api<Replay>(`/api/sessions/${sessionId}/replay`, { token });
-        if (replay.recording) {
-          const blob = await loadRecording(sessionId, replay.recording, token).catch(() => null);
-          if (blob && !cancelled) url = URL.createObjectURL(blob);
+        const info = replay.recording;
+        if (info) {
+          const fetchOnce = () => (download.current ??= loadRecording(sessionId, info, token).catch(() => (download.current = null)));
+          setRecording((await download.current) ?? (await fetchOnce()));
         }
-        if (!cancelled) setLoad({ state: "ready", replay, audioUrl: url });
+        if (request < shownRequest.current) return;
+        shownRequest.current = request;
+        setLoad((shown) => ({
+          state: "ready",
+          replay: shown.state === "ready" ? { ...replay, markers: keepMarks(shown.replay.markers, replay.markers) } : replay,
+        }));
       } catch (e) {
-        if (!cancelled) setLoad({ state: "error", message: e instanceof Error ? e.message : "Could not load the replay" });
+        if (request < latestRequest.current) return;
+        setLoad((shown) => (shown.state === "ready" ? shown : { state: "error", message: e instanceof Error ? e.message : "Could not load the replay" }));
       }
     })();
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [getToken, sessionId]);
+  }, [checkStatus, getToken, sessionId]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const url = URL.createObjectURL(recording);
+    setAudioUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [recording]);
 
   if (load.state === "loading") return null;
   return (
     <>
-      {load.state === "error" || load.audioUrl ? <ReplayCard claim={claim} load={load} /> : null}
-      <ThenAndNow claim={claim} sessionId={sessionId} latestUrl={load.state === "ready" ? load.audioUrl : null} />
+      {load.state === "error" || audioUrl ? <ReplayCard claim={claim} load={load} audioUrl={audioUrl} /> : null}
+      <ThenAndNow claim={claim} sessionId={sessionId} checkStatus={checkStatus} latestUrl={load.state === "ready" ? audioUrl : null} />
     </>
   );
 }
 
-function ReplayCard({ load, claim }: Playback & { load: Exclude<Load, { state: "loading" }> }) {
+function ReplayCard({ load, audioUrl, claim }: Playback & { load: Exclude<Load, { state: "loading" }>; audioUrl: string | null }) {
   return (
     <Card className="mt-6 gap-0 p-0">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/[0.06] p-6 pb-5">
@@ -93,7 +108,7 @@ function ReplayCard({ load, claim }: Playback & { load: Exclude<Load, { state: "
       {load.state === "error" ? (
         <p role="alert" className="p-6 text-[13px] text-danger-text">{load.message}</p>
       ) : (
-        <Player claim={claim} replay={load.replay} audioUrl={load.audioUrl} />
+        <Player claim={claim} replay={load.replay} audioUrl={audioUrl} />
       )}
     </Card>
   );
@@ -103,6 +118,7 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
   const audio = useRef<HTMLAudioElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const lastX = useRef(0);
+  const drawn = useRef<{ markers: ReplayMarker[]; groups: MarkGroup<ReplayMarker>[] } | null>(null);
   const [width, setWidth] = useState(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -191,6 +207,18 @@ function Player({ replay, audioUrl, claim }: Playback & { replay: Replay; audioU
 
   const xOf = (m: ReplayMarker) => Math.min(1, Math.max(0, m.at / duration)) * width;
   const groups = width ? groupMarks(shown, xOf) : [];
+
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    drawn.current = { markers: replay.markers, groups };
+    if (!before || before.markers === replay.markers) return;
+    const buttons = [...track.current!.querySelectorAll("button")];
+    const focused = before.groups[buttons.findIndex((button) => button === document.activeElement)]?.marks;
+    if (!focused) return;
+    const mark = active && focused.includes(active) ? active : focused[0]!;
+    buttons[groups.findIndex((group) => group.marks.includes(mark))]?.focus({ preventScroll: true });
+  });
+
   const pct = (sec: number) => `${Math.min(100, Math.max(0, (sec / duration) * 100))}%`;
 
   return (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupMarks, pickMark } from "../src/lib/replay-marks.ts";
+import { groupMarks, keepMarks, pickMark } from "../src/lib/replay-marks.ts";
 
 const xOf = (mark) => mark.at;
 const marksAt = (...at) => at.map((value) => ({ at: value }));
@@ -41,4 +41,14 @@ test("a click picks the dot nearest the pointer", () => {
 test("a first click on stacked dots picks the one drawn on top", () => {
   const all = marksAt(5, 5, 5);
   assert.equal(pickMark(all, null, { all, x: 5, xOf }), all[2]);
+});
+
+test("refetched marks keep the objects already shown, one for one", () => {
+  const um = () => ({ kind: "filler", at: 5, label: '"um"' });
+  const fast = () => ({ kind: "fast", at: 5, end: 9, label: "Too fast" });
+  const grammar = { kind: "grammar", at: 5, end: 9, label: "Grammar" };
+  const shown = [um(), um(), fast()];
+  const kept = keepMarks(shown, [um(), grammar, um(), fast()]);
+  assert.equal(kept.length, 4);
+  assert.ok(kept[0] === shown[0] && kept[1] === grammar && kept[2] === shown[1] && kept[3] === shown[2]);
 });
