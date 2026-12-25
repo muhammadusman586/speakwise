@@ -17,6 +17,7 @@ load(path.join(root, "api/.env"), ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"])
 
 export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3100);
 export const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
+export const COACH_PORT = Number(process.env.E2E_COACH_PORT ?? 4101);
 export const WEB_URL = `http://localhost:${WEB_PORT}`;
 export const API_URL = `http://localhost:${API_PORT}`;
 export const AGENT_KEY = "e2e-agent-key";

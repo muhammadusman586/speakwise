@@ -51,3 +51,23 @@ export const scenarioFor = async (id) => {
   const { body } = await call("/api/scenarios");
   return body.scenarios.find((s) => s.id === id);
 };
+
+export async function silentRecording(page, seconds) {
+  const bytes = await page.evaluate(async (seconds) => {
+    const context = new AudioContext();
+    const destination = context.createMediaStreamDestination();
+    const silence = context.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(destination);
+    silence.start();
+    const recorder = new MediaRecorder(destination.stream, { mimeType: "audio/webm" });
+    const data = new Promise((resolve) => { recorder.ondataavailable = (event) => resolve(event.data); });
+    recorder.start();
+    silence.onended = () => recorder.stop();
+    silence.stop(context.currentTime + seconds);
+    const blob = await data;
+    await context.close();
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  }, seconds);
+  return Buffer.from(bytes);
+}
