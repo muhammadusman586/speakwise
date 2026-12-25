@@ -262,7 +262,7 @@ function ReportView({
         </section>
       )}
       {report.technical && <SolutionCard result={report.technical} />}
-      <CallReplay key={`${sessionId}-${lang?.status}`} sessionId={sessionId} />
+      <CallReplay key={sessionId} sessionId={sessionId} checkStatus={lang?.status} />
 
       <div className="mt-6 border-b border-ink/10">
         <Disclosure title="Numbers">
