@@ -265,7 +265,7 @@ export interface Replay {
 }
 
 /** Uploads or downloads raw bytes (call recordings). */
-export async function apiBlob(path: string, opts: { token?: string | null; method?: "GET" | "PUT"; body?: Blob } = {}): Promise<Blob> {
+export async function apiBlob(path: string, opts: { token?: string | null; method?: "GET" | "PUT"; body?: Blob; signal?: AbortSignal } = {}): Promise<Blob> {
   const res = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? "GET",
     headers: {
@@ -274,10 +274,11 @@ export async function apiBlob(path: string, opts: { token?: string | null; metho
     },
     body: opts.body,
     cache: "no-store",
+    signal: opts.signal,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => null);
-    throw new Error(err?.error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, err?.error?.code ?? null, err?.error?.message ?? `Request failed (${res.status})`);
   }
   return res.blob();
 }

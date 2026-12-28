@@ -25,6 +25,7 @@ import { VoiceOrb } from "@/components/app/voice-orb";
 import { ScenarioIcon } from "@/app/dashboard/scenario-icon";
 import { api, apiBlob, type CodeSnapshot, type Hint, type Problem, type Scenario, type TranscriptSegment } from "@/lib/api";
 import { splitRecording } from "@/lib/recording-parts";
+import { uploadParts } from "@/lib/upload-parts";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TOPIC_END, sendCoachEvent, useCoachHintRequests, useIgnoreStreamAbortOnLeave } from "./coach-bridge";
@@ -396,14 +397,12 @@ function CallView({
     beforeLeaveRef.current = async () => {
       const rec = await recorder.current?.stop();
       if (!rec) return;
-      const upload = async () => {
-        const parts = splitRecording(rec.blob);
-        for (const [part, body] of parts.entries()) {
-          const query = `offsetSec=${rec.offsetSec}&durationSec=${rec.durationSec}&part=${part}&parts=${parts.length}`;
-          await apiBlob(`/api/sessions/${sessionId}/recording?${query}`, { method: "PUT", token: await getToken(), body });
-        }
-      };
-      await Promise.race([upload(), new Promise((r) => setTimeout(r, UPLOAD_TIMEOUT_MS))]);
+      const parts = splitRecording(rec.blob);
+      const upload = uploadParts(parts, async (part, body, signal) => {
+        const query = `offsetSec=${rec.offsetSec}&durationSec=${rec.durationSec}&part=${part}&parts=${parts.length}`;
+        await apiBlob(`/api/sessions/${sessionId}/recording?${query}`, { method: "PUT", token: await getToken(), body, signal });
+      });
+      await Promise.race([upload, new Promise((r) => setTimeout(r, UPLOAD_TIMEOUT_MS))]);
     };
     return () => {
       beforeLeaveRef.current = null;
