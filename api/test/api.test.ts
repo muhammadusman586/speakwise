@@ -110,13 +110,19 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
   const app = makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings: new MemoryRecordingFiles() });
 
   const answer = "Um, I build tools for small shops in Lahore.";
+  let completedAt = Date.now();
   async function recorded(userId: string, scenarioId: ScenarioId = "job-interview", text = answer, audio = true) {
     const { id } = await store.create({ userId, scenarioId, targetRole: "", level: "beginner", englishLevel: null });
     await store.appendTranscript(id, [
       { speaker: "agent", text: getScenario(scenarioId)!.openingLine, start: 0, end: 3 },
       { speaker: "user", text, start: 4, end: 14 },
     ]);
-    await store.complete(id, null);
+    vi.setSystemTime(++completedAt);
+    try {
+      await store.complete(id, null);
+    } finally {
+      vi.useRealTimers();
+    }
     if (audio) await request(app).put(`/api/sessions/${id}/recording?durationSec=18&offsetSec=1`)
       .set("x-test-user", userId).set("content-type", "audio/webm").send(Buffer.from("test")).expect(201);
     return id;
