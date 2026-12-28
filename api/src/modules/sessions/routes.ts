@@ -225,17 +225,21 @@ export function sessionsRouter(
   router.post("/:id/transcript", userOrAgent, async (req, res) => {
     const session = await load(req.params.id, res);
     if (session.status === "completed") throw new HttpError(409, "session_completed", "This session has already ended");
-    const { segments, callStartMs } = appendTranscriptBody.parse(req.body);
+    const { segments, callStartMs, expectedCount } = appendTranscriptBody.parse(req.body);
     const start = callerOf(res).kind === "agent" && callStartMs !== undefined ? callStartMs : Date.parse(session.createdAt);
     const offset = Math.min(...segments.filter((s) => s.speaker === "user" && s.text.trim()).map((s) => s.start));
     const spokenAt = new Date(start + offset * 1000);
-    const count = await store.appendTranscript(
+    const result = await store.appendTranscript(
       session.id,
       segments,
       Number.isFinite(spokenAt.getTime()) ? (tx) => profiles.recordSpeech(session.userId, spokenAt, tx) : undefined,
+      expectedCount,
     );
-    if (count === undefined) throw new HttpError(409, "session_completed", "This session has already ended");
-    res.status(202).json({ transcriptSegments: count });
+    if (!result) throw new HttpError(409, "session_completed", "This session has already ended");
+    if (expectedCount !== undefined && expectedCount > result.transcriptSegments) {
+      throw new HttpError(409, "transcript_gap", "Earlier transcript segments are missing");
+    }
+    res.status(202).json(expectedCount === undefined ? { transcriptSegments: result.transcriptSegments } : result);
   });
 
   router.post("/:id/complete", userOrAgent, rateLimit(limits.complete), async (req, res) => {

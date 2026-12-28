@@ -60,6 +60,7 @@ export function agentRouter(store: SessionStore, mentors: MentorStore) {
     });
     const transcript = await store.getTranscript(session.id);
     res.json({
+      transcriptSegments: transcript.length,
       elapsedSec: transcript.at(-1)?.end ?? 0,
       recentTurns: transcript.slice(-6).map(({ speaker, text }) => ({ speaker, text: text.slice(-500) })),
       sessionId: session.id,
