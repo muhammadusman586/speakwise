@@ -39,6 +39,8 @@ export interface Session {
 
 export type NewSession = Pick<Session, "userId" | "scenarioId" | "targetRole" | "level" | "englishLevel"> & { problemId?: string | null; focus?: string | null };
 
+type AppendResult = { transcriptSegments: number; appended: boolean };
+
 type RecordSpeech = (tx?: Pick<Db, "insert">) => Promise<void>;
 
 export interface SessionStore {
@@ -50,7 +52,7 @@ export interface SessionStore {
   setTargetRole(id: string, targetRole: string): Promise<void>;
   startCall(id: string): Promise<boolean>;
   endCall(id: string): Promise<void>;
-  appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech): Promise<number | undefined>;
+  appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech, expectedCount?: number): Promise<AppendResult | undefined>;
   complete(id: string, report: Report | null, expectedCount?: number): Promise<boolean>;
   saveReport(id: string, report: Report): Promise<void>;
   /** Counts one learner hint (or coach nudge) if under `max`; returns the new count. */
@@ -172,15 +174,26 @@ export class PostgresSessionStore implements SessionStore {
       .where(and(eq(sessions.id, id), ne(sessions.status, "completed")));
   }
 
-  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech) {
+  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech, expectedCount?: number) {
     return this.db.transaction(async (tx) => {
       // Lock the row so concurrent appends and completion can't interleave.
       const [row] = await tx
         .update(sessions)
-        .set({ status: sql`case when ${sessions.status} = 'created' then 'in_progress' else ${sessions.status} end`, transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}` })
-        .where(and(eq(sessions.id, id), ne(sessions.status, "completed")))
+        .set({
+          status: sql`case when ${sessions.status} = 'created' then 'in_progress' else ${sessions.status} end`,
+          transcriptCount: sql`${sessions.transcriptCount} + ${segments.length}`,
+        })
+        .where(
+          and(eq(sessions.id, id), ne(sessions.status, "completed"), expectedCount === undefined ? undefined : eq(sessions.transcriptCount, expectedCount)),
+        )
         .returning({ count: sessions.transcriptCount });
-      if (!row) return undefined;
+      if (!row) {
+        const [current] = await tx
+          .select({ count: sessions.transcriptCount })
+          .from(sessions)
+          .where(and(eq(sessions.id, id), ne(sessions.status, "completed")));
+        return current && { transcriptSegments: current.count, appended: false };
+      }
       // Read the tail after acquiring the session lock, including any previous writer's commit.
       const [tail] = await tx.select({ end: transcriptSegments.endSec }).from(transcriptSegments)
         .where(eq(transcriptSegments.sessionId, id)).orderBy(desc(transcriptSegments.id)).limit(1);
@@ -189,7 +202,7 @@ export class PostgresSessionStore implements SessionStore {
         segments.map((s) => ({ sessionId: id, speaker: s.speaker, text: s.text, startSec: s.start, endSec: s.end, words: s.words ?? null })),
       );
       await recordSpeech?.(tx);
-      return row.count;
+      return { transcriptSegments: row.count, appended: true };
     });
   }
 
@@ -336,16 +349,20 @@ export class InMemorySessionStore implements SessionStore {
     if (s && s.status !== "completed") s.status = "ending";
   }
 
-  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech) {
+  async appendTranscript(id: string, segments: TranscriptSegment[], recordSpeech?: RecordSpeech, expectedCount?: number) {
     const s = this.sessions.get(id);
     if (!s || s.status === "completed") return undefined;
+    if (expectedCount !== undefined && expectedCount !== s.transcriptSegments) {
+      return { transcriptSegments: s.transcriptSegments, appended: false };
+    }
     const list = this.transcripts.get(id)!;
     segments = continueTimeline(segments, list.at(-1)?.end ?? 0);
     list.push(...segments);
     if (s.status === "created") s.status = "in_progress";
     s.transcriptSegments = list.length;
+    const result = { transcriptSegments: list.length, appended: true };
     await recordSpeech?.();
-    return list.length;
+    return result;
   }
 
   async complete(id: string, report: Report | null, expectedCount?: number) {

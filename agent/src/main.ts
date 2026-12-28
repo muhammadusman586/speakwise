@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { TransformStream } from "node:stream/web";
 import { config } from "./config.js";
 import { prepareCall } from "./continuation.js";
-import { speakwiseApi } from "./api.js";
-import { TranscriptUploader, TurnMerger, WordBuffer, toSegment, type RawWord } from "./transcript.js";
+import { sessionWrites, speakwiseApi } from "./api.js";
+import { TurnMerger, WordBuffer, toSegment, type RawWord } from "./transcript.js";
 import { SilenceWatcher, hintSeenNote, nudgeAfterSec, nudgeInstructions } from "./nudge.js";
 import { ParticipantKind, RoomEvent, type TextStreamReader } from "@livekit/rtc-node";
 
@@ -95,9 +95,8 @@ export default defineAgent({
     });
 
     const userWords = new WordBuffer();
-    const uploader = new TranscriptUploader(
-      (segments) => speakwiseApi.appendTranscript(sessionId, segments, callStartMs),
-      (err) => logger.warn({ err }, "could not save a transcript segment"),
+    const { uploader, finish } = sessionWrites(sessionId, callStartMs, brief.transcriptSegments, (operation, status) =>
+      logger.warn({ operation, status }, "session write failed"),
     );
 
     const turns = new TurnMerger((segment) => uploader.push(segment));
@@ -123,14 +122,7 @@ export default defineAgent({
     ctx.addShutdownCallback(async () => {
       rejoin.dispose();
       turns.flush();
-      await uploader.flush();
-      try {
-        await speakwiseApi.end(sessionId);
-        await speakwiseApi.complete(sessionId);
-        logger.info({ segments: uploader.sent }, "session completed");
-      } catch (err) {
-        logger.warn({ err }, "could not complete the session");
-      }
+      if (await finish()) logger.info({ segments: uploader.sent, failed: uploader.failed }, "session completed");
     });
 
     session.on(voice.AgentSessionEventTypes.Close, () => ctx.shutdown("session closed"));

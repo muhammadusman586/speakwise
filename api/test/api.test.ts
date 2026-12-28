@@ -541,6 +541,44 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     expect((await request(app).post(`/api/sessions/${id}/transcript`).set("x-agent-key", "wrong").send(seg)).status).toBe(401);
   });
 
+  it("stores a concurrent retry once, even if it arrives again after a later turn", async () => {
+    const profiles = makeProfiles();
+    const speech = vi.spyOn(profiles, "recordSpeech");
+    const client = request(makeApp({ auth: fakeAuth, store, profiles }));
+    const { id } = await store.create({ userId: "retry", scenarioId: "viva", targetRole: "", level: "", englishLevel: null });
+    const path = `/api/sessions/${id}/transcript`;
+    const segments = [{ speaker: "user", text: "Yes.", start: 0, end: 1 }];
+    const send = (expectedCount: number) => client.post(path).set("x-agent-key", "test-agent-key").send({ segments, expectedCount });
+    await Promise.all([send(0).expect(202), send(0).expect(202)]);
+    expect(await store.getTranscript(id)).toEqual(segments);
+    expect(speech).toHaveBeenCalledOnce();
+    await send(1).expect(202);
+    await store.endCall(id);
+    expect((await send(0).expect(202)).body).toEqual({ transcriptSegments: 2, appended: false });
+    expect((await store.getTranscript(id)).map((s) => s.text)).toEqual(["Yes.", "Yes."]);
+    expect(speech).toHaveBeenCalledTimes(2);
+    expect((await store.get(id))?.status).toBe("ending");
+    await store.complete(id, null);
+    await send(0).expect(409);
+  });
+
+  it("resumes from the full legacy count and refuses to skip or overwrite a position", async () => {
+    const { id } = await store.create({ userId: "resume", scenarioId: "viva", targetRole: "", level: "", englishLevel: null });
+    const agent = { "x-agent-key": "test-agent-key" };
+    const turn = { speaker: "agent", text: "Why?", start: 0, end: 1 };
+    const send = (body: object) => request(app).post(`/api/sessions/${id}/transcript`).set(agent).send(body);
+    await send({ segments: Array(7).fill(turn) }).expect(202, { transcriptSegments: 7 });
+    await send({ segments: [turn] }).expect(202, { transcriptSegments: 8 });
+    const brief = (await request(app).get(`/api/agent/sessions/${id}`).set(agent).expect(200)).body;
+    expect(brief.recentTurns).toHaveLength(6);
+    expect(brief.transcriptSegments).toBe(8);
+    await send({ segments: [turn], expectedCount: -1 }).expect(400);
+    await send({ segments: [turn], expectedCount: 9 }).expect(409);
+    await send({ segments: [turn], expectedCount: brief.transcriptSegments }).expect(202, { transcriptSegments: 9, appended: true });
+    await send({ segments: [{ ...turn, text: "Other job" }], expectedCount: 8 }).expect(202, { transcriptSegments: 9, appended: false });
+    expect(await store.getTranscript(id)).toHaveLength(9);
+  });
+
   it("continues restarted batches, words, replay and report on the same clock", async () => {
     const { body } = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" });
     const id = body.session.id;

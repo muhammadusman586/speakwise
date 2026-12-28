@@ -29,6 +29,7 @@ export const segment = z
 
 export const appendTranscriptBody = z.object({
   segments: z.array(segment).min(1).max(500),
+  expectedCount: z.int().nonnegative().max(2_147_483_647).optional(),
   callStartMs: z.number().nonnegative().optional(),
 });
 

@@ -1,3 +1,5 @@
+import { failureStatus, retryWrite } from "./retry.js";
+
 export interface Word {
   word: string;
   start: number;
@@ -72,24 +74,47 @@ export function toSegment(turn: TurnInput, callStartMs: number): Segment | null 
   return { speaker: turn.role === "user" ? "user" : "agent", text, start: round(s), end: round(e) };
 }
 
+export interface AppendResult {
+  transcriptSegments: number;
+  appended?: boolean;
+}
+
 export class TranscriptUploader {
   private queue: Promise<void> = Promise.resolve();
   public sent = 0;
   public failed = 0;
 
   constructor(
-    private readonly send: (segments: Segment[]) => Promise<unknown>,
-    private readonly onError: (err: unknown) => void = () => {},
+    private readonly send: (segments: Segment[], expectedCount?: number) => Promise<AppendResult | void>,
+    private readonly onError: (status?: number) => void = () => {},
+    private expectedCount?: number,
+    private readonly signal?: AbortSignal,
   ) {}
+
+  private async save(segment: Segment) {
+    this.signal?.throwIfAborted();
+    if (this.expectedCount === undefined) return this.send([segment]);
+    for (let position = 0; position < 2; position++) {
+      const count = this.expectedCount;
+      const saved = await retryWrite(async (attempt) => {
+        const result = await this.send([segment], count);
+        if (!result || !Number.isSafeInteger(result.transcriptSegments) || result.transcriptSegments <= count) throw new Error("Missing transcript count");
+        return { ...result, replay: attempt > 0 };
+      }, this.signal);
+      this.expectedCount = saved.transcriptSegments;
+      if (saved.appended !== false || saved.replay) return;
+    }
+    throw new Error("Transcript position changed twice");
+  }
 
   push(segment: Segment) {
     this.queue = this.queue.then(async () => {
       try {
-        await this.send([segment]);
+        await this.save(segment);
         this.sent++;
       } catch (err) {
         this.failed++;
-        this.onError(err);
+        this.onError(failureStatus(err));
       }
     });
   }

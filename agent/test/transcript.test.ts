@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TranscriptUploader, WordBuffer, attachWords, toSegment } from "../src/transcript.js";
 
 const START = 1_000_000;
@@ -29,6 +29,125 @@ describe("toSegment", () => {
 });
 
 describe("TranscriptUploader", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const turn = { speaker: "user" as const, text: "Yes.", start: 0, end: 1 };
+
+  it("retries a dropped save before sending the next turn on a resumed call", async () => {
+    vi.useFakeTimers();
+    const seen: unknown[] = [];
+    const up = new TranscriptUploader(
+      async ([segment], expectedCount) => {
+        seen.push([segment!.text, expectedCount, Date.now()]);
+        if (seen.length === 1) throw new TypeError("fetch failed");
+        return { transcriptSegments: expectedCount! + 1, appended: true };
+      },
+      vi.fn(),
+      8,
+    );
+    const start = Date.now();
+    up.push(turn);
+    up.push({ ...turn, text: "Next" });
+    await vi.runAllTimersAsync();
+    await up.flush();
+    expect(seen).toEqual([
+      ["Yes.", 8, start],
+      ["Yes.", 8, start + 200],
+      ["Next", 9, start + 200],
+    ]);
+    expect(up.sent).toBe(2);
+    expect(up.failed).toBe(0);
+  });
+
+  it("keeps the same position after a timeout following commit, even if another writer has moved on", async () => {
+    vi.useFakeTimers();
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("timeout", "TimeoutError"))
+      .mockResolvedValueOnce({ appended: false, transcriptSegments: 3 })
+      .mockResolvedValueOnce({ appended: true, transcriptSegments: 4 });
+    const up = new TranscriptUploader(send, vi.fn(), 1);
+    up.push(turn);
+    up.push(turn);
+    await vi.runAllTimersAsync();
+    await up.flush();
+    expect(send.mock.calls.map(([, count]) => count)).toEqual([1, 1, 3]);
+    expect(up.sent).toBe(2);
+  });
+
+  it("moves a fresh turn to the new count if another writer took its position", async () => {
+    const send = vi.fn().mockResolvedValueOnce({ appended: false, transcriptSegments: 4 }).mockResolvedValueOnce({ appended: true, transcriptSegments: 5 });
+    const up = new TranscriptUploader(send, vi.fn(), 3);
+    up.push(turn);
+    await up.flush();
+    expect(send.mock.calls.map(([, count]) => count)).toEqual([3, 4]);
+    expect(up.sent).toBe(1);
+  });
+
+  it("resolves a committed turn through a long outage before retrying the next identical turn", async () => {
+    vi.useFakeTimers();
+    const warn = vi.fn();
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("timeout after commit", "TimeoutError"))
+      .mockRejectedValueOnce(Object.assign(new Error(), { status: 429 }))
+      .mockRejectedValueOnce(Object.assign(new Error(), { status: 502 }))
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce({ appended: false, transcriptSegments: 1 })
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce({ appended: true, transcriptSegments: 2 });
+    const up = new TranscriptUploader(send, warn, 0);
+    up.push(turn);
+    up.push(turn);
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(up.sent).toBe(0);
+    expect(up.failed).toBe(0);
+    await vi.runAllTimersAsync();
+    await up.flush();
+    expect(send.mock.calls.map(([, count]) => count)).toEqual([0, 0, 0, 0, 0, 0, 1, 1]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(up.sent).toBe(2);
+  });
+
+  it("reuses the unfilled position after a permanent rejection", async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error(), { status: 400 }))
+      .mockResolvedValueOnce({ appended: true, transcriptSegments: 4 });
+    const up = new TranscriptUploader(send, vi.fn(), 3);
+    up.push(turn);
+    up.push({ ...turn, text: "Next" });
+    await up.flush();
+    expect(send.mock.calls.map(([, count]) => count)).toEqual([3, 3]);
+    expect(up.failed).toBe(1);
+    expect(up.sent).toBe(1);
+  });
+
+  it.each([400, 401, 404, 409, 422])("does not retry HTTP %i or log the response", async (status) => {
+    vi.useFakeTimers();
+    const warn = vi.fn();
+    const send = vi.fn().mockRejectedValue(Object.assign(new Error(turn.text), { status }));
+    const up = new TranscriptUploader(send, warn, 0);
+    up.push(turn);
+    await vi.runAllTimersAsync();
+    await up.flush();
+    expect(send).toHaveBeenCalledOnce();
+    expect(warn.mock.calls).toEqual([[status]]);
+  });
+
+  it("sends only once without retry support in the brief, even after a legacy success", async () => {
+    const send = vi.fn().mockResolvedValueOnce({ transcriptSegments: 1 }).mockRejectedValue(new TypeError("lost response"));
+    const up = new TranscriptUploader(send);
+    up.push(turn);
+    up.push(turn);
+    await up.flush();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(up.failed).toBe(1);
+  });
+
   it("sends in order and keeps going after a failure", async () => {
     const seen: string[] = [];
     const errors: unknown[] = [];
