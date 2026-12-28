@@ -19,6 +19,7 @@ export async function callFixture({ apiUrl = "", scenario = { id: "viva", title:
               this.state = ConnectionState.Connected;
               this.emit(RoomEvent.Connected);
               this.emit(RoomEvent.ConnectionStateChanged, this.state);
+              if (window.__simulateMicrophone) this.emit(RoomEvent.LocalTrackPublished, window.__simulateMicrophone(), this.localParticipant);
               document.body.dataset.joined = "true";
             };
           }
