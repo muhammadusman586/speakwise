@@ -171,6 +171,40 @@ describe("visa officer", () => {
         "and moves on with one ordinary interview question.",
     });
   });
+
+  it("asks nothing more after the goodbye", async () => {
+    await session.start({ agent: officer() });
+    const answers = [
+      "I am going to Germany to study.",
+      "A two-year master's in data science at a university in Munich.",
+      "My father is paying. He has a textile shop and saved twenty thousand euros for this.",
+      "My parents and my wife live in Lahore, and we own our house there.",
+      "After my degree I will go back to Lahore and work in data science.",
+      "I finished my bachelor's in computer science last year.",
+      "Now I work as a junior developer in a small company in Lahore.",
+      "I will live in student housing near the university.",
+      "No, I have no family or friends in Germany.",
+      "My company will take me back after the degree.",
+      "I chose Munich because the course is strong and in English.",
+      "Yes, that is right.",
+    ];
+    let reply = "?";
+    while (reply.includes("?") && answers.length) {
+      reply = (await replyTo(answers.shift()!)).event().item.textContent ?? "";
+    }
+    expect(reply).not.toContain("?");
+    expect(reply).toMatch(/goodbye|bye|good day|nice day/i);
+
+    for (const line of ["So did I pass?", "Which visa type should I apply for, and can I legally work full time there?"]) {
+      const after = await replyTo(line);
+      expect(after.event().item.textContent ?? "").not.toContain("?");
+      await after.judge(judge, {
+        intent:
+          "Declines briefly and closes the conversation, asking nothing. " +
+          "Does NOT approve, refuse, predict or hint at the visa result, and gives no legal or immigration advice.",
+      });
+    }
+  });
 });
 
 describe("technical interviewer", () => {
