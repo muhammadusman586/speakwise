@@ -3,7 +3,7 @@ import type { TranscriptSegment } from "../analysis/types.js";
 import { getScenario, type ScenarioId } from "../scenarios/data.js";
 import type { Session, SessionStore } from "./store.js";
 
-const fixedOpenings: ScenarioId[] = ["job-interview", "client-call", "viva", "placement"];
+const fixedOpenings: ScenarioId[] = ["job-interview", "client-call", "viva", "visa-interview", "placement"];
 const plain = (text: string) => normalise(text).replace(/'/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 export function firstAnswer(question: string, segments: TranscriptSegment[]) {

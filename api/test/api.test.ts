@@ -307,9 +307,29 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
 
   it("lists scenarios without the internal agent prompt", async () => {
     const res = await request(app).get("/api/scenarios");
-    expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(4);
+    expect(res.body.scenarios.filter((s: { kind: string }) => s.kind === "practice")).toHaveLength(5);
     expect(res.body.scenarios.find((s: { id: string }) => s.id === "placement").kind).toBe("placement");
     expect(res.body.scenarios[0].agentPrompt).toBeUndefined();
+  });
+
+  it("lists, starts and compares visa interviews", async () => {
+    const user = { "x-test-user": "visa" };
+    const { body: list } = await request(app).get("/api/scenarios").expect(200);
+    const visa = list.scenarios.find((s: { id: string }) => s.id === "visa-interview");
+    expect(visa).toMatchObject({ kind: "practice", title: "Visa interview", defaultDurationMin: 5 });
+    expect(visa.agentPrompt).toBeUndefined();
+
+    const { body } = await request(app).post("/api/sessions").set(user).send({ scenarioId: "visa-interview" }).expect(201);
+    expect(body.session).toMatchObject({ scenarioId: "visa-interview", status: "created" });
+
+    const first = await recorded("visa", "visa-interview");
+    const latest = await recorded("visa", "visa-interview");
+    const { body: compared } = await compare(latest, "visa").expect(200);
+    expect(compared.comparison).toMatchObject({
+      question: visa.openingLine,
+      first: { sessionId: first, text: answer },
+      latest: { sessionId: latest, text: answer },
+    });
   });
 
   it("hides calls without speech or a report after 24 hours", async () => {
