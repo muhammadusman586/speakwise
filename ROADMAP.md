@@ -27,7 +27,7 @@ Build one step at a time, in this order. Tick each box when it is done and verif
 - [x] **Daily 3-minute drill:** a timed call with Zara on the top focus from your last report; ends by itself and keeps the streak going
 - [ ] New scenarios:
   - [ ] IELTS speaking mock test with a band estimate
-  - [ ] Visa interview
+  - [x] Visa interview
   - [ ] Daily standup
   - [ ] Small talk
   - [ ] Custom: paste a job description and the coach interviews you for that job

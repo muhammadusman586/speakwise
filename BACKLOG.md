@@ -18,7 +18,8 @@ Ordered by priority. Daily sessions (11 AM and 9 PM Pakistan time) take the top 
 - [x] Before and after recordings: first answer next to the latest one
 
 ## Later
-- [ ] New scenarios: IELTS speaking mock with band estimate, visa interview, daily standup, small talk
+- [x] New scenario: visa interview (#87)
+- [ ] New scenarios: IELTS speaking mock with band estimate, daily standup, small talk
 - [ ] Shareable report card image for LinkedIn
 - [x] Accessibility pass: keyboard use, focus rings, contrast, screen reader labels
 - [x] Deployment readiness: Dockerfiles, env docs, production Clerk/LiveKit checklist (no deploy without the owner)

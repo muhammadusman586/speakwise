@@ -25,7 +25,7 @@ Speakwise lets you do that call with an AI first. It plays the hiring manager, t
 
 ## What you can do
 
-- **Practise real calls.** Job interview, technical interview, client call, viva and a 3-minute daily drill, each with its own AI character.
+- **Practise real calls.** Job interview, technical interview, client call, viva, visa interview and a 3-minute daily drill, each with its own AI character.
 - **Get measured feedback.** Words per minute, filler words, hedging, long pauses and clarity, scored from 0 to 100.
 - **See how to say it better.** Grammar fixes with the reason, stronger word choices, unclear words to retry, and your answer rewritten at your level.
 - **Get help mid-call.** Press "I'm stuck" for a sentence starter. The coach adapts to your level (A2–C1), and tips can come in Urdu or Roman Urdu.
