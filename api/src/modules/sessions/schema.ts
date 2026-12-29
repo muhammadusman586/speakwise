@@ -5,7 +5,7 @@ export const sessionIdParam = z.uuid();
 const seconds = z.number().nonnegative().max(24 * 3600);
 
 export const createSessionBody = z.object({
-  scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "placement", "daily-drill"]),
+  scenarioId: z.enum(["job-interview", "tech-interview", "client-call", "viva", "visa-interview", "placement", "daily-drill"]),
   targetRole: z.string().trim().min(2).max(80).default(""),
   level: z.enum(["intern", "junior", "mid", "senior"]).optional(),
 }).transform((body) => ({ ...body, level: body.targetRole ? body.level ?? "" : "" }));

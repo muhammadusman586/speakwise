@@ -1,4 +1,4 @@
-import { Briefcase, Code2, Flame, Gauge, GraduationCap, Mic, Users } from "lucide-react";
+import { Briefcase, Code2, Flame, Gauge, GraduationCap, Mic, Plane, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** light = icon colour on white, dark = icon colour on near-black. Muted, not neon. */
@@ -9,6 +9,7 @@ const tones: Record<string, Tone> = {
   "tech-interview": { icon: Code2, light: "#4d7c0f", dark: "#a3e635" },
   "client-call": { icon: Users, light: "#059669", dark: "#34d399" },
   viva: { icon: GraduationCap, light: "#e11d48", dark: "#fb7185" },
+  "visa-interview": { icon: Plane, light: "#0369a1", dark: "#7dd3fc" },
   placement: { icon: Gauge, light: "#a16207", dark: "#facc15" },
   "daily-drill": { icon: Flame, light: "#c2410c", dark: "#fdba74" },
 };
