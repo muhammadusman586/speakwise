@@ -9,6 +9,15 @@ export interface JsonLlm {
   completeJson(messages: ChatMessage[], opts?: { temperature?: number; timeoutMs?: number }): Promise<string>;
 }
 
+interface InferenceResponse {
+  error?: { code?: unknown; type?: unknown };
+  choices?: { message?: { content?: unknown } }[];
+}
+
+function isIdentifier(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value);
+}
+
 const GATEWAY_URL = "https://agent-gateway.livekit.cloud/v1";
 
 /**
@@ -16,9 +25,7 @@ const GATEWAY_URL = "https://agent-gateway.livekit.cloud/v1";
  * The gateway speaks the OpenAI chat-completions format and accepts a short-lived token with an inference grant.
  */
 export class LiveKitInferenceLlm implements JsonLlm {
-  constructor(
-    private opts: { apiKey: string; apiSecret: string; model: string; baseUrl?: string },
-  ) {}
+  constructor(private opts: { apiKey: string; apiSecret: string; model: string; baseUrl?: string }) {}
 
   private async token() {
     const at = new AccessToken(this.opts.apiKey, this.opts.apiSecret, { identity: "speakwise-api", ttl: 600 });
@@ -27,25 +34,34 @@ export class LiveKitInferenceLlm implements JsonLlm {
   }
 
   async completeJson(messages: ChatMessage[], { temperature = 0.2, timeoutMs = 60_000 } = {}) {
-    const res = await fetch(`${this.opts.baseUrl ?? GATEWAY_URL}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${await this.token()}` },
-      body: JSON.stringify({
-        model: this.opts.model,
-        messages,
-        temperature,
-        stream: false,
-        response_format: { type: "json_object" },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!res.ok) {
-      const detail = (await res.text().catch(() => "")).slice(0, 300);
-      throw new Error(`Language model request failed (${res.status}) ${detail}`);
+    const signal = AbortSignal.timeout(timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(`${this.opts.baseUrl ?? GATEWAY_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${await this.token()}` },
+        body: JSON.stringify({
+          model: this.opts.model,
+          messages,
+          temperature,
+          stream: false,
+          response_format: { type: "json_object" },
+        }),
+        signal,
+      });
+    } catch {
+      throw new Error(signal.aborted ? "Language model request timed out" : "Language model request failed");
     }
-    const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+
+    const body: InferenceResponse | null = await res.json().catch(() => null);
+    if (signal.aborted) throw new Error(`Language model request timed out (${res.status})`);
+    if (!res.ok) {
+      const code = [body?.error?.code, body?.error?.type].find(isIdentifier);
+      throw new Error(`Language model request failed (${res.status})${code ? ` ${code}` : ""}`);
+    }
+    if (!body) throw new Error(`Language model returned an invalid response (${res.status})`);
     const content = body.choices?.[0]?.message?.content;
-    if (!content) throw new Error("Language model returned an empty answer");
+    if (typeof content !== "string" || !content) throw new Error("Language model returned an empty answer");
     return content;
   }
 }
