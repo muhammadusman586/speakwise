@@ -22,18 +22,66 @@ export function partOf(sessionId: string, name: string) {
   return match ? Number(match[1] ?? 0) : null;
 }
 
-export async function savePart(files: RecordingFiles, sessionId: string, info: RecordingInfo, audio: Buffer, part: number) {
-  await files.save(sessionId, audio, part);
+function sameUpload(a: RecordingInfo, b: RecordingInfo) {
+  return (a.parts ?? 1) === (b.parts ?? 1) && a.mime === b.mime && a.offsetSec === b.offsetSec && a.durationSec === b.durationSec;
+}
+
+export function finishedRecording(info: RecordingInfo | null) {
+  return info?.bytes ? info : null;
+}
+
+const incomplete = () => new HttpError(409, "recording_incomplete", "Part of the recording is missing. Upload it again.");
+
+type UpdateRecording = (change: (current: RecordingInfo | null) => Promise<RecordingInfo | null>) => Promise<RecordingInfo | null | false>;
+
+export async function savePart(files: RecordingFiles, sessionId: string, info: RecordingInfo, audio: Buffer, part: number, update: UpdateRecording) {
   const parts = info.parts ?? 1;
-  if (parts === 1) return info;
-  if (part < parts - 1) return null;
-  const sizes = await files.sizes(sessionId);
-  let bytes = 0;
-  for (let i = 0; i < parts; i++) {
-    const size = sizes.get(i);
-    if (size === undefined) throw new HttpError(409, "recording_incomplete", "Part of the recording is missing. Upload it again.");
-    bytes += size;
+  const last = part === parts - 1;
+  const write = () => writePart(files, sessionId, info, audio, part);
+  const start = async () => {
+    if (parts > 1) await files.remove(sessionId);
+    return write();
+  };
+
+  let recording = await update(async (current) => {
+    if (!current || !sameUpload(current, info)) {
+      if (part !== 0) throw incomplete();
+      return current ? null : start();
+    }
+    if (!finishedRecording(current) && last) return write();
+    const existing = await files.read(sessionId, part);
+    if (existing?.equals(audio)) return current;
+    if (parts === 1) return null;
+    if (existing || finishedRecording(current)) throw incomplete();
+    return write();
+  });
+
+  if (recording === null) {
+    recording = await update(async (current) => {
+      if (current) throw incomplete();
+      return start();
+    });
   }
+  if (!recording) return false as const;
+  return { recording: last ? recording : null };
+}
+
+async function writePart(files: RecordingFiles, sessionId: string, info: RecordingInfo, audio: Buffer, part: number) {
+  const parts = info.parts ?? 1;
+  if (part < parts - 1) {
+    await files.save(sessionId, audio, part);
+    return { ...info, bytes: 0 };
+  }
+  let bytes = audio.length;
+  if (parts > 1) {
+    const sizes = await files.sizes(sessionId);
+    for (let i = 0; i < part; i++) {
+      const size = sizes.get(i);
+      if (size === undefined) throw incomplete();
+      bytes += size;
+    }
+  }
+  await files.save(sessionId, audio, part);
   return { ...info, bytes };
 }
 

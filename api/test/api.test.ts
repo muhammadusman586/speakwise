@@ -280,6 +280,83 @@ describe.each(stores)("API (%s store)", (_name, makeStore, makeProfiles) => {
     }
   });
 
+  async function recordingUpload() {
+    const recordings = new MemoryRecordingFiles();
+    const client = request(makeApp({ auth: fakeAuth, store, profiles: makeProfiles(), recordings }));
+    const created = await client.post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
+    const id = created.body.session.id;
+    const path = `/api/sessions/${id}`;
+    const send = (part: number, body: string, durationSec = 9, parts = 3) =>
+      client.put(`${path}/recording`).query({ durationSec, offsetSec: 0.15, part, parts }).set(AS).type("audio/webm").send(Buffer.from(body));
+    const replay = async () => (await client.get(`${path}/replay`).set(AS).expect(200)).body.recording;
+    return { recordings, id, send, replay };
+  }
+
+  it("keeps a finished recording through late retries without rewriting audio", async () => {
+    const { recordings, send, replay } = await recordingUpload();
+    await send(0, "one").expect(202);
+    await send(1, "two").expect(202);
+    const finished = (await send(2, "three").expect(201)).body.recording;
+    await send(0, "one").expect(202);
+    expect(await replay()).toEqual(finished);
+    recordings.save = async () => {
+      throw new Error("write unavailable");
+    };
+    await send(1, "two").expect(202);
+    expect((await send(2, "three").expect(201)).body.recording).toEqual(finished);
+    recordings.read = async () => {
+      throw new Error("read unavailable");
+    };
+    await send(1, "two").expect(500);
+    expect(await replay()).toEqual(finished);
+  });
+
+  it("never finishes a replacement with old parts or a late last part from another upload", async () => {
+    const { id, send, replay } = await recordingUpload();
+    await send(0, "one").expect(202);
+    await send(1, "two").expect(202);
+    await send(2, "three").expect(201);
+    await send(0, "first", 10).expect(202);
+    expect((await store.listByUser(AS["x-test-user"])).find((s) => s.id === id)?.recording).toBeNull();
+    expect(await replay()).toBeNull();
+    expect((await send(2, "last", 10).expect(409)).body.error.code).toBe("recording_incomplete");
+    await send(1, "middle", 10).expect(202);
+    await send(2, "three").expect(409);
+    expect(await replay()).toBeNull();
+    await send(2, "last", 10).expect(201);
+    expect(await replay()).toMatchObject({ bytes: 15, durationSec: 10 });
+  });
+
+  it("rejects conflicting retries without changing a recording's files or byte count", async () => {
+    const { recordings, id, send, replay } = await recordingUpload();
+    await send(0, "one").expect(202);
+    await send(1, "two").expect(202);
+    await send(1, "changed").expect(409);
+    const finished = (await send(2, "three").expect(201)).body.recording;
+    await send(0, "longer").expect(409);
+    await send(1, "new").expect(409);
+    await send(2, "longer tail").expect(409);
+    expect(await replay()).toEqual(finished);
+    expect(finished.bytes).toBe(11);
+    expect(await Promise.all([0, 1, 2].map(async (part) => (await recordings.read(id, part))?.toString()))).toEqual(["one", "two", "three"]);
+  });
+
+  it("keeps replay hidden if a replacement write fails, then accepts a fresh upload", async () => {
+    const { recordings, send, replay } = await recordingUpload();
+    await send(0, "old", 9, 1).expect(201);
+    const save = recordings.save.bind(recordings);
+    recordings.save = async () => {
+      throw new Error("write unavailable");
+    };
+    await send(0, "new", 10, 2).expect(500);
+    expect(await replay()).toBeNull();
+    recordings.save = save;
+    await send(1, "tail", 10, 2).expect(409);
+    await send(0, "new", 10, 2).expect(202);
+    await send(1, "tail", 10, 2).expect(201);
+    expect(await replay()).toMatchObject({ bytes: 7, parts: 2 });
+  });
+
   it("rejects a recording part above the size limit", async () => {
     const created = await request(app).post("/api/sessions").set(AS).send({ scenarioId: "job-interview" }).expect(201);
     await request(app).put(`/api/sessions/${created.body.session.id}/recording?durationSec=9`).set(AS)
