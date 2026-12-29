@@ -6,6 +6,57 @@ import type { Report, TranscriptSegment } from "../src/modules/analysis/types.js
 const agent = (start: number, end: number): TranscriptSegment => ({ speaker: "agent", text: "Question?", start, end });
 
 describe("replay markers", () => {
+  it("marks a gap between learner segments without disqualifying either strong answer", () => {
+    const text = "I led the checkout rebuild last year and we cut the page load time in half for our users";
+    const segments: TranscriptSegment[] = [
+      { speaker: "user", text, start: 13, end: 21 },
+      { speaker: "user", text, start: 0, end: 8 },
+    ];
+    expect(computeMetrics(segments).pauses.longPauses).toBe(1);
+    expect(buildMarkers(segments, null)).toMatchObject([
+      { kind: "strong", at: 0 },
+      { kind: "pause", at: 8, end: 13, label: "Long pause", detail: "5.0s mid-answer" },
+      { kind: "strong", at: 13 },
+    ]);
+  });
+
+  it("ignores overlaps and two-second gaps and treats a coach turn as a response delay", () => {
+    const segments: TranscriptSegment[] = [
+      { speaker: "user", text: "First", start: 0, end: 3 },
+      { speaker: "user", text: "Next", start: 2, end: 4 },
+      { speaker: "user", text: "Last", start: 6, end: 7 },
+      agent(8, 9),
+      { speaker: "user", text: "Yes", start: 14, end: 15 },
+    ];
+    expect(computeMetrics(segments).pauses).toEqual({ longPauses: 0, longestPauseSec: 2, slowStarts: 1, avgResponseDelaySec: 5 });
+    expect(buildMarkers(segments, null)).toMatchObject([{ kind: "slow-start", at: 9, end: 14 }]);
+  });
+
+  it("matches the report across seeded transcripts with mixed word timings and speakers", () => {
+    let seed = 99;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    for (let trial = 0; trial < 100; trial++) {
+      let time = 0;
+      const segments = Array.from({ length: trial + 1 }, (): TranscriptSegment => {
+        const start = time;
+        time += 4 + Math.floor(random() * 8);
+        if (random() < 0.25) return agent(start, start + 6);
+        const segment: TranscriptSegment = { speaker: "user", text: "Um yes", start, end: start + 6 };
+        if (random() < 0.5) {
+          segment.words = [
+            { word: "Um", start, end: start + 1 },
+            { word: "yes", start: start + 4, end: start + 6 },
+          ];
+        }
+        return segment;
+      }).reverse();
+      const { longPauses, slowStarts } = computeMetrics(segments).pauses;
+      const marks = buildMarkers(segments, null);
+      expect(marks.filter((m) => m.kind === "pause")).toHaveLength(longPauses);
+      expect(marks.filter((m) => m.kind === "slow-start")).toHaveLength(slowStarts);
+    }
+  });
+
   it("places a filler at the word that was said", () => {
     const seg: TranscriptSegment = {
       speaker: "user",
