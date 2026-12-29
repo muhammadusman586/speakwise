@@ -67,4 +67,32 @@ describe("replay markers", () => {
     const g = buildMarkers([agent(0, 2.5), seg], report).find((x) => x.kind === "grammar");
     expect(g).toMatchObject({ at: 3, end: 6, detail: '"I am working here since two years" → "I have been working here for two years"' });
   });
+
+  it("keeps late grammar and strong answers and matches report counts across 15 minutes", () => {
+    const segments: TranscriptSegment[] = Array.from({ length: 89 }, (_, i) => ({
+      speaker: "user",
+      text: i === 88 ? "Um, maybe they builds shops." : "Um, maybe we could start here.",
+      start: i * 10,
+      end: i * 10 + 10,
+    }));
+    segments.push({
+      speaker: "user",
+      text: "I led the checkout rebuild last year and we cut the page load time in half for our users",
+      start: 890,
+      end: 900,
+    });
+    const report = {
+      language: {
+        status: "ready",
+        corrections: [{ original: "they builds shops", corrected: "they build shops" }],
+      },
+    } as unknown as Report;
+
+    const markers = buildMarkers(segments, report);
+    const metrics = computeMetrics(segments);
+    expect.soft(markers.filter((m) => m.kind === "filler")).toHaveLength(metrics.fillers.total);
+    expect.soft(markers.filter((m) => m.kind === "hedge")).toHaveLength(metrics.hedges.total);
+    expect.soft(markers.find((m) => m.kind === "grammar")).toMatchObject({ at: 880 });
+    expect(markers.at(-1)).toMatchObject({ kind: "strong", at: 890, end: 900 });
+  });
 });
