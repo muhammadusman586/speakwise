@@ -1,26 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { API_URL, WEB_URL } from "./env.mjs";
-import { asAgent, asUser, clerkToken, createTestUser, scenarioFor, signIn } from "./helpers.mjs";
-
-async function silentRecording(page) {
-  const bytes = await page.evaluate(async () => {
-    const context = new AudioContext();
-    const destination = context.createMediaStreamDestination();
-    const silence = context.createConstantSource();
-    silence.offset.value = 0;
-    silence.connect(destination);
-    silence.start();
-    const recorder = new MediaRecorder(destination.stream, { mimeType: "audio/webm" });
-    const data = new Promise((resolve) => { recorder.ondataavailable = (event) => resolve(event.data); });
-    recorder.start();
-    silence.onended = () => recorder.stop();
-    silence.stop(context.currentTime + 7);
-    const blob = await data;
-    await context.close();
-    return Array.from(new Uint8Array(await blob.arrayBuffer()));
-  });
-  return Buffer.from(bytes);
-}
+import { asAgent, asUser, clerkToken, createTestUser, scenarioFor, signIn, silentRecording } from "./helpers.mjs";
 
 async function finish(page, audio, text) {
   const scenarioId = "job-interview";
@@ -53,7 +33,7 @@ test("compares recorded opening answers and plays only the selected answer", asy
   try {
     await signIn(page, user.email);
     await page.waitForFunction(() => window.Clerk?.session);
-    const audio = await silentRecording(page);
+    const audio = await silentRecording(page, 7);
     const first = await finish(page, audio, "Um, I build websites for small businesses in Lahore.");
     const latest = await finish(page, audio, "I help local shops take orders online and manage deliveries.");
     const card = page.getByRole("region", { name: "Then and now" });

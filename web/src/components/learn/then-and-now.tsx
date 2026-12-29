@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Pause, Play } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { api, type RecordingInfo } from "@/lib/api";
+import { api, type LanguageFeedback, type RecordingInfo } from "@/lib/api";
 import { loadRecording, seekRecording } from "./recording";
 
 type Clip = {
@@ -21,19 +21,17 @@ type Comparison = { question: string; first: Clip; latest: Clip };
 
 export type Playback = { claim: (audio: HTMLAudioElement, interrupt?: () => void) => () => void };
 
-export function ThenAndNow({ sessionId, latestUrl, claim }: Playback & { sessionId: string; latestUrl: string | null }) {
+export function ThenAndNow({ sessionId, checkStatus, latestUrl, claim }: Playback & { sessionId: string; checkStatus?: LanguageFeedback["status"]; latestUrl: string | null }) {
   const { getToken } = useAuth();
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
     getToken()
       .then((token) => api<{ comparison: Comparison | null }>(`/api/sessions/${sessionId}/comparison`, { token }))
-      .then(({ comparison }) => { if (!cancelled) setComparison(comparison); })
+      .then(({ comparison }) => setComparison((shown) => shown ?? comparison))
       .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [getToken, sessionId]);
+  }, [checkStatus, getToken, sessionId]);
 
   if (!comparison) return null;
   return (
