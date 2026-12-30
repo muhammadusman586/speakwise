@@ -70,6 +70,9 @@ for (const { zone, offset } of zones) {
 
         await page.goto(`${WEB_URL}/sign-in`);
         await expect.poll(async () => (await context.cookies(WEB_URL)).find((c) => c.name === "time-zone")?.value).toBe(zone);
+        const cookie = (await context.cookies(WEB_URL)).find((c) => c.name === "time-zone");
+        expect(cookie).toMatchObject({ path: "/", sameSite: "Lax", secure: false });
+        expect(cookie.expires).toBeLessThanOrEqual(Date.now() / 1000 + 31536000);
         await signIn(page, user.email);
         await page.waitForFunction(() => window.Clerk?.session);
 
