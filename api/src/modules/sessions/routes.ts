@@ -12,6 +12,7 @@ import type { Report, TechnicalResult } from "../analysis/types.js";
 import type { Session } from "./store.js";
 import { MIN_WORDS_FOR_ANALYSIS, learnerWordCount, type LanguageCoach } from "../coach/language.js";
 import type { BackgroundJobs } from "../../lib/jobs.js";
+import { InferenceError } from "../coach/llm.js";
 import type { HintCoach } from "../coach/hint.js";
 import type { ProfileStore } from "../profile/store.js";
 import { levelHistory } from "../profile/history.js";
@@ -191,20 +192,26 @@ export function sessionsRouter(
     res.set("Cache-Control", "no-store").json({ serverUrl: config.LIVEKIT_URL, roomName: session.roomName, token, transcript });
   });
 
+  const loadHintSession = async (id: unknown, res: Response) => {
+    const session = await load(id, res);
+    if (session.status === "completed" || session.status === "ending")
+      throw new HttpError(409, "session_completed", "This session has already ended");
+    return session;
+  };
+
   router.post("/:id/hint", user, rateLimit(limits.hint), async (req, res) => {
-    const session = await load(req.params.id, res);
-    if (session.status === "completed" || session.status === "ending") throw new HttpError(409, "session_completed", "This session has already ended");
+    const session = await loadHintSession(req.params.id, res);
     if (!hints) throw new HttpError(503, "coach_not_configured", "Hints are not available right now");
     const { question, said, fromCoach } = hintBody.parse(req.body);
-    // Coach nudges have their own budget and don't count as hints the learner used.
-    const counted = fromCoach
-      ? await store.useHint(session.id, MAX_NUDGES_PER_SESSION, "coach")
-      : await store.useHint(session.id, MAX_HINTS_PER_SESSION);
-    if (counted === undefined) throw new HttpError(429, "hint_limit", `You can use up to ${MAX_HINTS_PER_SESSION} hints in one call`);
-    const used = fromCoach ? session.hintsUsed : counted;
-    const scenario = getScenario(session.scenarioId)!;
-    const { explainIn } = await profiles.get(session.userId);
+    const kind = fromCoach ? "coach" : "learner";
+    const max = fromCoach ? MAX_NUDGES_PER_SESSION : MAX_HINTS_PER_SESSION;
+    if ((await store.useHint(session.id, max, kind)) === undefined) {
+      await loadHintSession(session.id, res);
+      throw new HttpError(429, "hint_limit", `You can use up to ${MAX_HINTS_PER_SESSION} hints in one call`);
+    }
     try {
+      const scenario = getScenario(session.scenarioId)!;
+      const { explainIn } = await profiles.get(session.userId);
       const hint = await hints.hint({
         question,
         said,
@@ -215,10 +222,21 @@ export function sessionsRouter(
         englishLevel: session.englishLevel,
         explainIn,
       });
-      res.json({ hint, hintsUsed: used, hintsLeft: MAX_HINTS_PER_SESSION - used });
+      const { hintsUsed } = await loadHintSession(session.id, res);
+      if (res.destroyed) return;
+      res.json({ hint, hintsUsed, hintsLeft: MAX_HINTS_PER_SESSION - hintsUsed });
     } catch (err) {
-      logger.warn({ err, sessionId: session.id }, "hint failed");
+      if (err instanceof HttpError) throw err;
+      logger.warn({ sessionId: session.id, err: err instanceof InferenceError ? err : undefined }, "hint failed");
       throw new HttpError(502, "hint_failed", "Could not get a hint. Try again.");
+    } finally {
+      if (!res.writableEnded) {
+        try {
+          await store.releaseHint(session.id, kind);
+        } catch {
+          logger.warn({ sessionId: session.id, kind }, "hint release failed");
+        }
+      }
     }
   });
 

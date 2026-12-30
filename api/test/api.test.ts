@@ -6,6 +6,7 @@ import { createApp } from "../src/app.js";
 import type { AuthProvider } from "../src/lib/auth.js";
 import { createDb, runMigrations } from "../src/db/client.js";
 import { InMemorySessionStore, PostgresSessionStore, type SessionStore } from "../src/modules/sessions/store.js";
+import { logger } from "../src/lib/logger.js";
 import { BackgroundJobs } from "../src/lib/jobs.js";
 import type { LanguageCoach } from "../src/modules/coach/language.js";
 import type { LanguageAnalysis } from "../src/modules/analysis/types.js";
@@ -950,6 +951,133 @@ describe.each(stores)("Level and explanation language (%s store)", (_name, makeS
 });
 
 describe.each(stores)("I'm stuck hints (%s store)", (_name, makeStore, makeProfiles) => {
+  async function hintCall(auth = fakeAuth) {
+    const store = makeStore();
+    const hint = vi.fn<HintCoach["hint"]>().mockResolvedValue(sampleHint);
+    const client = request(makeApp({ auth, store, profiles: makeProfiles(), hints: { hint } }));
+    const { body } = await client.post("/api/sessions").set(AS).send({ scenarioId: "viva" }).expect(201);
+    const id = body.session.id;
+    const path = `/api/sessions/${id}`;
+    const ask = (fromCoach = false) => client.post(`${path}/hint`).set(AS).send({ question: "Why?", fromCoach });
+    return { store, hint, client, id, path, ask };
+  }
+
+  it.each([1, 10])("counts only the success after %i failed hints", async (failures) => {
+    const { ask, hint, store, id } = await hintCall();
+    for (let i = 0; i < failures; i++) {
+      hint.mockRejectedValueOnce(new Error("offline"));
+      await ask().expect(502);
+    }
+    expect((await ask().expect(200)).body).toMatchObject({ hintsUsed: 1, hintsLeft: 9 });
+    expect(await store.get(id)).toMatchObject({ hintsUsed: 1, nudgesUsed: 0 });
+  });
+
+  it("restores failed coach nudges independently", async () => {
+    const { ask, hint, store, id } = await hintCall();
+    await ask().expect(200);
+    hint.mockRejectedValue(new Error("offline"));
+    for (let i = 0; i < 10; i++) await ask(true).expect(502);
+    hint.mockResolvedValue(sampleHint);
+    expect((await ask(true).expect(200)).body).toMatchObject({ hintsUsed: 1, hintsLeft: 9 });
+    expect(await store.get(id)).toMatchObject({ hintsUsed: 1, nudgesUsed: 1 });
+  });
+
+  it("reserves the last two hints in parallel and releases only the failure", async () => {
+    const { ask, hint, store, id } = await hintCall();
+    for (let i = 0; i < 8; i++) await ask().expect(200);
+    const failed = Promise.withResolvers<Hint>();
+    const success = Promise.withResolvers<Hint>();
+    hint.mockReturnValueOnce(failed.promise).mockReturnValueOnce(success.promise);
+    const first = ask().then((res) => res.status);
+    await vi.waitFor(() => expect(hint).toHaveBeenCalledTimes(9));
+    const second = ask().then((res) => res.body);
+    await vi.waitFor(() => expect(hint).toHaveBeenCalledTimes(10));
+    await ask().expect(429);
+    expect(hint).toHaveBeenCalledTimes(10);
+    failed.reject(new Error("offline"));
+    expect(await first).toBe(502);
+    success.resolve(sampleHint);
+    expect(await second).toMatchObject({ hintsUsed: 9, hintsLeft: 1 });
+    expect((await ask().expect(200)).body).toMatchObject({ hintsUsed: 10, hintsLeft: 0 });
+    await ask().expect(429);
+    expect((await store.get(id))?.hintsUsed).toBe(10);
+  });
+
+  it("rate limits failures across both budgets", async () => {
+    const { ask, hint } = await hintCall();
+    hint.mockRejectedValue(new Error("offline"));
+    for (let i = 0; i < 30; i++) await ask(i % 2 === 0).expect(502);
+    expect((await ask().expect(429)).body.error.code).toBe("rate_limited");
+    expect(hint).toHaveBeenCalledTimes(30);
+  });
+
+  it("discards an answer after completion and corrects the report count", async () => {
+    const { ask, hint, client, path } = await hintCall();
+    await client
+      .post(`${path}/transcript`)
+      .set(AS)
+      .send({ segments: [{ speaker: "user", text: "Hello.", start: 0, end: 1 }] })
+      .expect(202);
+    await ask().expect(200);
+    hint.mockImplementationOnce(async () => {
+      await client.post(`${path}/complete`).set(AS).expect(200);
+      return sampleHint;
+    });
+    await ask().expect(409);
+    expect((await client.get(path).set(AS)).body.session.hintsUsed).toBe(1);
+  });
+
+  it("discards an answer after deletion", async () => {
+    const { ask, hint, client, path } = await hintCall();
+    hint.mockImplementationOnce(async () => {
+      await client.delete(path).set(AS).expect(204);
+      return sampleHint;
+    });
+    await ask().expect(404);
+    await client.get(path).set(AS).expect(404);
+  });
+
+  it("releases a hint if the connection closes before the answer", async () => {
+    let disconnect: () => void;
+    const { ask, hint, store, id } = await hintCall({
+      ...fakeAuth,
+      middleware: (_req, res, next) => {
+        disconnect = () => res.destroy();
+        next();
+      },
+    });
+    hint.mockImplementationOnce(async () => {
+      disconnect();
+      return sampleHint;
+    });
+    await expect(ask()).rejects.toMatchObject({ code: "ECONNRESET" });
+    await vi.waitFor(async () => expect((await store.get(id))?.hintsUsed).toBe(0));
+  });
+
+  it("keeps both counters nonnegative on release", async () => {
+    const { store, id } = await hintCall();
+    await store.releaseHint(id, "learner");
+    await store.releaseHint(id, "coach");
+    expect(await store.get(id)).toMatchObject({ hintsUsed: 0, nudgesUsed: 0 });
+  });
+
+  it("keeps the 502 and omits learner words when release also fails", async () => {
+    const { ask, hint, store, id } = await hintCall();
+    const words = "private learner answer";
+    hint.mockRejectedValue(new Error(words));
+    vi.spyOn(store, "releaseHint").mockRejectedValue(new Error(words));
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    try {
+      expect((await ask().expect(502)).body.error.code).toBe("hint_failed");
+      expect(warn.mock.calls).toEqual([
+        [{ sessionId: id }, "hint failed"],
+        [{ sessionId: id, kind: "learner" }, "hint release failed"],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("returns a hint in the learner's language and counts it", async () => {
     const hints = fakeHints();
     const profiles = makeProfiles();

@@ -18,6 +18,8 @@ function isIdentifier(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value);
 }
 
+export class InferenceError extends Error {}
+
 const GATEWAY_URL = "https://agent-gateway.livekit.cloud/v1";
 
 /**
@@ -50,18 +52,18 @@ export class LiveKitInferenceLlm implements JsonLlm {
         signal,
       });
     } catch {
-      throw new Error(signal.aborted ? "Language model request timed out" : "Language model request failed");
+      throw new InferenceError(signal.aborted ? "Language model request timed out" : "Language model request failed");
     }
 
     const body: InferenceResponse | null = await res.json().catch(() => null);
-    if (signal.aborted) throw new Error(`Language model request timed out (${res.status})`);
+    if (signal.aborted) throw new InferenceError(`Language model request timed out (${res.status})`);
     if (!res.ok) {
       const code = [body?.error?.code, body?.error?.type].find(isIdentifier);
-      throw new Error(`Language model request failed (${res.status})${code ? ` ${code}` : ""}`);
+      throw new InferenceError(`Language model request failed (${res.status})${code ? ` ${code}` : ""}`);
     }
-    if (!body) throw new Error(`Language model returned an invalid response (${res.status})`);
+    if (!body) throw new InferenceError(`Language model returned an invalid response (${res.status})`);
     const content = body.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content) throw new Error("Language model returned an empty answer");
+    if (typeof content !== "string" || !content) throw new InferenceError("Language model returned an empty answer");
     return content;
   }
 }
