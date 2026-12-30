@@ -52,7 +52,7 @@ function Option({ selected, tabbable, onClick, children, className }: { selected
   );
 }
 
-export function SettingsForm({ profile, levels }: { profile: Profile; levels: LevelPoint[] }) {
+export function SettingsForm({ profile, levels }: { profile: Profile; levels: (LevelPoint & { date: string })[] }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [level, setLevel] = useState(profile.englishLevel);
@@ -125,7 +125,7 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
             <ol aria-label="Your level over time" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--text-3)]">
               {levels.slice(-4).map((p) => (
                 <li key={p.at}>
-                  <span className="font-medium text-foreground">{p.level}</span> {new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Karachi" })}
+                  <span className="font-medium text-foreground">{p.level}</span> {p.date}
                 </li>
               ))}
             </ol>

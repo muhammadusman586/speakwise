@@ -6,8 +6,10 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { PageHeader } from "@/components/app/page-header";
 import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
 import { needsGoalPicker } from "@/lib/goals";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { levelInfo, levelProgress } from "@/lib/levels";
 import { dashboardStats, scoreTone } from "@/lib/stats";
+import { greeting } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "./data";
@@ -18,11 +20,6 @@ import { GoalPicker } from "./goal-picker";
 import { ScenarioIcon } from "./scenario-icon";
 import { MentorCard } from "./mentor-card";
 import { DrillCard } from "./drill-card";
-
-function greeting(d = new Date()) {
-  const h = d.getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
 
 const barClass = (n: number | null) => (n === null ? "bar-brand" : n >= 80 ? "bar-good" : n >= 60 ? "bar-mid" : "bar-low");
 
@@ -55,7 +52,7 @@ function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React
 export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }, timeZone] = await Promise.all([currentUser(), loadDashboardData(), learnerTimeZone()]);
   if (error) {
     return (
       <>
@@ -73,13 +70,13 @@ export default async function OverviewPage() {
     );
   }
 
-  const s = dashboardStats(sessions);
+  const s = dashboardStats(sessions, timeZone);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
   const suggested = scenarios.find((sc) => s.focus && sc.focusSkills.includes(s.focus.key)) ?? scenarios[0];
   const hasData = s.completed > 0;
   const level = profile?.englishLevel ? levelInfo(profile.englishLevel) : null;
   const progress = levelProgress(levels, profile);
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
 
   return (
     <>
@@ -97,7 +94,7 @@ export default async function OverviewPage() {
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] text-[var(--text-3)]">{today}</p>
                 <h2 className="title mt-2 text-[30px] md:text-[34px]">
-                  {greeting()}
+                  {greeting(timeZone)}
                   {user?.firstName ? `, ${user.firstName}` : ""}
                 </h2>
                 <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[var(--text-3)]">
@@ -339,7 +336,7 @@ export default async function OverviewPage() {
           </CardHeader>
           <CardContent className="px-0">
             {recent.length ? (
-              <SessionTable sessions={recent} scenarios={allScenarios} />
+              <SessionTable timeZone={timeZone} sessions={recent} scenarios={allScenarios} />
             ) : (
               <p className="flex items-center gap-2 px-4 pb-6 text-sm text-[var(--text-3)]">
                 <ArrowRight className="size-4" /> Your calls will be listed here.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { VoiceOrb } from "@/components/app/voice-orb";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { dashboardStats, isScored } from "@/lib/stats";
 import { cn } from "@/lib/utils";
 import { LoadError } from "@/components/app/load-error";
@@ -21,7 +22,7 @@ export const metadata = { title: "History" };
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show = "all" } = await searchParams;
-  const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
+  const [{ allScenarios: scenarios, sessions, error }, timeZone] = await Promise.all([loadDashboardData(), learnerTimeZone()]);
   if (error) {
     return (
       <>
@@ -30,7 +31,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
       </>
     );
   }
-  const s = dashboardStats(sessions);
+  const s = dashboardStats(sessions, timeZone);
   const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
   const rows = sorted.filter((x) => (show === "completed" ? isScored(x) : show === "unfinished" ? !isScored(x) : true));
@@ -82,7 +83,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
             </nav>
           </div>
           {rows.length ? (
-            <SessionTable deletable sessions={rows} scenarios={scenarios} />
+            <SessionTable deletable timeZone={timeZone} sessions={rows} scenarios={scenarios} />
           ) : (
             <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
               <VoiceOrb size={56} rings={false} />

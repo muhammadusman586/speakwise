@@ -16,7 +16,7 @@ const statusLabel: Record<PracticeSession["status"], string> = {
 };
 
 
-export function SessionTable({ sessions, scenarios, deletable = false }: { deletable?: boolean; sessions: PracticeSession[]; scenarios: Scenario[] }) {
+export function SessionTable({ sessions, scenarios, timeZone, deletable = false }: { deletable?: boolean; timeZone: string; sessions: PracticeSession[]; scenarios: Scenario[] }) {
   const titleFor = (id: string) => scenarios.find((s) => s.id === id)?.title ?? id;
 
   return (
@@ -47,7 +47,7 @@ export function SessionTable({ sessions, scenarios, deletable = false }: { delet
                 </Link>
               </TableCell>
               <TableCell className="hidden sm:table-cell text-[13px] text-[var(--text-3)] tabular-nums">
-                {new Date(s.createdAt).toLocaleString("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                {new Date(s.createdAt).toLocaleString("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone })}
               </TableCell>
               <TableCell className="hidden md:table-cell text-right tabular-nums">{r ? duration(r.metrics.speakingTimeSec) : "—"}</TableCell>
               <TableCell className="hidden md:table-cell text-right tabular-nums">{r ? r.metrics.fillers.perMinute.toFixed(1) : "—"}</TableCell>

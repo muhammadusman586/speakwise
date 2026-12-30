@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, ChevronDown, Gauge } from "lucide-react";
 import { DeleteCall } from "@/components/app/delete-call";
+import { TimeZoneSync } from "@/components/app/time-zone-sync";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Logo } from "@/components/landing/logo";
 import { highlightSentence, reportFixes, retryQuestion, type ReportFix } from "@/lib/report-fixes";
 import { duration } from "@/lib/duration";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { SKILLS } from "@/lib/stats";
 import { Fix, Pronunciation } from "@/components/learn/learn-sections";
 import { LanguagePending, RetryAnalysis } from "@/components/learn/language-status";
@@ -49,10 +51,12 @@ export default async function SessionReportPage({ params }: { params: Promise<{ 
     ? await api<{ items: NotebookItem[] }>("/api/notebook", { token }).catch(() => null)
     : null;
   const fixes = language?.status === "ready" ? reportFixes(language, notebook?.items ?? []) : [];
-  const date = new Date(session.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
+  const timeZone = await learnerTimeZone();
+  const date = new Date(session.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric", timeZone });
 
   return (
     <div className="relative isolate flex min-h-screen flex-col has-[[data-deleting-call]]:[&>main]:hidden">
+      <TimeZoneSync shown={timeZone} />
       <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px]" />
       <header className="sticky top-0 z-20 border-b border-ink/[0.06] bg-background/70 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-[792px] items-center justify-between px-4">

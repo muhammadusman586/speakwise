@@ -23,9 +23,11 @@ export function focusSkill(scores: Report["scores"]) {
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const dayKey = (d: Date) => d.toLocaleDateString("en-CA");
 
-export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
+export function dashboardStats(sessions: PracticeSession[], timeZone: string, now = new Date()) {
+  const calendar = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+  const dayNumber = (d: Date) => Date.parse(calendar.format(d)) / 864e5;
+  const today = dayNumber(now);
   const scored = sessions
     .filter(isScored)
     .sort((a, b) => +new Date(a.completedAt ?? a.createdAt) - +new Date(b.completedAt ?? b.createdAt));
@@ -42,13 +44,12 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   const wpm = mean(scored.map((s) => s.report.metrics.wordsPerMinute).filter((n) => n > 0));
 
   // Streak: consecutive days with a finished call, counting back from today (or yesterday, so it isn't lost before today's practice).
-  const days = new Set(scored.map((s) => dayKey(new Date(s.completedAt ?? s.createdAt))));
+  const days = new Set(scored.map((s) => dayNumber(new Date(s.completedAt ?? s.createdAt))));
   let streak = 0;
-  const cursor = new Date(now);
-  if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
-  while (days.has(dayKey(cursor))) {
+  let day = days.has(today) ? today : today - 1;
+  while (days.has(day)) {
     streak++;
-    cursor.setDate(cursor.getDate() - 1);
+    day--;
   }
 
   const skills = SKILLS.map((k) => {
@@ -71,7 +72,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   const topFillers = [...fillerCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   const trend = scored.slice(-12).map((s, i, arr) => ({
-    label: new Date(s.completedAt ?? s.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short" }),
+    label: new Date(s.completedAt ?? s.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone }),
     session: scored.length - arr.length + i + 1,
     overall: s.report.scores.overall,
     fluency: s.report.scores.fluency,
@@ -79,7 +80,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
   }));
 
   const drills = scored.filter((x) => x.scenarioId === "daily-drill");
-  const drillToday = drills.some((x) => dayKey(new Date(x.completedAt ?? x.createdAt)) === dayKey(now));
+  const drillToday = drills.some((x) => dayNumber(new Date(x.completedAt ?? x.createdAt)) === today);
 
   return {
     total: sessions.length,

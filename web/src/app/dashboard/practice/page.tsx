@@ -1,6 +1,7 @@
 import { Clock, Sparkles, Target } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { dashboardStats } from "@/lib/stats";
 import { PLACEMENT_ID } from "@/lib/levels";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const metadata = { title: "Practice" };
 
 export default async function PracticePage() {
-  const { scenarios, allScenarios, sessions, profile, error } = await loadDashboardData();
+  const [{ scenarios, allScenarios, sessions, profile, error }, timeZone] = await Promise.all([loadDashboardData(), learnerTimeZone()]);
   if (error) {
     return (
       <>
@@ -23,7 +24,7 @@ export default async function PracticePage() {
       </>
     );
   }
-  const { focus } = dashboardStats(sessions);
+  const { focus } = dashboardStats(sessions, timeZone);
   const placement = allScenarios.find((s) => s.id === PLACEMENT_ID);
 
   return (

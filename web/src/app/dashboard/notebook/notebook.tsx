@@ -17,16 +17,15 @@ const filters = [
   { kind: "pronunciation", label: "Pronunciation" },
 ] as const;
 
-const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
-const callTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+type Item = Omit<NotebookItem, "sessions"> & { lastSeenDate: string; sessions: (NotebookItem["sessions"][number] & { time: string })[] };
 
-function Sources({ item }: { item: NotebookItem }) {
+function Sources({ item }: { item: Item }) {
   return (
     <details className="group text-[13px] text-[var(--text-3)]">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 hover:text-foreground">
         <span>
           {item.count} {item.count === 1 ? "call" : "calls"} · Last seen{" "}
-          <time dateTime={item.lastSeen} suppressHydrationWarning>{date.format(new Date(item.lastSeen))}</time>
+          <time dateTime={item.lastSeen}>{item.lastSeenDate}</time>
         </span>
         <ChevronDown className="size-3.5 group-open:rotate-180" />
       </summary>
@@ -35,7 +34,7 @@ function Sources({ item }: { item: NotebookItem }) {
           <li key={session.id}>
             <Link className="inline-block py-1.5 text-brand-text hover:underline" href={`/sessions/${session.id}`} prefetch={false}>
               {session.title} ·{" "}
-              <time dateTime={session.completedAt} suppressHydrationWarning>{callTime.format(new Date(session.completedAt))}</time>
+              <time dateTime={session.completedAt}>{session.time}</time>
             </Link>
           </li>
         ))}
@@ -44,16 +43,16 @@ function Sources({ item }: { item: NotebookItem }) {
   );
 }
 
-export function Notebook({ items }: { items: NotebookItem[] | null }) {
+export function Notebook({ items }: { items: Item[] | null }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [filter, setFilter] = useState<NotebookItem["kind"]>(items?.[0]?.kind ?? "grammar");
   const [active, setActive] = useState<string | null>(null);
-  const [undo, setUndo] = useState<NotebookItem | null>(null);
+  const [undo, setUndo] = useState<Item | null>(null);
   const [error, setError] = useState(false);
 
-  function save(item: NotebookItem, hide: boolean) {
+  function save(item: Item, hide: boolean) {
     setError(false);
     startTransition(async () => {
       try {
