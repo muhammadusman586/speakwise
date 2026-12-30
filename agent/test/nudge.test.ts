@@ -127,6 +127,30 @@ describe("SilenceWatcher", () => {
     expect(silence(60)).toEqual([]);
   });
 
+  it("waits the full time again after each sound without words", () => {
+    const { w, coachSpeaks, silence } = silentCall();
+    coachSpeaks();
+    for (let i = 0; i < 3; i++) {
+      expect(silence(12)).toEqual([]);
+      w.learnerMadeSound();
+    }
+    expect(silence(12)).toEqual([]);
+    expect(silence(1)).toHaveLength(1);
+    w.learnerMadeSound();
+    expect(silence(60)).toEqual([]);
+  });
+
+  it("stays silent once words are heard, however long the pauses are", () => {
+    const { w, coachSpeaks, silence } = silentCall();
+    coachSpeaks();
+    w.learnerMadeSound();
+    w.learnerSpoke();
+    w.learnerMadeSound();
+    expect(silence(60)).toEqual([]);
+    w.learnerMadeSound();
+    expect(silence(60)).toEqual([]);
+  });
+
   it("does not take a noise, typing or a coach turn in two parts for a new question", () => {
     const { w, coachSpeaks, silence } = silentCall();
     coachSpeaks();
