@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SessionBrief } from "../src/api.js";
 import { TOPIC_EDITOR, TOPIC_EVENT } from "../src/bridge.js";
 
-const call = vi.hoisted(() => ({ session: null as unknown, brief: null as unknown }));
+const call = vi.hoisted(() => ({
+  session: null as unknown,
+  brief: null as unknown,
+  modelMs: 0,
+  showHint: async () => JSON.stringify({ starter: null }),
+}));
 
 vi.mock("../src/config.js", () => ({ config: {} }));
 vi.mock("../src/api.js", () => ({
@@ -21,7 +26,7 @@ vi.mock("@livekit/agents", async (importOriginal) => {
       return super.chat({ ...options, chatCtx });
     }
     override lookup(input: string) {
-      return { input, content: "What happened next?" };
+      return { input, content: "What happened next?", ttft: call.modelMs };
     }
   }
   class Session extends real.voice.AgentSession {
@@ -61,7 +66,7 @@ async function startCall(overrides: Partial<SessionBrief> = {}) {
   const room = Object.assign(new EventEmitter(), {
     name: "room",
     remoteParticipants: new Map([["learner", { identity: "learner", kind: 0 }]]),
-    localParticipant: { performRpc: async () => JSON.stringify({ starter: null }), sendText: async () => undefined },
+    localParticipant: { performRpc: () => call.showHint(), sendText: async () => undefined },
     registerTextStreamHandler: (topic: string, handler: (reader: { readAll: () => Promise<string> }) => void) =>
       handlers.set(topic, handler),
   });
@@ -102,8 +107,14 @@ async function startCall(overrides: Partial<SessionBrief> = {}) {
         if (reply.mock.calls.length > replies) await settle();
       }
     },
+    speaks: () => user("speaking"),
+    stops: () => user("listening"),
+    hears(transcript: string, isFinal = false) {
+      session.emit(voice.AgentSessionEventTypes.UserInputTranscribed, voice.createUserInputTranscribedEvent({ transcript, isFinal }));
+    },
     async answer(text = "I worked in a bank.") {
       user("speaking");
+      this.hears(text, true);
       user("listening");
       session.generateReply({ userInput: text });
       await settle();
@@ -128,6 +139,8 @@ const start = async (overrides?: Partial<SessionBrief>) => (running = await star
 
 beforeEach(() => {
   initializeLogger({ pretty: false, level: "silent" });
+  call.modelMs = 0;
+  call.showHint = async () => JSON.stringify({ starter: null });
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
 });
 afterEach(async () => {
@@ -191,4 +204,100 @@ it("does not count typing as an answer and checks in once per quiet spell", asyn
   await c.wait(150);
   expect(c.nudges()).toBe(1);
   expect(c.checkIns()).toBe(1);
+});
+
+it("nudges after a cough, counting from the end of the last one", async () => {
+  const c = await start();
+  await c.wait(10);
+  c.speaks();
+  await c.wait(2);
+  c.hears("");
+  c.stops();
+  await c.wait(8);
+  c.noise();
+  await c.wait(12);
+  expect(c.nudges()).toBe(0);
+  await c.wait(2);
+  expect(c.nudges()).toBe(1);
+  c.noise();
+  await c.wait(60);
+  expect(c.nudges()).toBe(1);
+});
+
+it("never nudges in the middle of an answer with long pauses", async () => {
+  const c = await start({ englishLevel: "C1" });
+  await c.wait(5);
+  c.speaks();
+  c.hears("I worked");
+  await c.wait(30);
+  c.stops();
+  await c.wait(40);
+  c.speaks();
+  await c.wait(20);
+  c.stops();
+  await c.wait(40);
+  expect(c.nudges()).toBe(0);
+});
+
+it("never nudges while a slow transcript is on its way", async () => {
+  const c = await start({ englishLevel: "C1" });
+  await c.wait(8);
+  c.speaks();
+  await c.wait(20);
+  c.stops();
+  await c.wait(9);
+  c.hears("I worked in a bank.", true);
+  await c.wait(40);
+  expect(c.nudges()).toBe(0);
+});
+
+it("never nudges while a slow model prepares the reply", async () => {
+  const c = await start();
+  call.modelMs = 400;
+  await c.answer();
+  expect(c.spoken).toEqual(["assistant", "user"]);
+  await c.wait(60);
+  expect(c.states.at(-1)).toBe("thinking");
+  expect(c.nudges()).toBe(0);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(c.spoken).toEqual(["assistant", "user", "assistant"]);
+  await c.wait(20);
+  expect(c.nudges()).toBe(1);
+});
+
+it.each(["words", "only a sound"])("keeps quiet when %s came while the hint was loading", async (kind) => {
+  const c = await start();
+  let showHint = (_: string) => {};
+  call.showHint = () => new Promise((resolve) => (showHint = resolve));
+  await c.wait(14);
+  c.speaks();
+  if (kind === "words") c.hears("I worked", true);
+  c.stops();
+  showHint(JSON.stringify({ starter: "I am" }));
+  await settle();
+  await c.wait(40);
+  expect(c.nudges()).toBe(0);
+});
+
+const problem = { id: "p", title: "Two Sum", functionName: "twoSum", testCount: 1 };
+
+it("leaves someone who typed and stopped to the check-in alone", async () => {
+  const c = await start({ problem });
+  await c.wait(5);
+  await c.send(TOPIC_EDITOR, { code: "const a = 1;", cursorLine: 1 });
+  await c.wait(44);
+  expect(c.nudges() + c.checkIns()).toBe(0);
+  await c.wait(100);
+  expect(c.checkIns()).toBe(1);
+  expect(c.nudges()).toBe(0);
+});
+
+it("does not check in right after a long spoken explanation", async () => {
+  const c = await start({ problem });
+  c.speaks();
+  c.hears("First I sort the list");
+  await c.wait(60);
+  c.stops();
+  await c.wait(40);
+  expect(c.checkIns() + c.nudges()).toBe(0);
 });

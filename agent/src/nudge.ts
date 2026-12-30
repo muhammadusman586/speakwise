@@ -51,6 +51,14 @@ export class SilenceWatcher {
     this.answered = true;
   }
 
+  get quietSince() {
+    return this.waitingForAnswer ? this.lastActivityMs : null;
+  }
+
+  learnerMadeSound() {
+    this.lastActivityMs = this.now();
+  }
+
   /** The learner started talking: they are not stuck. */
   learnerSpoke() {
     this.lastActivityMs = this.now();
