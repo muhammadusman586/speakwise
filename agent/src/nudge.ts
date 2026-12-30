@@ -19,6 +19,7 @@ export class SilenceWatcher {
   /** True once the coach has asked something and the learner hasn't replied yet. */
   private waitingForAnswer = false;
   private nudgedThisQuestion = false;
+  private answered = false;
   private nudges = 0;
 
   constructor(
@@ -37,12 +38,17 @@ export class SilenceWatcher {
   coachFinishedSpeaking() {
     this.lastActivityMs = this.now();
     this.waitingForAnswer = true;
-    this.nudgedThisQuestion = false;
   }
 
   /** The coach started speaking, so nobody is waiting on the learner. */
   coachStartedSpeaking() {
     this.waitingForAnswer = false;
+    if (this.answered) this.nudgedThisQuestion = false;
+    this.answered = false;
+  }
+
+  learnerAnswered() {
+    this.answered = true;
   }
 
   /** The learner started talking: they are not stuck. */

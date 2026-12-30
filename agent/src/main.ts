@@ -161,11 +161,14 @@ export default defineAgent({
         idle?.activity();
       }
     });
+    session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {
+      if (ev.item instanceof llm.ChatMessage && ev.item.role === "user" && ev.item.textContent?.trim()) silence.learnerAnswered();
+    });
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
       if (ev.newState === "speaking") silence.coachStartedSpeaking();
       else if (ev.oldState === "speaking") {
         silence.coachFinishedSpeaking();
-        idle?.activity();
+        idle?.interviewerSpoke();
       }
     });
 
