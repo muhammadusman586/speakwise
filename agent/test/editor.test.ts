@@ -75,4 +75,21 @@ describe("IdleCheckIn", () => {
     t += 50_000;
     expect(w.check(true)).toBeNull();
   });
+
+  it("does not take its own check-in for activity", () => {
+    let t = 46_000;
+    const w = new IdleCheckIn(45, () => t);
+    t += 46_000;
+    expect(w.check(true)).toBe(46);
+    w.interviewerSpoke();
+    t += 100_000;
+    expect(w.check(true)).toBeNull();
+    w.activity();
+    t += 30_000;
+    w.interviewerSpoke();
+    t += 30_000;
+    expect(w.check(true)).toBeNull();
+    t += 20_000;
+    expect(w.check(true)).toBe(50);
+  });
 });

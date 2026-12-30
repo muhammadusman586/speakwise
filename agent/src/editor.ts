@@ -102,10 +102,13 @@ export class IdleCheckIn {
     this.lastActivityMs = now();
   }
 
-  /** Typing, talking or the interviewer speaking all reset the clock. */
   activity() {
     this.lastActivityMs = this.now();
     this.checkedInThisSpell = false;
+  }
+
+  interviewerSpoke() {
+    this.lastActivityMs = this.now();
   }
 
   check(canSpeakNow: boolean): number | null {
