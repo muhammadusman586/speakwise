@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Loader2 } from "lucide-react";
+import { clearTimeZone } from "@/components/app/time-zone-sync";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { clearMentorStorage } from "@/lib/mentor-storage";
@@ -25,6 +26,7 @@ export function DeleteAccount() {
       return;
     }
     clearMentorStorage();
+    clearTimeZone();
     await signOut().catch(() => {});
     window.location.replace("/");
   }
