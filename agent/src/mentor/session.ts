@@ -107,10 +107,13 @@ export async function runMentor(ctx: JobContext, problemId?: string, userId?: st
   });
 
   session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
-    if (ev.newState === "speaking") state.activity();
+    if (ev.newState === "speaking" || ev.oldState === "speaking") state.restartIdleClock();
+  });
+  session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+    if (ev.transcript.trim()) state.activity();
   });
   session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
-    if (ev.newState === "speaking" || ev.oldState === "speaking") state.activity();
+    if (ev.newState === "speaking" || ev.oldState === "speaking") state.restartIdleClock();
   });
 
   const watcher = setInterval(() => {

@@ -18,6 +18,7 @@ export const IDLE_NUDGE_SEC = 35;
 /** Most unprompted check-ins per problem. */
 export const MAX_NUDGES_PER_PROBLEM = 3;
 const MAX_CODE_CHARS = 6_000;
+const LATE_SNAPSHOT_MS = 2_000;
 
 /** What happened on one problem in this call, sent to the API when the learner moves on or leaves. */
 export interface AttemptStats {
@@ -52,6 +53,7 @@ export class MentorState {
   /** Called with the finished problem's stats when the learner moves on. */
   onAttemptDone?: (stats: AttemptStats) => void;
   private problemStartedMs: number;
+  private leftProblemId: string | null = null;
   private nudgedSinceActivity = false;
   private lastActivityMs: number;
 
@@ -78,10 +80,14 @@ export class MentorState {
     return this.code ? this.code.split("\n").length : 0;
   }
 
-  /** Talking or typing, from either side, resets the idle clock. */
+  /** The learner did something: restarts the idle clock and allows another check-in. */
   activity() {
-    this.lastActivityMs = this.now();
+    this.restartIdleClock();
     this.nudgedSinceActivity = false;
+  }
+
+  restartIdleClock() {
+    this.lastActivityMs = this.now();
   }
 
   /** A test run, from the learner's button or the mentor's tool. */
@@ -124,7 +130,10 @@ export class MentorState {
     if (id === this.problemId || !this.problems.some((p) => p.id === id)) return false;
     const done = this.takeAttempt();
     if (done) this.onAttemptDone?.(done);
+    this.leftProblemId = this.problemId;
     this.problemId = id;
+    this.code = "";
+    this.cursorLine = 1;
     this.activity();
     return true;
   }
@@ -132,6 +141,8 @@ export class MentorState {
   /** A snapshot from the browser. Returns true when the code itself changed. */
   updateEditor(snap: { problemId?: string; code?: string; cursorLine?: number }): boolean {
     this.hasEditor = true;
+    const isLate = snap.problemId === this.leftProblemId && this.now() - this.problemStartedMs < LATE_SNAPSHOT_MS;
+    if (isLate) return false;
     if (snap.problemId) this.switchProblem(snap.problemId);
     const code = (snap.code ?? "").slice(0, MAX_CODE_CHARS);
     const changed = code !== this.code;
@@ -238,7 +249,11 @@ export function testRunReply(run: TestRun): string {
 }
 
 export function problemOpenedInstructions(state: MentorState): string {
-  return `The learner just opened a new problem. In one sentence, name it and ask them to restate it in their own words.\n\n${state.contextBlock()}`;
+  return (
+    "The learner just opened a new problem. In one sentence, name it and ask them to restate it in their own words. " +
+    "Their code may not have reached you yet, so do not say the editor is empty or ask about their code.\n\n" +
+    state.contextBlock()
+  );
 }
 
 export function idleNudgeInstructions(idleSec: number, state: MentorState): string {
@@ -247,7 +262,7 @@ export function idleNudgeInstructions(idleSec: number, state: MentorState): stri
     "Check in with ONE short, specific nudge based on their current code: a guiding question or the next rung of the hint ladder. " +
     "Do not dictate code unprompted, do not lecture, and do not ask if they are still there.\n" +
     (state.nudgesThisProblem > 1
-      ? "You have already checked in and they did not answer. Do not repeat or rephrase your last question; give a more concrete hint one rung further up the ladder.\n"
+      ? "You have checked in on this problem before. Do not repeat or rephrase an earlier question; give a more concrete hint one rung further up the ladder.\n"
       : "") +
     "\n" +
     state.contextBlock()
