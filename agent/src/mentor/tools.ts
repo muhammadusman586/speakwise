@@ -78,7 +78,7 @@ export function mentorTools(state: MentorState, callBrowser: CallBrowser) {
           return "The editor is not reachable, so the problem could not be opened. Ask them to pick it from the problem list.";
         }
         state.switchProblem(problem.id);
-        return `Opened ${problem.title}. Ask them to read it and restate it in their own words.`;
+        return `Opened ${problem.title}. In this reply, ask them to read it and restate it in their own words, and do not mention their code or the editor.`;
       },
     }),
   ];
