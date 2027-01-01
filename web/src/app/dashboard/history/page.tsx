@@ -3,6 +3,7 @@ import { CircleCheck, CircleDashed, Clock, List, PhoneCall, Star, Trophy } from 
 import { LoadError } from "@/components/app/load-error";
 import { PageHeader, PageTitle, SectionTitle } from "@/components/app/page-header";
 import { Card } from "@/components/ui/card";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { dashboardStats, isScored } from "@/lib/stats";
 import { loadDashboardData } from "../data";
 import { DotChart, Meter, TickChart } from "../mini-charts";
@@ -27,7 +28,10 @@ export const metadata = { title: "History" };
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show = "all" } = await searchParams;
-  const { allScenarios: scenarios, sessions, error } = await loadDashboardData();
+  const [{ allScenarios: scenarios, sessions, error }, timeZone] = await Promise.all([
+    loadDashboardData(),
+    learnerTimeZone(),
+  ]);
 
   if (error) {
     return (
@@ -40,7 +44,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const s = dashboardStats(sessions);
+  const s = dashboardStats(sessions, timeZone);
   const sorted = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
   const counts = { all: sorted.length, completed: sorted.length - s.unfinished, unfinished: s.unfinished };
   const rows = sorted.filter((x) => (show === "completed" ? isScored(x) : show === "unfinished" ? !isScored(x) : true));
@@ -105,7 +109,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
 
         <Card className="gap-0 p-0">
           {rows.length ? (
-            <SessionTable deletable sessions={rows} scenarios={scenarios} />
+            <SessionTable deletable timeZone={timeZone} sessions={rows} scenarios={scenarios} />
           ) : (
             <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
               <PhoneCall className="size-7 text-[var(--text-3)]" strokeWidth={1.5} />

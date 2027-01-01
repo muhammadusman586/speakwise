@@ -35,14 +35,14 @@ async function call(path, init) {
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-export const asAgent = (method, path, body) =>
-  call(path, { method, headers: { "x-agent-key": AGENT_KEY, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+export const asAgent = (method, path, body, headers) =>
+  call(path, { method, headers: { "x-agent-key": AGENT_KEY, "content-type": "application/json", ...headers }, body: body ? JSON.stringify(body) : undefined });
 
-export const asUser = (page, method, path, body) =>
+export const asUser = (page, method, path, body, headers) =>
   clerkToken(page).then((token) =>
     call(path, {
       method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : undefined,
     }),
   );

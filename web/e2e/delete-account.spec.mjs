@@ -12,7 +12,8 @@ test.afterEach(async () => {
   await user?.remove().catch(() => {});
 });
 
-test("a learner deletes their account and data from settings", async ({ page }) => {
+test("a learner deletes their account and data from settings", async ({ page, context }) => {
+  const timeZoneCookies = async () => (await context.cookies(WEB_URL)).filter((c) => c.name === "time-zone");
   await signIn(page, user.email);
   await page.waitForFunction(() => window.Clerk?.session);
   expect((await asUser(page, "PATCH", "/api/me/profile", { goal: "viva" })).status).toBe(200);
@@ -32,10 +33,13 @@ test("a learner deletes their account and data from settings", async ({ page }) 
   await page.getByRole("button", { name: "Delete account" }).click();
   await dialog.getByRole("button", { name: "Delete account" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Try again");
+  expect(await timeZoneCookies()).toHaveLength(1);
   await dialog.getByRole("button", { name: "Delete account" }).click();
 
   await page.waitForURL(`${WEB_URL}/`);
   await expect(page.locator('main a[href="/sign-up"]').first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await timeZoneCookies()).toEqual([]);
   const gone = await fetch(`https://api.clerk.com/v1/users/${user.id}`, { headers: { authorization: `Bearer ${clerkSecret}` } });
   expect(gone.status).toBe(404);
   await page.goto(`${WEB_URL}/dashboard`);

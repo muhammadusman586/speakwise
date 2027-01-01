@@ -16,6 +16,7 @@ const apiEnv = {
 };
 
 const webEnv = {
+  TZ: "UTC",
   NEXT_PUBLIC_API_URL: API_URL,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: clerkPublishable,
   CLERK_SECRET_KEY: clerkSecret,
@@ -35,6 +36,7 @@ export default defineConfig({
     ...(hasClerk
       ? [
           { name: "comparison", testMatch: "comparison.spec.mjs" },
+          { name: "time-zone", testMatch: "time-zone.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "replay-check", testMatch: "replay-check.spec.mjs" },
           { name: "main-path-desktop", testMatch: "main-path.spec.mjs", use: { viewport: { width: 1280, height: 800 } } },
           { name: "recording-retry", testMatch: "recording-retry.spec.mjs" },
@@ -57,7 +59,7 @@ export default defineConfig({
   ],
   webServer: hasClerk
     ? [
-        { command: "pnpm exec tsx --import ../web/e2e/coach-gateway.mjs src/server.ts", cwd: "../api", url: `${API_URL}/api/scenarios`, env: apiEnv, reuseExistingServer: !process.env.CI, timeout: 60_000 },
+        { command: "pnpm exec tsx --import ../web/e2e/coach-gateway.mjs --import ../web/e2e/past-calls.mjs src/server.ts", cwd: "../api", url: `${API_URL}/api/scenarios`, env: apiEnv, reuseExistingServer: !process.env.CI, timeout: 60_000 },
         { command: `pnpm exec next build && pnpm exec next start -p ${WEB_PORT}`, url: WEB_URL, env: webEnv, reuseExistingServer: !process.env.CI, timeout: 300_000 },
       ]
     : undefined,

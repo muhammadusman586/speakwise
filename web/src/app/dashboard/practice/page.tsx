@@ -3,6 +3,7 @@ import { LoadError } from "@/components/app/load-error";
 import { PageHeader, PageTitle } from "@/components/app/page-header";
 import { Card } from "@/components/ui/card";
 import { PLACEMENT_ID } from "@/lib/levels";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { dashboardStats } from "@/lib/stats";
 import { loadDashboardData } from "../data";
 import { PageBody } from "../panel";
@@ -14,7 +15,10 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const metadata = { title: "Practice" };
 
 export default async function PracticePage() {
-  const { scenarios, allScenarios, sessions, profile, error } = await loadDashboardData();
+  const [{ scenarios, allScenarios, sessions, profile, error }, timeZone] = await Promise.all([
+    loadDashboardData(),
+    learnerTimeZone(),
+  ]);
 
   if (error) {
     return (
@@ -27,7 +31,7 @@ export default async function PracticePage() {
     );
   }
 
-  const { focus } = dashboardStats(sessions);
+  const { focus } = dashboardStats(sessions, timeZone);
   const placement = allScenarios.find((s) => s.id === PLACEMENT_ID);
   const primary = scenarios.find((s) => focus && s.focusSkills.includes(focus.key)) ?? scenarios[0];
 

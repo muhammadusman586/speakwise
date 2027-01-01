@@ -16,8 +16,10 @@ import { Card } from "@/components/ui/card";
 import { LoadError } from "@/components/app/load-error";
 import { PageHeader, PageTitle, SectionTitle } from "@/components/app/page-header";
 import { needsGoalPicker } from "@/lib/goals";
+import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { levelInfo, levelProgress } from "@/lib/levels";
 import { dashboardStats } from "@/lib/stats";
+import { greeting } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import { loadDashboardData } from "./data";
 import { DrillCard } from "./drill-card";
@@ -33,11 +35,6 @@ import { StatCard } from "./stat-card";
 
 const plainAction =
   "inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--text-2)] hover:text-foreground max-md:min-h-11 max-md:min-w-11";
-
-function greeting(d = new Date()) {
-  const h = d.getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
 
 function paceNote(wpm: number | null) {
   if (!wpm) return "Aim 120–160";
@@ -60,9 +57,10 @@ function Delta({ value }: { value: number }) {
 export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([
+  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }, timeZone] = await Promise.all([
     currentUser(),
     loadDashboardData(),
+    learnerTimeZone(),
   ]);
 
   if (error) {
@@ -85,13 +83,13 @@ export default async function OverviewPage() {
     );
   }
 
-  const s = dashboardStats(sessions);
+  const s = dashboardStats(sessions, timeZone);
   const recent = [...sessions].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)).slice(0, 5);
   const suggested = scenarios.find((sc) => s.focus && sc.focusSkills.includes(s.focus.key)) ?? scenarios[0];
   const hasData = s.completed > 0;
   const level = profile?.englishLevel ? levelInfo(profile.englishLevel) : null;
   const progress = levelProgress(levels, profile);
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone });
   const tips = s.practiseNext.length
     ? s.practiseNext
     : ["Answer in 3 parts: point, example, result.", "Pause instead of saying “um”."];
@@ -108,7 +106,7 @@ export default async function OverviewPage() {
       <PageBody>
         <section data-name="welcome" className="flex flex-col gap-3">
           <PageTitle
-            title={`${greeting()}${user?.firstName ? `, ${user.firstName}` : ""}`}
+            title={`${greeting(timeZone)}${user?.firstName ? `, ${user.firstName}` : ""}`}
             description={
               hasData
                 ? `${today}. You've finished ${s.completed} call${s.completed === 1 ? "" : "s"}, ${s.thisWeek} this week.${s.focus ? ` Today, work on your ${s.focus.label.toLowerCase()}.` : ""}`
@@ -398,7 +396,7 @@ export default async function OverviewPage() {
 
         <Card className="gap-0 p-0" data-name="recent">
           {recent.length ? (
-            <SessionTable sessions={recent} scenarios={allScenarios} />
+            <SessionTable timeZone={timeZone} sessions={recent} scenarios={allScenarios} />
           ) : (
             <p className="p-6 text-center text-sm text-[var(--text-3)]">Your calls will be listed here.</p>
           )}

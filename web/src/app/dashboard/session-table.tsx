@@ -17,9 +17,11 @@ const statusLabel: Record<PracticeSession["status"], string> = {
 export function SessionTable({
   sessions,
   scenarios,
+  timeZone,
   deletable = false,
 }: {
   deletable?: boolean;
+  timeZone: string;
   sessions: PracticeSession[];
   scenarios: Scenario[];
 }) {
@@ -63,6 +65,7 @@ export function SessionTable({
                   month: "short",
                   hour: "numeric",
                   minute: "2-digit",
+                  timeZone,
                 })}
               </TableCell>
               <TableCell className="hidden md:table-cell text-right tabular-nums">

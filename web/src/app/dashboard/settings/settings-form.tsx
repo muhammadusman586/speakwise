@@ -66,7 +66,7 @@ function Option({
   );
 }
 
-export function SettingsForm({ profile, levels }: { profile: Profile; levels: LevelPoint[] }) {
+export function SettingsForm({ profile, levels }: { profile: Profile; levels: (LevelPoint & { date: string })[] }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [level, setLevel] = useState(profile.englishLevel);
@@ -147,12 +147,7 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: Le
             >
               {levels.slice(-4).map((p) => (
                 <li key={p.at}>
-                  <span className="font-medium text-foreground">{p.level}</span>{" "}
-                  {new Date(p.at).toLocaleDateString("en-GB", {
-                    day: "numeric",
-                    month: "short",
-                    timeZone: "Asia/Karachi",
-                  })}
+                  <span className="font-medium text-foreground">{p.level}</span> {p.date}
                 </li>
               ))}
             </ol>
