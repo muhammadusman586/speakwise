@@ -14,6 +14,7 @@ const sections = [
       "Each practice call: audio, transcript, report and any code you write.",
       "Your English level, goal, language choice and notebook ticks.",
       "Your code mentor results. Mentor calls are not recorded.",
+      "Your time zone, in a cookie in your browser, so days and times are right.",
     ],
   },
   {
@@ -56,7 +57,7 @@ export default function PrivacyPage() {
           </ul>
         </section>
       ))}
-      <p className="mt-12 text-[13px] text-muted-foreground">Updated 22 December 2026</p>
+      <p className="mt-12 text-[13px] text-muted-foreground">Updated 30 December 2026</p>
     </main>
   );
 }
