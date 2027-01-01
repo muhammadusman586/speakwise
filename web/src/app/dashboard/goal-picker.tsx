@@ -11,8 +11,10 @@ export function GoalPicker({ saved }: { saved: Goal | null }) {
 
   return (
     <section className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-12 md:pb-28">
-      <h2 className="title mb-7 text-balance text-[32px] leading-tight md:text-[36px]">What do you want to practise?</h2>
-      <div className="grid gap-2.5">
+      <h2 className="mb-5 text-balance text-[22px] leading-tight font-semibold tracking-[-0.4px]">
+        What do you want to practise?
+      </h2>
+      <div className="column">
         {goals.map(({ id, label }) => (
           <button
             key={id}
@@ -21,17 +23,25 @@ export function GoalPicker({ saved }: { saved: Goal | null }) {
             aria-pressed={saved === id}
             onClick={() => start(id, true)}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-xl border p-3 pr-5 text-[15px] font-medium transition-colors hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-wait",
-              saved === id ? "border-primary/60 bg-primary/5" : "border-ink/10",
+              "flex cursor-pointer items-center gap-3 rounded-[10px] border bg-card p-3 pr-4 text-left text-[15px] font-medium transition-colors hover:border-[var(--line-deep)] focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-wait",
+              saved === id ? "border-primary" : "border-[var(--line)]",
             )}
           >
             <ScenarioIcon id={id} />
             {busy === id ? "Starting…" : label}
-            {saved === id ? <Check className="ml-auto size-4 text-brand-text" /> : <ChevronRight className="ml-auto size-4 text-[var(--text-3)]" />}
+            {saved === id ? (
+              <Check className="ml-auto size-4 text-brand-text" />
+            ) : (
+              <ChevronRight className="ml-auto size-4 text-[var(--text-3)]" />
+            )}
           </button>
         ))}
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-destructive">Couldn’t start. Try again.</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          Couldn’t start. Try again.
+        </p>
+      )}
     </section>
   );
 }
