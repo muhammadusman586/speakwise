@@ -1,69 +1,81 @@
 import Link from "next/link";
 import { currentUser } from "@clerk/nextjs/server";
-import { ArrowRight, ArrowUpRight, AudioLines, Clock, Gauge, Plus, Sparkles, Target, Trophy, MessageSquareWarning } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/app/page-header";
-import { ScoreRing, VoiceOrb } from "@/components/app/voice-orb";
+import {
+  ArrowRight,
+  AudioLines,
+  Clock,
+  Gauge,
+  LayoutList,
+  MessageSquareWarning,
+  PhoneCall,
+  Plus,
+  Target,
+  Trophy,
+} from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { LoadError } from "@/components/app/load-error";
+import { PageHeader, PageTitle, SectionTitle } from "@/components/app/page-header";
 import { needsGoalPicker } from "@/lib/goals";
 import { levelInfo, levelProgress } from "@/lib/levels";
-import { dashboardStats, scoreTone } from "@/lib/stats";
+import { dashboardStats } from "@/lib/stats";
 import { cn } from "@/lib/utils";
-import { LoadError } from "@/components/app/load-error";
 import { loadDashboardData } from "./data";
+import { DrillCard } from "./drill-card";
+import { GoalPicker } from "./goal-picker";
+import { MentorCard } from "./mentor-card";
+import { DotChart, Meter, PaceRange, TickChart } from "./mini-charts";
+import { PageBody, Panel } from "./panel";
+import { ScenarioIcon } from "./scenario-icon";
 import { ScoreChart } from "./score-chart";
 import { SessionTable } from "./session-table";
 import { StartButton } from "./start-button";
-import { GoalPicker } from "./goal-picker";
-import { ScenarioIcon } from "./scenario-icon";
-import { MentorCard } from "./mentor-card";
-import { DrillCard } from "./drill-card";
+import { StatCard } from "./stat-card";
+
+const plainAction =
+  "inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--text-2)] hover:text-foreground max-md:min-h-11 max-md:min-w-11";
 
 function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-const barClass = (n: number | null) => (n === null ? "bar-brand" : n >= 80 ? "bar-good" : n >= 60 ? "bar-mid" : "bar-low");
-
-function Delta({ value, lowerIsBetter = false, suffix = "" }: { value: number | null; lowerIsBetter?: boolean; suffix?: string }) {
-  if (value === null || value === 0) return <span className="text-[var(--text-3)]">No change</span>;
-  const good = lowerIsBetter ? value < 0 : value > 0;
-  return (
-    <span className={cn("rounded-full px-1.5 py-0.5 text-[13px] font-medium", good ? "bg-emerald-400/10 text-emerald-700 dark:text-emerald-400" : "bg-[#eb5757]/10 text-danger-text")}>
-      {value > 0 ? "▲" : "▼"} {Math.abs(value)}
-      {suffix} {good ? "better" : "worse"}
-    </span>
-  );
+function paceNote(wpm: number | null) {
+  if (!wpm) return "Aim 120–160";
+  if (wpm > 160) return "A bit fast. Aim 120–160";
+  if (wpm < 120) return "A bit slow. Aim 120–160";
+  return "In range";
 }
 
-function Stat({ icon: Icon, label, value, unit, foot, className }: { icon: React.ElementType; label: string; value: string; unit?: string; foot: React.ReactNode; className?: string }) {
+function Delta({ value }: { value: number }) {
+  if (value === 0) return <span className="pill">No change</span>;
+
   return (
-    <div className={cn("flex flex-col gap-2 px-5 py-5", className)}>
-      <p className="flex items-center gap-2 text-[13px] text-[var(--text-3)]">
-        <Icon className="size-3.5" /> {label}
-      </p>
-      <p className="text-[30px] leading-none font-semibold tracking-[-0.035em] tabular-nums">
-        {value}
-        {unit && <span className="ml-1 text-[13px] font-normal tracking-normal text-[var(--text-4)]">{unit}</span>}
-      </p>
-      <div className="text-[13px] text-[var(--text-3)]">{foot}</div>
-    </div>
+    <span className="pill" data-tone={value > 0 ? "ok" : "bad"}>
+      {value > 0 ? "▲" : "▼"} {Math.abs(value)} pts
+      <span className="sr-only">{value > 0 ? "better" : "worse"}</span>
+    </span>
   );
 }
 
 export const metadata = { title: "Overview" };
 
 export default async function OverviewPage() {
-  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([currentUser(), loadDashboardData()]);
+  const [user, { scenarios, allScenarios, sessions, levels, profile, mentor, error }] = await Promise.all([
+    currentUser(),
+    loadDashboardData(),
+  ]);
+
   if (error) {
     return (
       <>
         <PageHeader title="Overview" />
-        <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col p-4 md:p-8"><LoadError /></div>
+        <PageBody>
+          <LoadError />
+        </PageBody>
       </>
     );
   }
+
   if (needsGoalPicker(profile)) {
     return (
       <>
@@ -80,274 +92,318 @@ export default async function OverviewPage() {
   const level = profile?.englishLevel ? levelInfo(profile.englishLevel) : null;
   const progress = levelProgress(levels, profile);
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const tips = s.practiseNext.length
+    ? s.practiseNext
+    : ["Answer in 3 parts: point, example, result.", "Pause instead of saying “um”."];
+  const lastCalls = `Your last ${s.trend.length} call${s.trend.length === 1 ? "" : "s"}`;
 
   return (
     <>
       <PageHeader title="Overview">
-        <Link href="/dashboard/practice" className={cn(buttonVariants({ size: "sm" }), "btn-brand h-7 px-3 text-[13px]")}>
-          <Plus data-icon="inline-start" /> New practice
+        <Link href="/dashboard/practice" className={plainAction}>
+          <Plus className="icon" /> New practice
         </Link>
       </PageHeader>
 
-      <div className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col gap-5 p-4 md:p-8">
-        <section className="grid gap-5 lg:grid-cols-[1fr_320px]">
-          <Card className="panel-glow relative gap-0 p-0" data-name="welcome">
-            <div aria-hidden className="grain pointer-events-none absolute inset-0 opacity-[0.035]" />
-            <div className="relative flex items-center gap-6 p-6 md:p-8">
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] text-[var(--text-3)]">{today}</p>
-                <h2 className="title mt-2 text-[30px] md:text-[34px]">
-                  {greeting()}
-                  {user?.firstName ? `, ${user.firstName}` : ""}
-                </h2>
-                <p className="mt-2 max-w-md text-[14px] leading-relaxed text-[var(--text-3)]">
-                  {hasData
-                    ? `You've finished ${s.completed} call${s.completed === 1 ? "" : "s"}, ${s.thisWeek} this week.${s.focus ? ` Today, work on your ${s.focus.label.toLowerCase()}.` : ""}`
-                    : "Your coach is ready. Finish your first practice call to see your scores here."}
-                </p>
-                {level && (
-                  <Link
-                    href="/dashboard/settings"
-                    className="mt-5 inline-flex max-w-full items-center gap-2 rounded-full border border-ink/10 bg-ink/[0.03] py-1 pr-3 pl-1 text-[13px] text-[var(--text-2)] transition-colors hover:border-ink/20"
-                  >
-                    <span className="rounded-full bg-[#7170ff]/20 px-2 py-0.5 text-[13px] font-semibold text-brand-text">{level.id}</span>
-                    <span className={cn("font-medium text-foreground", progress && "hidden sm:inline")}>{level.name}</span>
-                    {progress ? (
-                      <span className="truncate text-emerald-700 dark:text-emerald-400">{progress}</span>
-                    ) : (
-                      <span className="hidden truncate text-[var(--text-3)] sm:inline">· {level.coach}</span>
-                    )}
-                  </Link>
-                )}
-                <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                  {suggested && <StartButton scenarioId={suggested.id} label="Start practice call" size="default" className="w-auto" />}
-                  <Link href="/dashboard/practice" className={cn(buttonVariants({ variant: "ghost" }), "btn-quiet")}>
-                    All scenarios
-                  </Link>
-                </div>
-              </div>
-              <VoiceOrb size={128} className="hidden shrink-0 sm:flex" />
-            </div>
-          </Card>
-
-          <Card className="items-center gap-0 p-6 text-center" data-name="score">
-            <p className="flex items-center gap-2 self-start text-[13px] text-[var(--text-3)]">
-              <Trophy className="size-3.5" /> Latest score
-            </p>
-            <div className="my-4">
-              <ScoreRing value={s.latest ? s.latest.report.scores.overall : null} label="out of 100" />
-            </div>
-            <div className="mb-4 h-5">
-              {!s.latest ? (
-                <span className="text-[13px] text-[var(--text-3)]">No calls yet</span>
-              ) : s.scoreChange === null ? (
-                <span className="text-[13px] text-[var(--text-3)]">{s.completed > 1 ? "First call of this type" : "Your first scored call"}</span>
-              ) : (
-                <Delta value={s.scoreChange} suffix=" pts" />
+      <PageBody>
+        <section data-name="welcome" className="flex flex-col gap-3">
+          <PageTitle
+            title={`${greeting()}${user?.firstName ? `, ${user.firstName}` : ""}`}
+            description={
+              hasData
+                ? `${today}. You've finished ${s.completed} call${s.completed === 1 ? "" : "s"}, ${s.thisWeek} this week.${s.focus ? ` Today, work on your ${s.focus.label.toLowerCase()}.` : ""}`
+                : `${today}. Your coach is ready. Finish your first practice call to see your scores here.`
+            }
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link href="/dashboard/practice" className={cn(plainAction, "order-last sm:order-none")}>
+                <LayoutList className="icon" /> All scenarios
+              </Link>
+              {suggested && (
+                <StartButton scenarioId={suggested.id} label="Start practice call" size="default" className="w-auto" />
               )}
             </div>
-            <div className="grid w-full grid-cols-2 divide-x divide-ink/[0.06] border-t border-ink/[0.06] pt-4 text-left">
-              <div className="pr-4">
-                <p className="text-[13px] text-[var(--text-4)]">Average</p>
-                <p className="text-[18px] font-semibold tabular-nums">{s.avgScore ?? "—"}</p>
-              </div>
-              <div className="pl-4">
-                <p className="text-[13px] text-[var(--text-4)]">Best</p>
-                <p className="text-[18px] font-semibold tabular-nums">{s.bestScore ?? "—"}</p>
-              </div>
-            </div>
-          </Card>
+          </PageTitle>
+          {level && (
+            <Link
+              href="/dashboard/settings"
+              className="flex w-fit max-w-full flex-wrap items-center gap-x-2 text-[13px] text-[var(--text-3)] hover:text-foreground max-md:min-h-11"
+            >
+              <span className="pill" data-tone="track">
+                {level.id}
+              </span>
+              <span className="font-medium text-foreground">{level.name}</span>
+              <span className={cn(progress && "text-[var(--ok-text)]")}>{progress ?? level.coach}</span>
+            </Link>
+          )}
         </section>
 
-        <Card className="grid grid-cols-2 gap-0 p-0 lg:grid-cols-4" data-name="kpis">
-          <Stat icon={Target} label="Calls finished" value={String(s.completed)} foot={`${s.thisWeek} this week`} />
-          <Stat
-            icon={Clock}
-            label="Speaking time"
-            value={s.speakingSec < 60 ? String(s.speakingSec) : String(s.speakingMin)}
-            unit={s.speakingSec < 60 ? "sec" : "min"}
-            foot="Time you spent talking"
-            className="border-l border-ink/[0.06]"
-          />
-          <Stat
-            icon={Gauge}
-            label="Pace"
-            value={s.wpm ? String(s.wpm) : "—"}
-            unit="wpm"
-            foot={s.wpm ? (s.wpm > 160 ? "A bit fast. Aim 120–160" : s.wpm < 120 ? "A bit slow. Aim 120–160" : "In range") : "Aim 120–160"}
-            className="border-t border-ink/[0.06] lg:border-t-0 lg:border-l"
-          />
-          <Stat
-            icon={MessageSquareWarning}
-            label="Fillers per minute"
-            value={s.fillersPerMin !== null ? String(s.fillersPerMin) : "—"}
-            foot="Lower is better. Aim under 2"
-            className="border-t border-l border-ink/[0.06] lg:border-t-0"
-          />
-        </Card>
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-6 xl:grid-cols-5" data-name="kpis">
+          <div className="col-span-2 grid lg:col-span-3 xl:col-span-1" data-name="score">
+            <StatCard
+              icon={Trophy}
+              tone="purple"
+              label="Latest score"
+              value={s.latest ? s.latest.report.scores.overall : "—"}
+              unit="/ 100"
+              foot={
+                <>
+                  Average <b className="font-medium text-foreground">{s.avgScore ?? "—"}</b> · Best{" "}
+                  <b className="font-medium text-foreground">{s.bestScore ?? "—"}</b>
+                </>
+              }
+              note={
+                !s.latest
+                  ? "No calls yet"
+                  : s.scoreChange === null
+                    ? s.completed > 1
+                      ? "First call of this type"
+                      : "Your first scored call"
+                    : undefined
+              }
+              aside={s.latest && s.scoreChange !== null ? <Delta value={s.scoreChange} /> : undefined}
+            >
+              <TickChart
+                values={s.trend.map((t) => t.overall)}
+                label={hasData ? `Scores of ${lastCalls.toLowerCase()}` : "No scores yet"}
+              />
+            </StatCard>
+          </div>
+          <div className="col-span-2 grid sm:col-span-1 lg:col-span-3 xl:col-span-1">
+            <StatCard
+              icon={PhoneCall}
+              tone="orange"
+              label="Calls finished"
+              value={s.completed}
+              foot={`${s.thisWeek} this week`}
+              note="Last 4 weeks, by day"
+            >
+              <DotChart
+                values={s.daily}
+                from={21}
+                label={`Calls finished on each of the last 28 days, ${s.thisWeek} this week`}
+              />
+            </StatCard>
+          </div>
+          <div className="col-span-2 grid sm:col-span-1 lg:col-span-2 xl:col-span-1">
+            <StatCard
+              icon={Clock}
+              tone="green"
+              label="Speaking time"
+              value={s.speakingSec < 60 ? s.speakingSec : s.speakingMin}
+              unit={s.speakingSec < 60 ? "sec" : "min"}
+              foot="Time you spent talking"
+              note={hasData ? lastCalls : "No calls yet"}
+            >
+              <TickChart
+                values={s.trend.map((t) => t.speakingSec)}
+                label={`Time spent talking in ${lastCalls.toLowerCase()}`}
+              />
+            </StatCard>
+          </div>
+          <div className="grid lg:col-span-2 xl:col-span-1">
+            <StatCard icon={Gauge} tone="purple" label="Pace" value={s.wpm ?? "—"} unit="wpm" foot={paceNote(s.wpm)}>
+              <PaceRange value={s.wpm} />
+            </StatCard>
+          </div>
+          <div className="grid lg:col-span-2 xl:col-span-1">
+            <StatCard
+              icon={MessageSquareWarning}
+              tone="orange"
+              label="Fillers per minute"
+              value={s.fillersPerMin ?? "—"}
+              foot="Lower is better. Aim under 2"
+            >
+              <TickChart
+                values={s.trend.map((t) => t.fillers)}
+                label={`Fillers per minute in ${lastCalls.toLowerCase()}`}
+              />
+            </StatCard>
+          </div>
+        </section>
 
-        <section className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2" data-name="score-trend">
-            <CardHeader>
-              <CardTitle className="text-[14px] font-semibold">Are you improving?</CardTitle>
-              <CardDescription className="text-[13px] text-[var(--text-3)]">
-                {s.trend.length >= 2
-                  ? `Overall score across your last ${s.trend.length} calls. Your latest is ${s.latest!.report.scores.overall}.`
-                  : "Your score after each call. Do two calls to see a trend."}
-              </CardDescription>
-              {hasData && (
-                <CardAction className="flex gap-3 text-[13px] text-[var(--text-3)]">
-                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-text shadow-[0_0_6px_#7170ff]" />Overall</span>
-                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#4ea7fc]" />Fluency</span>
-                </CardAction>
-              )}
-            </CardHeader>
-            <CardContent>
-              {hasData ? (
-                <ScoreChart data={s.trend} />
-              ) : (
-                <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink/10 text-center">
-                  <AudioLines className="size-8 text-[var(--text-4)]" />
-                  <p className="max-w-xs text-sm text-[var(--text-3)]">Your progress chart appears after your first call.</p>
-                  {scenarios[0] && <StartButton scenarioId={scenarios[0].id} label="Start a 5-minute call" size="default" className="w-auto" />}
+        <section className="grid gap-3 lg:grid-cols-3">
+          <Panel
+            name="score-trend"
+            className="lg:col-span-2"
+            title="Are you improving?"
+            description={
+              s.trend.length >= 2
+                ? `Overall score across your last ${s.trend.length} calls. Your latest is ${s.latest!.report.scores.overall}.`
+                : "Your score after each call. Do two calls to see a trend."
+            }
+            action={
+              hasData && (
+                <div className="flex gap-4 text-[13px] text-[var(--text-2)]">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-0.5 w-3.5 bg-[var(--tone-purple)]" /> Overall
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3.5 border-t-2 border-dashed border-[var(--text-4)]" /> Fluency
+                  </span>
                 </div>
-              )}
-            </CardContent>
-          </Card>
+              )
+            }
+          >
+            {hasData ? (
+              <ScoreChart data={s.trend} />
+            ) : (
+              <div className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl bg-[var(--column)] text-center">
+                <AudioLines className="size-7 text-[var(--text-4)]" strokeWidth={1.5} />
+                <p className="max-w-xs text-sm text-[var(--text-3)]">
+                  Your progress chart appears after your first call.
+                </p>
+                {scenarios[0] && (
+                  <StartButton
+                    scenarioId={scenarios[0].id}
+                    label="Start a 5-minute call"
+                    size="default"
+                    variant="outline"
+                    className="w-auto"
+                  />
+                )}
+              </div>
+            )}
+          </Panel>
 
-          <Card data-name="skills">
-            <CardHeader>
-              <CardTitle className="text-[14px] font-semibold">Skill breakdown</CardTitle>
-              <CardDescription className="text-[13px] text-[var(--text-3)]">
-                {s.focus ? `${s.focus.label} needs the most work.` : "Average across all your calls."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3.5">
+          <Panel
+            name="skills"
+            title="Skill breakdown"
+            description={s.focus ? `${s.focus.label} needs the most work.` : "Average across all your calls."}
+          >
+            <ul className="flex flex-1 flex-col justify-between gap-3">
               {s.skills.map((k) => (
-                <div key={k.key} className="flex flex-col gap-1.5" title={k.hint}>
-                  <div className="flex items-baseline justify-between text-[13px]">
-                    <span className={cn("text-[var(--text-2)]", s.focus?.key === k.key && "font-medium text-foreground")}>{k.label}</span>
+                <li key={k.key} className="flex flex-col gap-1.5" title={k.hint}>
+                  <div className="flex items-baseline justify-between text-[14px]">
+                    <span className={s.focus?.key === k.key ? "font-medium" : "text-[var(--text-2)]"}>{k.label}</span>
                     <span className="flex items-baseline gap-2 tabular-nums">
-                      {k.change !== null && k.change !== 0 && (
-                        <span className={cn("text-[13px]", k.change > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-danger-text")}>
-                          {k.change > 0 ? "▲" : "▼"}{Math.abs(k.change)}
+                      {!!k.change && (
+                        <span
+                          className={cn(
+                            "text-[13px]",
+                            k.change > 0 ? "text-[var(--ok-text)]" : "text-[var(--bad-text)]",
+                          )}
+                        >
+                          {k.change > 0 ? "▲" : "▼"}
+                          {Math.abs(k.change)}
                         </span>
                       )}
-                      <span className={cn("font-semibold", k.avg !== null && scoreTone(k.avg))}>{k.avg ?? "—"}</span>
+                      <span className="w-6 text-right font-medium">{k.avg ?? "—"}</span>
                     </span>
                   </div>
-                  <div className="bar-track" role="img" aria-label={`${k.label} ${k.avg ?? "no score"} out of 100`}>
-                    <div className={cn("bar-fill", barClass(k.avg))} style={{ width: `${k.avg ?? 0}%` }} />
-                  </div>
-                </div>
+                  <Meter
+                    value={k.avg}
+                    label={`${k.label} ${k.avg ?? "no score"} out of 100`}
+                    tone={s.focus?.key === k.key ? "focus" : undefined}
+                  />
+                </li>
               ))}
-            </CardContent>
-          </Card>
+            </ul>
+          </Panel>
         </section>
 
-        <section className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          <Card className="panel-glow" data-name="focus">
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2 text-[13px] font-medium text-brand-text">
-                <Sparkles className="size-3.5" /> Focus next
-              </CardDescription>
-              <CardTitle className="text-[16px] font-semibold">{s.focus ? `Work on your ${s.focus.label.toLowerCase()}` : "Do your first call"}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-4">
-              <ol className="flex flex-col gap-3 text-[13px] leading-relaxed text-[var(--text-2)]">
-                {(s.practiseNext.length ? s.practiseNext : ["Answer in 3 parts: point, example, result.", "Pause instead of saying “um”."])
-                  .slice(0, 3)
-                  .map((tip, i) => (
-                    <li key={tip} className="flex gap-3">
-                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ink/[0.06] text-[13px] font-semibold text-[var(--text-2)] ring-1 ring-ink/10">
-                        {i + 1}
-                      </span>
-                      <span>{tip}</span>
-                    </li>
-                  ))}
-              </ol>
-              {suggested && <StartButton className="mt-auto" scenarioId={suggested.id} label={`Practise: ${suggested.title}`} size="default" />}
-            </CardContent>
-          </Card>
+        <SectionTitle title="What to practise next" description="Short steps, picked from your latest report." />
 
-          <Card data-name="fillers">
-            <CardHeader>
-              <CardTitle className="text-[14px] font-semibold">Words to watch</CardTitle>
-              <CardDescription className="text-[13px] text-[var(--text-3)]">Your most-used filler words, all calls.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col">
-              {s.topFillers.length ? (
-                <ul className="flex flex-col gap-3">
-                  {s.topFillers.map(([word, n]) => (
-                    <li key={word} className="flex items-center gap-3 text-[13px]">
-                      <span className="w-20 truncate font-medium">“{word}”</span>
-                      <span className="bar-track flex-1">
-                        <span className="bar-fill bar-mid block" style={{ width: `${(n / s.topFillers[0][1]) * 100}%` }} />
-                      </span>
-                      <span className="w-6 text-right tabular-nums text-[var(--text-3)]">{n}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-ink/10 py-8 text-center">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/25">
-                    <Gauge className="size-4 text-emerald-700 dark:text-emerald-400" />
-                  </span>
-                  <p className="text-[13px] text-[var(--text-3)]">{hasData ? "No filler words so far. Nice." : "Shows up after your first call."}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="md:col-span-2 lg:col-span-1" data-name="quick-start">
-            <CardHeader>
-              <CardTitle className="text-[14px] font-semibold">Quick start</CardTitle>
-              <CardDescription className="text-[13px] text-[var(--text-3)]">Jump into a scenario.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-1.5">
-              {scenarios.map((sc) => (
-                <div key={sc.id} className="group flex items-center gap-3 rounded-lg p-2 -mx-2 transition-colors hover:bg-ink/[0.03]">
-                  <ScenarioIcon id={sc.id} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium">{sc.title}</p>
-                    <p className="truncate text-[13px] text-[var(--text-3)]">AI plays {sc.aiRole} · ~{sc.defaultDurationMin} min</p>
-                  </div>
-                  <StartButton scenarioId={sc.id} label="Start" size="sm" variant="outline" className="w-auto" />
-                </div>
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <Panel
+            name="focus"
+            title={
+              <span className="flex items-center gap-2">
+                <Target className="icon text-[var(--tone-purple)]" />
+                {s.focus ? `Work on your ${s.focus.label.toLowerCase()}` : "Do your first call"}
+              </span>
+            }
+            description="Focus next"
+          >
+            <ol className="column flex-1">
+              {tips.slice(0, 3).map((tip, i) => (
+                <li key={tip} className="item flex flex-1 items-center gap-3 px-3 py-2.5 text-[14px] leading-snug">
+                  <span className="text-[13px] font-medium text-[var(--text-3)] tabular-nums">{i + 1}</span>
+                  {tip}
+                </li>
               ))}
-            </CardContent>
-          </Card>
-        </section>
-
-        <section className="grid gap-5 md:grid-cols-2">
+            </ol>
+            {suggested && (
+              <StartButton
+                scenarioId={suggested.id}
+                label={`Practise: ${suggested.title}`}
+                size="default"
+                variant="outline"
+              />
+            )}
+          </Panel>
           <DrillCard focus={s.practiseNext[0] ?? null} doneToday={s.drillToday} streak={s.streak} />
           <MentorCard progress={mentor} />
         </section>
 
-        <Card className="pb-0" data-name="recent">
-          <CardHeader>
-            <CardTitle className="text-[14px] font-semibold">Recent sessions</CardTitle>
-            <CardDescription className="text-[13px] text-[var(--text-3)]">
-              {sessions.length ? "Open a call to see its full report." : "Nothing here yet."}
-              {s.unfinished > 0 && <span className="ml-2 inline-block rounded-full border border-ink/10 px-2 py-0.5 text-[13px] whitespace-nowrap">{s.unfinished} unfinished</span>}
-            </CardDescription>
-            <CardAction>
-              <Link href="/dashboard/history" className="flex items-center gap-1 text-[13px] max-md:-mt-3 max-md:min-h-11 text-[var(--text-3)] hover:text-foreground">
-                View all <ArrowUpRight className="size-3.5" />
-              </Link>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {recent.length ? (
-              <SessionTable sessions={recent} scenarios={allScenarios} />
+        <section className="grid gap-3 lg:grid-cols-3">
+          <Panel name="quick-start" className="lg:col-span-2" title="Quick start" description="Jump into a scenario.">
+            <ul className="column">
+              {scenarios.map((sc) => (
+                <li key={sc.id} className="item flex items-center gap-3 px-3 py-2">
+                  <ScenarioIcon id={sc.id} className="size-8" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-medium">{sc.title}</p>
+                    <p className="text-[13px] text-[var(--text-3)]">
+                      AI plays {sc.aiRole} · ~{sc.defaultDurationMin} min
+                    </p>
+                  </div>
+                  <StartButton scenarioId={sc.id} label="Start" size="sm" variant="outline" className="w-auto" />
+                </li>
+              ))}
+            </ul>
+          </Panel>
+
+          <Panel name="fillers" title="Words to watch" description="Your most-used filler words, all calls.">
+            {s.topFillers.length ? (
+              <ul className="flex flex-1 flex-col justify-between gap-4">
+                {s.topFillers.map(([word, n], i) => (
+                  <li key={word} className="flex flex-col gap-1.5 text-[14px]">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate">“{word}”</span>
+                      <span className="font-medium tabular-nums">{n}</span>
+                    </div>
+                    <Meter
+                      value={(n / s.topFillers[0][1]) * 100}
+                      label={`${word}, said ${n} times`}
+                      tone={i === 0 ? "focus" : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <p className="flex items-center gap-2 px-4 pb-6 text-sm text-[var(--text-3)]">
-                <ArrowRight className="size-4" /> Your calls will be listed here.
-              </p>
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl bg-[var(--column)] py-10 text-center">
+                <Gauge className="size-6 text-[var(--text-4)]" strokeWidth={1.5} />
+                <p className="text-[13px] text-[var(--text-3)]">
+                  {hasData ? "No filler words so far. Nice." : "Shows up after your first call."}
+                </p>
+              </div>
             )}
-          </CardContent>
+          </Panel>
+        </section>
+
+        <SectionTitle
+          title="Recent sessions"
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              {sessions.length ? "Open a call to see its full report." : "Nothing here yet."}
+              {s.unfinished > 0 && <span className="pill">{s.unfinished} unfinished</span>}
+            </span>
+          }
+        >
+          <Link href="/dashboard/history" className={plainAction}>
+            View all <ArrowRight className="icon" />
+          </Link>
+        </SectionTitle>
+
+        <Card className="gap-0 p-0" data-name="recent">
+          {recent.length ? (
+            <SessionTable sessions={recent} scenarios={allScenarios} />
+          ) : (
+            <p className="p-6 text-center text-sm text-[var(--text-3)]">Your calls will be listed here.</p>
+          )}
         </Card>
-      </div>
+      </PageBody>
     </>
   );
 }

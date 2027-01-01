@@ -5,14 +5,17 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { dashboardStats } from "@/lib/stats";
 import { loadDashboardData } from "./data";
 import Loading from "./loading";
+import "./dashboard.css";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   const { sessions } = await loadDashboardData();
   const stats = dashboardStats(sessions);
   return (
-    <SidebarProvider>
+    <SidebarProvider className="dash" style={{ "--sidebar-width": "268px" } as React.CSSProperties}>
       <AppSidebar streak={stats.streak} sessionCount={sessions.length} />
-      <SidebarInset id="main" tabIndex={-1}>{children}</SidebarInset>
+      <SidebarInset id="main" tabIndex={-1}>
+        {children}
+      </SidebarInset>
     </SidebarProvider>
   );
 }

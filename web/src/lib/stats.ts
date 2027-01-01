@@ -32,7 +32,12 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
 
   const overall = scored.map((s) => s.report.scores.overall);
   const latest = scored.at(-1) ?? null;
-  const previous = latest ? scored.slice(0, -1).filter((s) => s.scenarioId === latest.scenarioId).at(-1) ?? null : null;
+  const previous = latest
+    ? (scored
+        .slice(0, -1)
+        .filter((s) => s.scenarioId === latest.scenarioId)
+        .at(-1) ?? null)
+    : null;
 
   const weekAgo = now.getTime() - 7 * 864e5;
   const thisWeek = scored.filter((s) => +new Date(s.completedAt ?? s.createdAt) >= weekAgo).length;
@@ -76,7 +81,20 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
     overall: s.report.scores.overall,
     fluency: s.report.scores.fluency,
     confidence: s.report.scores.confidence,
+    speakingSec: s.report.metrics.speakingTimeSec,
+    fillers: s.report.metrics.fillers.perMinute,
   }));
+
+  const perDay = new Map<string, number>();
+  for (const s of scored) {
+    const key = dayKey(new Date(s.completedAt ?? s.createdAt));
+    perDay.set(key, (perDay.get(key) ?? 0) + 1);
+  }
+  const daily = Array.from({ length: 28 }, (_, i) => {
+    const day = new Date(now);
+    day.setDate(day.getDate() - (27 - i));
+    return perDay.get(dayKey(day)) ?? 0;
+  });
 
   const drills = scored.filter((x) => x.scenarioId === "daily-drill");
   const drillToday = drills.some((x) => dayKey(new Date(x.completedAt ?? x.createdAt)) === dayKey(now));
@@ -99,6 +117,7 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
     focus,
     topFillers,
     trend,
+    daily,
     practiseNext: latest?.report.practiseNext ?? [],
     drillToday,
     drillsDone: drills.length,
@@ -108,5 +127,17 @@ export function dashboardStats(sessions: PracticeSession[], now = new Date()) {
 export type DashboardStats = ReturnType<typeof dashboardStats>;
 
 export const scoreBarTone = (n: number | null) =>
-  n === null ? "" : n >= 80 ? "[&_[data-slot=progress-indicator]]:bg-emerald-500" : n >= 60 ? "[&_[data-slot=progress-indicator]]:bg-amber-500" : "[&_[data-slot=progress-indicator]]:bg-[#eb5757]";
-export const scoreTone = (n: number) => (n >= 80 ? "text-emerald-700 dark:text-emerald-400" : n >= 60 ? "text-amber-700 dark:text-amber-300" : "text-danger-text");
+  n === null
+    ? ""
+    : n >= 80
+      ? "[&_[data-slot=progress-indicator]]:bg-emerald-500"
+      : n >= 60
+        ? "[&_[data-slot=progress-indicator]]:bg-amber-500"
+        : "[&_[data-slot=progress-indicator]]:bg-[#eb5757]";
+export const scoreTone = (n: number) =>
+  n >= 80
+    ? "text-emerald-700 dark:text-emerald-400"
+    : n >= 60
+      ? "text-amber-700 dark:text-amber-300"
+      : "text-danger-text";
+export const scorePill = (n: number) => (n >= 80 ? "ok" : n >= 60 ? "wait" : "bad");

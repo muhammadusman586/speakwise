@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
-import { PageHeader } from "@/components/app/page-header";
+import { PageHeader, PageTitle } from "@/components/app/page-header";
 import { api, type NotebookItem } from "@/lib/api";
+import { PageBody } from "../panel";
 import { Notebook } from "./notebook";
 
 export const metadata = { title: "Notebook" };
@@ -13,10 +14,10 @@ export default async function NotebookPage() {
   return (
     <>
       <PageHeader title="Notebook" />
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-8">
-        <h2 className="title text-[30px]">Mistake notebook</h2>
+      <PageBody>
+        <PageTitle title="Mistake notebook" />
         <Notebook items={data?.items ?? null} />
-      </div>
+      </PageBody>
     </>
   );
 }
