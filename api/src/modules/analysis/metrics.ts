@@ -47,6 +47,17 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 
+function gap(kind: "response" | "segment" | "word", start: number, end: number) {
+  const seconds = Math.max(0, end - start);
+  return { kind, start, end, seconds, long: seconds > LONG_PAUSE_SEC };
+}
+
+export function* learnerGaps(previous: TranscriptSegment | undefined, current: TranscriptSegment) {
+  if (previous) yield gap(previous.speaker === "agent" ? "response" : "segment", previous.end, current.start);
+  const words = current.words ?? [];
+  for (let i = 1; i < words.length; i++) yield gap("word", words[i - 1]!.end, words[i]!.start);
+}
+
 export function computeMetrics(segments: TranscriptSegment[]): SpeechMetrics {
   const sorted = [...segments].sort((a, b) => a.start - b.start);
   const user = sorted.filter((s) => s.speaker === "user");
@@ -65,25 +76,20 @@ export function computeMetrics(segments: TranscriptSegment[]): SpeechMetrics {
 
   let longPauses = 0;
   let longestPauseSec = 0;
-  const notePause = (gap: number) => {
-    if (gap > LONG_PAUSE_SEC) longPauses++;
-    longestPauseSec = Math.max(longestPauseSec, gap);
-  };
-  for (const s of user) {
-    const words = s.words ?? [];
-    for (let i = 1; i < words.length; i++) notePause(words[i]!.start - words[i - 1]!.end);
-  }
-
+  let slowStarts = 0;
   const delays: number[] = [];
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1]!;
-    const cur = sorted[i]!;
-    if (cur.speaker !== "user") continue;
-    const gap = Math.max(0, cur.start - prev.end);
-    if (prev.speaker === "agent") delays.push(gap);
-    else notePause(gap);
+  for (const [i, segment] of sorted.entries()) {
+    if (segment.speaker !== "user") continue;
+    for (const gap of learnerGaps(sorted[i - 1], segment)) {
+      if (gap.kind === "response") {
+        delays.push(gap.seconds);
+        if (gap.long) slowStarts++;
+      } else {
+        longestPauseSec = Math.max(longestPauseSec, gap.seconds);
+        if (gap.long) longPauses++;
+      }
+    }
   }
-  const slowStarts = delays.filter((d) => d > LONG_PAUSE_SEC).length;
 
   const allWords = user.flatMap((s) => s.words ?? []).filter((w) => typeof w.confidence === "number");
   const avgConfidence = allWords.length ? allWords.reduce((n, w) => n + w.confidence!, 0) / allWords.length : null;

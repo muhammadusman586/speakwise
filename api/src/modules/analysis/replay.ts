@@ -1,4 +1,4 @@
-import { FILLER_PHRASES, fillerLikes, HEDGE_PHRASES, LONG_PAUSE_SEC, normalise } from "./metrics.js";
+import { FILLER_PHRASES, fillerLikes, HEDGE_PHRASES, learnerGaps, normalise } from "./metrics.js";
 import type { Report, TranscriptSegment, Word } from "./types.js";
 
 export type MarkerKind = "filler" | "hedge" | "pause" | "slow-start" | "fast" | "grammar" | "strong";
@@ -63,19 +63,16 @@ export function buildMarkers(segments: TranscriptSegment[], report: Report | nul
   for (const [i, s] of sorted.entries()) {
     if (s.speaker !== "user") continue;
 
-    const prev = sorted[i - 1];
-    if (prev?.speaker === "agent" && s.start - prev.end > LONG_PAUSE_SEC) {
-      const gap = s.start - prev.end;
-      out.push({ kind: "slow-start", at: round(prev.end), end: round(s.start), label: "Slow start", detail: `${gap.toFixed(1)}s before you began answering` });
-    }
-
-    let longPause = false;
-    const timed = s.words ?? [];
-    for (let j = 1; j < timed.length; j++) {
-      const gap = timed[j]!.start - timed[j - 1]!.end;
-      if (gap > LONG_PAUSE_SEC) {
-        longPause = true;
-        out.push({ kind: "pause", at: round(timed[j - 1]!.end), end: round(timed[j]!.start), label: "Long pause", detail: `${gap.toFixed(1)}s mid-answer` });
+    let longPauseWithinSegment = false;
+    for (const gap of learnerGaps(sorted[i - 1], s)) {
+      if (!gap.long) continue;
+      const at = round(gap.start);
+      const end = round(gap.end);
+      if (gap.kind === "response") {
+        out.push({ kind: "slow-start", at, end, label: "Slow start", detail: `${gap.seconds.toFixed(1)}s before you began answering` });
+      } else {
+        if (gap.kind === "word") longPauseWithinSegment = true;
+        out.push({ kind: "pause", at, end, label: "Long pause", detail: `${gap.seconds.toFixed(1)}s mid-answer` });
       }
     }
 
@@ -102,7 +99,7 @@ export function buildMarkers(segments: TranscriptSegment[], report: Report | nul
     if (n >= MIN_WORDS_FOR_PACE && wpm > FAST_WPM) {
       out.push({ kind: "fast", at: round(s.start), end: round(s.end), label: "Too fast", detail: `${Math.round(wpm)} words per minute. Aim for 120–160.` });
     }
-    if (n >= MIN_WORDS_FOR_STRONG && !fillers.length && !likes.length && !hedges.length && !longPause && wpm >= 100 && wpm <= 170) strong.push({ seg: s, n });
+    if (n >= MIN_WORDS_FOR_STRONG && !fillers.length && !likes.length && !hedges.length && !longPauseWithinSegment && wpm >= 100 && wpm <= 170) strong.push({ seg: s, n });
   }
 
   for (const { seg } of strong.sort((a, b) => b.n - a.n).slice(0, MAX_STRONG)) {
