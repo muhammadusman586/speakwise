@@ -164,3 +164,27 @@ it("opens a new problem without the old code, even if an old snapshot comes late
   expect(checkIn).toContain("Title two");
   expect(checkIn).not.toContain("const old");
 });
+
+it("ignores a test run for a problem that is no longer open", async () => {
+  await c.wait(60);
+  expect(c.checkIns()).toBe(1);
+  await c.send(TOPIC_EDITOR, { problemId: "two", code: "", cursorLine: 1 });
+  await c.wait(60);
+  expect(c.checkIns()).toBe(2);
+  const before = c.instructions().length;
+  await c.send(TOPIC_EVENT, { type: "tests_run", run: { passed: 3, total: 3, results: [], problemId: "one" } });
+  expect(c.instructions()).toHaveLength(before);
+  await c.wait(150);
+  expect(c.checkIns()).toBe(2);
+  c.hears("I am thinking");
+  await c.wait(60);
+  expect(c.instructions().at(-1)).toContain("Tests not run yet.");
+});
+
+it.each([
+  ["the open problem", { problemId: "one" }],
+  ["a page that sends no problem id", {}],
+])("reacts to a test run from %s", async (_, id) => {
+  await c.send(TOPIC_EVENT, { type: "tests_run", run: { passed: 3, total: 3, results: [], ...id } });
+  expect(c.instructions().at(-1)).toContain("All 3 tests passed.");
+});
