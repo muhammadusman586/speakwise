@@ -46,3 +46,10 @@ test("a completed call without a report is unfinished, not scored", () => {
   assert.equal(s.completed, 1);
   assert.equal(s.unfinished, 1);
 });
+
+test("the calls per day chart uses the learner's own days", () => {
+  const sessions = [call("a", "viva", "2026-01-01T20:00:00Z", scores(80))];
+  const early = new Date("2026-01-02T01:00:00Z");
+  assert.deepEqual(dashboardStats(sessions, "Asia/Karachi", early).daily.slice(-2), [0, 1]);
+  assert.deepEqual(dashboardStats(sessions, "UTC", early).daily.slice(-2), [1, 0]);
+});

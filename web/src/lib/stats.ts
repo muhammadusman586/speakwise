@@ -90,16 +90,12 @@ export function dashboardStats(sessions: PracticeSession[], timeZone: string, no
     fillers: s.report.metrics.fillers.perMinute,
   }));
 
-  const perDay = new Map<string, number>();
+  const perDay = new Map<number, number>();
   for (const s of scored) {
-    const key = dayKey(new Date(s.completedAt ?? s.createdAt));
+    const key = dayNumber(new Date(s.completedAt ?? s.createdAt));
     perDay.set(key, (perDay.get(key) ?? 0) + 1);
   }
-  const daily = Array.from({ length: 28 }, (_, i) => {
-    const day = new Date(now);
-    day.setDate(day.getDate() - (27 - i));
-    return perDay.get(dayKey(day)) ?? 0;
-  });
+  const daily = Array.from({ length: 28 }, (_, i) => perDay.get(today - 27 + i) ?? 0);
 
   const drills = scored.filter((x) => x.scenarioId === "daily-drill");
   const drillToday = drills.some((x) => dayNumber(new Date(x.completedAt ?? x.createdAt)) === today);
