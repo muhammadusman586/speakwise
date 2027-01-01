@@ -101,7 +101,7 @@ for (const { zone, offset } of zones) {
             today: new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
             hour: new Date().getHours(),
           }));
-          await expect(welcome.getByText(today, { exact: true })).toBeVisible();
+          await expect(welcome).toContainText(`${today}. You've finished`);
           await expect(welcome.getByRole("heading")).toHaveText(new RegExp(`^${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}`));
           await expect(page.locator("[data-name=drill]")).toContainText("2-day streak");
           await expect(page.locator("[data-name=drill]")).toContainText("Today's drill");
