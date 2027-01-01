@@ -4,6 +4,8 @@
  */
 import { describeRun, type TestRun } from "../editor.js";
 
+export type MentorRun = TestRun & { problemId?: string };
+
 export interface MentorProblem {
   id: string;
   title: string;
@@ -91,7 +93,8 @@ export class MentorState {
   }
 
   /** A test run, from the learner's button or the mentor's tool. */
-  recordRun(run: TestRun) {
+  recordRun(run: MentorRun): boolean {
+    if (run.problemId && run.problemId !== this.problemId) return false;
     this.lastRun = run;
     this.testRuns += 1;
     if (!run.fatalError) {
@@ -99,6 +102,7 @@ export class MentorState {
       this.totalTests = run.total;
       if (run.total > 0 && run.passed === run.total) this.solvedThisProblem = true;
     }
+    return true;
   }
 
   /**

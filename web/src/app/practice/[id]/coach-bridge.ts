@@ -14,7 +14,7 @@ export const RPC_SHOW_HINT = "speakwise.showHint";
 export type CoachEvent =
   | { type: "end" | "clock" | "repeat_slowly" }
   | { type: "hint_shown"; starter: string }
-  | { type: "tests_run"; run: TestRun }
+  | { type: "tests_run"; run: TestRun & { problemId?: string } }
   | { type: "problem_opened"; problemId: string };
 
 export function sendCoachEvent(room: Room, event: CoachEvent) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RPC_OPEN_PROBLEM } from "../src/bridge.js";
+import { RPC_OPEN_PROBLEM, RPC_RUN_TESTS } from "../src/bridge.js";
 import {
   MentorState,
   greetingInstructions,
@@ -182,6 +182,40 @@ describe("mentor state", () => {
     s.lastRun = passing;
     c.advance(100);
     expect(s.idleNudgeDue(true)).toBeNull();
+  });
+});
+
+describe("run_tests tool", () => {
+  const runWith = async (run: object, during?: (s: MentorState) => void) => {
+    const s = new MentorState(problems, "one");
+    const methods: string[] = [];
+    const tool = mentorTools(s, async (method) => {
+      methods.push(method);
+      during?.(s);
+      return JSON.stringify(run);
+    }).find((t) => t.name === "run_tests")!;
+    const answer = await tool.execute({} as never, {} as never);
+    expect(methods).toEqual([RPC_RUN_TESTS]);
+    return { s, answer };
+  };
+
+  it("drops the result when the learner opened another problem during the run", async () => {
+    const { s, answer } = await runWith({ ...passing, problemId: "one" }, (state) => state.switchProblem("two"));
+    expect(answer).toContain("another problem");
+    expect(answer).not.toContain("passed");
+    expect(s.lastRun).toBeNull();
+    expect(s.testRuns).toBe(0);
+    expect(s.solvedThisProblem).toBe(false);
+  });
+
+  it.each([
+    ["with the open problem's id", { problemId: "one" }],
+    ["without an id", {}],
+  ])("counts a run %s", async (_, id) => {
+    const { s, answer } = await runWith({ ...passing, ...id });
+    expect(answer).toContain("All 3 tests passed.");
+    expect(s.testRuns).toBe(1);
+    expect(s.solvedThisProblem).toBe(true);
   });
 });
 
