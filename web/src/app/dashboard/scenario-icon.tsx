@@ -23,12 +23,12 @@ export function ScenarioIcon({ id, className }: { id: string; className?: string
   return (
     <span
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-ink/[0.08] bg-ink/[0.04] text-[var(--ic)] shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] dark:text-[var(--ic-d)]",
+        "flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--field,var(--muted))] text-[var(--ic)] dark:text-[var(--ic-d)]",
         className,
       )}
       style={{ "--ic": light, "--ic-d": dark } as React.CSSProperties}
     >
-      <Icon className="size-[17px]" strokeWidth={1.75} />
+      <Icon className="size-[18px]" strokeWidth={1.5} />
     </span>
   );
 }

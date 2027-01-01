@@ -7,15 +7,18 @@ import { learnerTimeZone } from "@/lib/learner-time-zone";
 import { dashboardStats } from "@/lib/stats";
 import { loadDashboardData } from "./data";
 import Loading from "./loading";
+import "./dashboard.css";
 
 async function Shell({ children }: { children: React.ReactNode }) {
   const [{ sessions }, timeZone] = await Promise.all([loadDashboardData(), learnerTimeZone()]);
   const stats = dashboardStats(sessions, timeZone);
   return (
-    <SidebarProvider>
+    <SidebarProvider className="dash" style={{ "--sidebar-width": "268px" } as React.CSSProperties}>
       <TimeZoneSync shown={timeZone} />
       <AppSidebar streak={stats.streak} sessionCount={sessions.length} />
-      <SidebarInset id="main" tabIndex={-1}>{children}</SidebarInset>
+      <SidebarInset id="main" tabIndex={-1}>
+        {children}
+      </SidebarInset>
     </SidebarProvider>
   );
 }

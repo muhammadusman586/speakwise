@@ -156,16 +156,22 @@ export default defineAgent({
     const silence = new SilenceWatcher(nudgeAfterSec(brief.englishLevel) + (editor ? 15 : 0));
 
     session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
-      if (ev.newState === "speaking") {
-        silence.learnerSpoke();
+      if (ev.newState === "speaking" || ev.oldState === "speaking") {
+        silence.learnerMadeSound();
         idle?.activity();
       }
+    });
+    session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+      if (ev.transcript.trim()) silence.learnerSpoke();
+    });
+    session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (ev) => {
+      if (ev.item instanceof llm.ChatMessage && ev.item.role === "user" && ev.item.textContent?.trim()) silence.learnerAnswered();
     });
     session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
       if (ev.newState === "speaking") silence.coachStartedSpeaking();
       else if (ev.oldState === "speaking") {
         silence.coachFinishedSpeaking();
-        idle?.activity();
+        idle?.interviewerSpoke();
       }
     });
 
@@ -232,17 +238,19 @@ export default defineAgent({
       const idleSec = idle?.check(canSpeakNow()) ?? null;
       if (idleSec !== null) {
         logger.info({ idleSec }, "candidate idle while coding; checking in");
+        silence.learnerAskedForHint();
         session.generateReply({ instructions: checkInInstructions(idleSec) });
         return;
       }
       const silentSec = silence.check(canSpeakNow());
       if (silentSec === null) return;
+      const { quietSince } = silence;
       nudging = true;
       logger.info({ silentSec, nudge: silence.nudgesUsed }, "learner went quiet; nudging");
       void showHintOnScreen()
         .then((starter) => {
           // They may have started talking while the hint loaded.
-          if (rejoin.away || session.userState === "speaking") return;
+          if (rejoin.away || session.userState === "speaking" || session.agentState !== "listening" || silence.quietSince !== quietSince) return;
           session.generateReply({ instructions: nudgeInstructions(silentSec, starter) });
         })
         .finally(() => (nudging = false));

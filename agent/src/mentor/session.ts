@@ -7,8 +7,7 @@ import { type JobContext, inference, llm, log, voice } from "@livekit/agents";
 import { ParticipantKind, type TextStreamReader } from "@livekit/rtc-node";
 import { speakwiseApi } from "../api.js";
 import { TOPIC_EDITOR, TOPIC_EVENT } from "../bridge.js";
-import type { TestRun } from "../editor.js";
-import { type AttemptStats, MentorState, greetingInstructions, idleNudgeInstructions, mentorInstructions, problemOpenedInstructions, testRunReply } from "./state.js";
+import { type AttemptStats, type MentorRun, MentorState, greetingInstructions, idleNudgeInstructions, mentorInstructions, problemOpenedInstructions, testRunReply } from "./state.js";
 import { mentorTools } from "./tools.js";
 
 export class MentorAgent extends voice.Agent {
@@ -87,10 +86,10 @@ export async function runMentor(ctx: JobContext, problemId?: string, userId?: st
   ctx.room.registerTextStreamHandler(TOPIC_EVENT, (reader: TextStreamReader) => {
     void (async () => {
       try {
-        const event = JSON.parse(await reader.readAll()) as { type?: string; run?: TestRun; problemId?: string };
+        const event = JSON.parse(await reader.readAll()) as { type?: string; run?: MentorRun; problemId?: string };
+        if (event.type === "tests_run" && event.run && !state.recordRun(event.run)) return;
         state.activity();
         if (event.type === "tests_run" && event.run) {
-          state.recordRun(event.run);
           if (canSpeakNow()) session.generateReply({ instructions: `${testRunReply(event.run)}\n\n${state.contextBlock()}` });
         } else if (event.type === "problem_opened" && event.problemId) {
           // Editor snapshots may already have switched it, so always greet the new problem.
@@ -107,10 +106,13 @@ export async function runMentor(ctx: JobContext, problemId?: string, userId?: st
   });
 
   session.on(voice.AgentSessionEventTypes.UserStateChanged, (ev) => {
-    if (ev.newState === "speaking") state.activity();
+    if (ev.newState === "speaking" || ev.oldState === "speaking") state.restartIdleClock();
+  });
+  session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (ev) => {
+    if (ev.transcript.trim()) state.activity();
   });
   session.on(voice.AgentSessionEventTypes.AgentStateChanged, (ev) => {
-    if (ev.newState === "speaking" || ev.oldState === "speaking") state.activity();
+    if (ev.newState === "speaking" || ev.oldState === "speaking") state.restartIdleClock();
   });
 
   const watcher = setInterval(() => {

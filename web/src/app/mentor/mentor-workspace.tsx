@@ -194,7 +194,7 @@ function Workspace({ storageKey, problems, progress, problemId, setProblemId, co
       const result = await runTests(p, c);
       setRuns((r) => ({ ...r, [p.id]: result }));
       if (!result.fatalError && result.passed === result.total) setSolved((s) => (s.includes(p.id) ? s : [...s, p.id]));
-      return result;
+      return { ...result, problemId: p.id };
     } finally {
       setRunning(false);
     }

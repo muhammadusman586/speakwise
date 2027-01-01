@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MentorState, greetingInstructions, type MentorProblem } from "../src/mentor/state.js";
-import { singleLine } from "../src/mentor/tools.js";
+import { RPC_OPEN_PROBLEM, RPC_RUN_TESTS } from "../src/bridge.js";
+import {
+  MentorState,
+  greetingInstructions,
+  idleNudgeInstructions,
+  problemOpenedInstructions,
+  type MentorProblem,
+} from "../src/mentor/state.js";
+import { mentorTools, singleLine } from "../src/mentor/tools.js";
 
 const problem = (id: string): MentorProblem => ({
   id,
@@ -56,6 +63,81 @@ describe("mentor state", () => {
     expect(s.problemId).toBe("two");
   });
 
+  it("forgets the old code, cursor and run when the problem changes", () => {
+    const s = new MentorState(problems, "one");
+    s.updateEditor({ problemId: "one", code: "const old = 1;\nold;", cursorLine: 2 });
+    s.recordRun({ passed: 1, total: 3, results: [] });
+    s.switchProblem("two");
+    const opening = problemOpenedInstructions(s);
+    expect(opening).toContain("Title two");
+    expect(opening).not.toContain("old");
+    expect(opening).toContain("cursor on line 1:");
+    expect(opening).toContain("not visible yet");
+    expect(opening).toContain("do not say the editor is empty");
+    expect(opening).toContain("Tests not run yet.");
+  });
+
+  it("keeps the new code when a snapshot switches the problem", () => {
+    const s = new MentorState(problems, "one");
+    s.updateEditor({ problemId: "one", code: "const old = 1;" });
+    s.updateEditor({ problemId: "two", code: "const fresh = 1;\nfresh;", cursorLine: 2 });
+    s.switchProblem("two");
+    expect(s.contextBlock()).toContain("const fresh = 1;");
+    expect(s.cursorLine).toBe(2);
+  });
+
+  it("ignores a late snapshot of the problem just left, but lets the learner go back", () => {
+    const c = clock();
+    const s = new MentorState(problems, "one", c.now);
+    const done: unknown[] = [];
+    s.onAttemptDone = (a) => done.push(a);
+    s.updateEditor({ problemId: "one", code: "const old = 1;" });
+    c.advance(60);
+    s.switchProblem("two");
+    expect(s.updateEditor({ problemId: "one", code: "const old = 12;" })).toBe(false);
+    expect(s.problemId).toBe("two");
+    expect(s.code).toBe("");
+    expect(done).toHaveLength(1);
+    s.updateEditor({ problemId: "two", code: "const fresh = 1;" });
+    expect(s.code).toBe("const fresh = 1;");
+    s.switchProblem("one");
+    s.updateEditor({ problemId: "one", code: "const old = 12;" });
+    expect(s.code).toBe("const old = 12;");
+    c.advance(3);
+    s.updateEditor({ problemId: "two", code: "const fresh = 1;" });
+    expect(s.problemId).toBe("two");
+  });
+
+  it("opens a problem through the tool without the old code, even if an old snapshot follows", async () => {
+    const s = new MentorState(problems, "one");
+    s.updateEditor({ problemId: "one", code: "const old = 1;" });
+    const calls: string[] = [];
+    const tool = mentorTools(s, async (method) => {
+      calls.push(method);
+      return "ok";
+    }).find((t) => t.name === "open_problem")!;
+    const answer = await tool.execute({ problem_id: "two" } as never, {} as never);
+    s.updateEditor({ problemId: "one", code: "const old = 1;" });
+    expect(calls).toEqual([RPC_OPEN_PROBLEM]);
+    expect(answer).toContain("do not mention their code");
+    expect(s.problemId).toBe("two");
+    expect(s.contextBlock()).not.toContain("const old");
+  });
+
+  it("asks for a new, more concrete hint on later check-ins without saying they did not answer", () => {
+    const c = clock();
+    const s = new MentorState(problems, "one", c.now);
+    s.updateEditor({ code: "a" });
+    c.advance(40);
+    expect(idleNudgeInstructions(s.idleNudgeDue(true)!, s)).not.toContain("earlier question");
+    s.activity();
+    c.advance(40);
+    const second = idleNudgeInstructions(s.idleNudgeDue(true)!, s);
+    expect(second).not.toContain("did not answer");
+    expect(second).toContain("Do not repeat or rephrase an earlier question");
+    expect(second).toContain("one rung further up the ladder");
+  });
+
   it("checks in once per quiet spell, at most three times per problem", () => {
     const c = clock();
     const s = new MentorState(problems, "one", c.now);
@@ -100,6 +182,40 @@ describe("mentor state", () => {
     s.lastRun = passing;
     c.advance(100);
     expect(s.idleNudgeDue(true)).toBeNull();
+  });
+});
+
+describe("run_tests tool", () => {
+  const runWith = async (run: object, during?: (s: MentorState) => void) => {
+    const s = new MentorState(problems, "one");
+    const methods: string[] = [];
+    const tool = mentorTools(s, async (method) => {
+      methods.push(method);
+      during?.(s);
+      return JSON.stringify(run);
+    }).find((t) => t.name === "run_tests")!;
+    const answer = await tool.execute({} as never, {} as never);
+    expect(methods).toEqual([RPC_RUN_TESTS]);
+    return { s, answer };
+  };
+
+  it("drops the result when the learner opened another problem during the run", async () => {
+    const { s, answer } = await runWith({ ...passing, problemId: "one" }, (state) => state.switchProblem("two"));
+    expect(answer).toContain("another problem");
+    expect(answer).not.toContain("passed");
+    expect(s.lastRun).toBeNull();
+    expect(s.testRuns).toBe(0);
+    expect(s.solvedThisProblem).toBe(false);
+  });
+
+  it.each([
+    ["with the open problem's id", { problemId: "one" }],
+    ["without an id", {}],
+  ])("counts a run %s", async (_, id) => {
+    const { s, answer } = await runWith({ ...passing, ...id });
+    expect(answer).toContain("All 3 tests passed.");
+    expect(s.testRuns).toBe(1);
+    expect(s.solvedThisProblem).toBe(true);
   });
 });
 

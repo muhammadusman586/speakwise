@@ -22,9 +22,14 @@ export function Practice({ text, slow }: { text: string; slow: boolean }) {
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-ink/[0.03] p-3 text-[13px]">
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-[var(--column)] p-3 text-[13px]">
       {speech.supported && (
-        <Button variant="outline" disabled={listening} onClick={() => speech.speak("example", text, slow ? 0.6 : 0.85)}>
+        <Button
+          variant="ghost"
+          className="btn-quiet"
+          disabled={listening}
+          onClick={() => speech.speak("example", text, slow ? 0.6 : 0.85)}
+        >
           {playing ? <Square /> : <Volume2 />} {playing ? "Stop" : "Listen"}
         </Button>
       )}
@@ -35,7 +40,9 @@ export function Practice({ text, slow }: { text: string; slow: boolean }) {
       ) : (
         <span className="text-muted-foreground">Use Chrome, Edge or Safari to practise speaking.</span>
       )}
-      <span role="status" className="min-w-0 [overflow-wrap:anywhere]">{mic.error ?? feedback}</span>
+      <span role="status" className="min-w-0 [overflow-wrap:anywhere]">
+        {mic.error ?? feedback}
+      </span>
     </div>
   );
 }

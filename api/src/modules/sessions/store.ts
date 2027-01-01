@@ -57,6 +57,7 @@ export interface SessionStore {
   saveReport(id: string, report: Report): Promise<void>;
   /** Counts one learner hint (or coach nudge) if under `max`; returns the new count. */
   useHint(id: string, max: number, kind?: HintKind): Promise<number | undefined>;
+  releaseHint(id: string, kind: HintKind): Promise<void>;
   /** Saves the learner's latest code. False once the session has ended. */
   saveCode(id: string, code: CodeSnapshot): Promise<boolean>;
   saveRecording(id: string, info: RecordingInfo, files: RecordingFiles, audio: Buffer, part?: number): Promise<false | { recording: RecordingInfo | null }>;
@@ -229,9 +230,17 @@ export class PostgresSessionStore implements SessionStore {
     const [row] = await this.db
       .update(sessions)
       .set(kind === "coach" ? { nudgesUsed: sql`${col} + 1` } : { hintsUsed: sql`${col} + 1` })
-      .where(and(eq(sessions.id, id), ne(sessions.status, "completed"), lt(col, max)))
+      .where(and(eq(sessions.id, id), ne(sessions.status, "completed"), ne(sessions.status, "ending"), lt(col, max)))
       .returning({ count: col });
     return row?.count;
+  }
+
+  async releaseHint(id: string, kind: HintKind) {
+    const key = kind === "coach" ? "nudgesUsed" : "hintsUsed";
+    await this.db
+      .update(sessions)
+      .set({ [key]: sql`greatest(0, ${sessions[key]} - 1)` })
+      .where(eq(sessions.id, id));
   }
 
   async saveCode(id: string, code: CodeSnapshot) {
@@ -382,9 +391,16 @@ export class InMemorySessionStore implements SessionStore {
 
   async useHint(id: string, max: number, kind: HintKind = "learner") {
     const s = this.sessions.get(id);
-    if (!s || s.status === "completed") return undefined;
+    if (!s || s.status === "completed" || s.status === "ending") return undefined;
     if (kind === "coach") return s.nudgesUsed >= max ? undefined : ++s.nudgesUsed;
     return s.hintsUsed >= max ? undefined : ++s.hintsUsed;
+  }
+
+  async releaseHint(id: string, kind: HintKind) {
+    const s = this.sessions.get(id);
+    if (!s) return;
+    const key = kind === "coach" ? "nudgesUsed" : "hintsUsed";
+    s[key] = Math.max(0, s[key] - 1);
   }
 
   async saveCode(id: string, code: CodeSnapshot) {

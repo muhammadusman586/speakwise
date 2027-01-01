@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { Check, Loader2 } from "lucide-react";
+import { AudioLines, Check, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { VoiceOrb } from "@/components/app/voice-orb";
 import { api, type EnglishLevel, type ExplainLanguage, type LevelPoint, type Profile } from "@/lib/api";
 import { EXPLAIN_OPTIONS, LEVELS, PLACEMENT_ID } from "@/lib/levels";
 import { moveRadio } from "@/lib/radio-keys";
@@ -20,7 +19,10 @@ function Signal({ step, active }: { step: number; active: boolean }) {
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
-          className={cn("w-[3px] rounded-full", i <= step ? (active ? "bg-brand-text shadow-[0_0_6px_#7170ff]" : "bg-[var(--text-3)]") : "bg-ink/10")}
+          className={cn(
+            "w-[3px] rounded-full",
+            i <= step ? (active ? "bg-[var(--tone-purple)]" : "bg-[var(--text-3)]") : "bg-[var(--track)]",
+          )}
           style={{ height: `${(i + 1) * 25}%` }}
         />
       ))}
@@ -28,7 +30,19 @@ function Signal({ step, active }: { step: number; active: boolean }) {
   );
 }
 
-function Option({ selected, tabbable, onClick, children, className }: { selected: boolean; tabbable: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
+function Option({
+  selected,
+  tabbable,
+  onClick,
+  children,
+  className,
+}: {
+  selected: boolean;
+  tabbable: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <button
       type="button"
@@ -37,13 +51,13 @@ function Option({ selected, tabbable, onClick, children, className }: { selected
       tabIndex={tabbable ? 0 : -1}
       onClick={onClick}
       className={cn(
-        "relative flex w-full gap-3 rounded-xl border border-ink/[0.07] bg-ink/[0.015] p-4 text-left transition-all hover:border-ink/15 hover:bg-ink/[0.035]",
-        selected && "border-[#7170ff]/50 bg-[#7170ff]/[0.08] shadow-[0_0_0_1px_#7170ff40,0_0_28px_-10px_#7170ff] hover:border-[#7170ff]/60 hover:bg-[#7170ff]/[0.1]",
+        "relative flex w-full gap-3 rounded-[10px] border border-[var(--line)] bg-card p-4 text-left transition-colors hover:border-[var(--line-deep)]",
+        selected && "border-[var(--tone-purple)] hover:border-[var(--tone-purple)]",
         className,
       )}
     >
       {selected && (
-        <span className="absolute top-3 right-3 flex size-[18px] items-center justify-center rounded-full bg-[#7170ff] shadow-[0_0_10px_#7170ff]">
+        <span className="absolute top-3 right-3 flex size-[18px] items-center justify-center rounded-full bg-primary">
           <Check className="size-3 text-white" strokeWidth={3} />
         </span>
       )}
@@ -75,54 +89,62 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: (L
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="panel-glow relative gap-0 overflow-hidden p-0">
-        <div className="grid gap-6 p-6 md:grid-cols-[1fr_auto] md:items-center md:p-8">
-          <div className="flex items-start gap-5">
-            <VoiceOrb size={64} rings={false} className="hidden shrink-0 sm:flex" />
-            <div className="min-w-0">
-              <p className="eyebrow">Your coach is set to</p>
-              <h3 className="title mt-2 text-[26px]">
-                {current ? (
-                  <>
-                    {current.id} <span className="text-[var(--text-3)]">· {current.name}</span>
-                  </>
-                ) : (
-                  "No level yet"
-                )}
-              </h3>
-              <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-[var(--text-2)]">
-                {current ? `Your coach ${current.coach.charAt(0).toLowerCase()}${current.coach.slice(1)}` : "Take the level check, or pick the level that sounds most like you below."}
-              </p>
-              <p className="mt-2 text-[13px] text-[var(--text-4)]">
-                {!profile.englishLevel
-                  ? "Not set yet."
-                  : profile.levelSource === "self"
-                    ? "You chose this level. It stays until you change it or retake the level check."
-                    : "Set by your calls. It changes when two longer calls in a row agree."}
-              </p>
-            </div>
+      <Card className="gap-5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[14px] text-[var(--text-2)]">
+              <AudioLines className="icon text-[var(--tone-purple)]" /> Your coach is set to
+            </p>
+            <h3 className="mt-3 text-[38px] leading-[1.1] font-semibold tracking-[-1.2px]">
+              {current ? (
+                <>
+                  {current.id}{" "}
+                  <span className="text-[14px] font-normal tracking-normal text-[var(--text-3)]">{current.name}</span>
+                </>
+              ) : (
+                <span className="text-[24px] tracking-[-0.5px]">No level yet</span>
+              )}
+            </h3>
+            <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-[var(--text-2)]">
+              {current
+                ? `Your coach ${current.coach.charAt(0).toLowerCase()}${current.coach.slice(1)}`
+                : "Take the level check, or pick the level that sounds most like you below."}
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--text-3)]">
+              {!profile.englishLevel
+                ? "Not set yet."
+                : profile.levelSource === "self"
+                  ? "You chose this level. It stays until you change it or retake the level check."
+                  : "Set by your calls. It changes when two longer calls in a row agree."}
+            </p>
           </div>
           <StartButton
             scenarioId={PLACEMENT_ID}
             label={profile.englishLevel ? "Retake level check" : "Take level check"}
             size="default"
-            variant={profile.englishLevel ? "secondary" : "default"}
-            className="w-full md:w-auto"
+            className="w-full sm:w-auto"
           />
         </div>
-        <div className="border-t border-ink/[0.06] px-6 py-5 md:px-8">
-          <div className="grid grid-cols-4 gap-2">
+        <div>
+          <div className="grid grid-cols-4 gap-1">
             {LEVELS.map((l, i) => (
               <div key={l.id}>
-                <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-gradient-to-r from-[#4ea7fc] to-[#a8a7ff] shadow-[0_0_10px_#7170ff88]" : "bg-ink/[0.07]")} />
-                <p className={cn("mt-2 text-[13px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}>
+                <div
+                  className={cn("h-[15px] rounded-[3px]", i <= idx ? "bg-[var(--tone-purple)]" : "bg-[var(--track)]")}
+                />
+                <p
+                  className={cn("mt-2 text-[13px]", i === idx ? "font-medium text-foreground" : "text-[var(--text-4)]")}
+                >
                   {l.id} <span className="hidden sm:inline">· {l.name}</span>
                 </p>
               </div>
             ))}
           </div>
           {levels.length > 1 && (
-            <ol aria-label="Your level over time" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--text-3)]">
+            <ol
+              aria-label="Your level over time"
+              className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--text-3)]"
+            >
               {levels.slice(-4).map((p) => (
                 <li key={p.at}>
                   <span className="font-medium text-foreground">{p.level}</span> {p.date}
@@ -133,11 +155,13 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: (L
         </div>
       </Card>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
-        <Card className="gap-4 p-5 md:p-6">
+      <div className="grid items-start gap-3 lg:grid-cols-[1.35fr_1fr]">
+        <Card className="gap-4 p-4 sm:p-5">
           <div>
-            <h3 className="text-[14px] font-semibold">Change your level</h3>
-            <p className="mt-1 text-[13px] text-[var(--text-3)]">The coach changes its speed, words and follow-ups to match.</p>
+            <h3 className="text-[15px] font-medium">Change your level</h3>
+            <p className="mt-1 text-[13px] text-[var(--text-3)]">
+              The coach changes its speed, words and follow-ups to match.
+            </p>
           </div>
           <div role="radiogroup" aria-label="English level" onKeyDown={moveRadio} className="grid gap-2 sm:grid-cols-2">
             {LEVELS.map((l, i) => (
@@ -162,11 +186,12 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: (L
           </div>
         </Card>
 
-        <Card className="h-fit gap-4 p-5 md:p-6">
+        <Card className="h-fit gap-4 p-4 sm:p-5">
           <div>
-            <h3 className="text-[14px] font-semibold">Explain my mistakes in</h3>
+            <h3 className="text-[15px] font-medium">Explain my mistakes in</h3>
             <p className="mt-1 text-[13px] text-[var(--text-3)]">
-              Used for grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints. Corrected sentences stay in English.
+              Used for grammar tips, the coach&apos;s summary and &ldquo;I&apos;m stuck&rdquo; hints. Corrected
+              sentences stay in English.
             </p>
           </div>
           <div role="radiogroup" aria-label="Explanation language" onKeyDown={moveRadio} className="grid gap-2">
@@ -183,15 +208,19 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: (L
               >
                 <span
                   className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold ring-1",
-                    explainIn === o.id ? "bg-[#7170ff]/25 text-brand-text-3 ring-[#7170ff]/50" : "bg-ink/[0.05] text-[var(--text-2)] ring-ink/10",
+                    "flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-medium",
+                    explainIn === o.id
+                      ? "bg-[var(--track-bg)] text-[var(--track-text)]"
+                      : "bg-[var(--field)] text-[var(--text-2)]",
                   )}
                 >
                   {glyph[o.id]}
                 </span>
                 <span className="min-w-0 pr-6">
                   <span className="block text-[13.5px] font-medium">{o.label}</span>
-                  <span dir="auto" className="mt-0.5 block text-start text-[13px] text-[var(--text-3)]">{o.sample}</span>
+                  <span dir="auto" className="mt-0.5 block text-start text-[13px] text-[var(--text-3)]">
+                    {o.sample}
+                  </span>
                 </span>
               </Option>
             ))}
@@ -201,8 +230,18 @@ export function SettingsForm({ profile, levels }: { profile: Profile; levels: (L
 
       <div role="status" className="contents">
         {status && (
-          <p className={cn("flex items-center gap-2 text-[13px]", status.failed ? "text-danger-text" : "text-[var(--text-3)]")}>
-            {status.busy ? <Loader2 className="size-3.5 animate-spin" /> : !status.failed && <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />} {status.text}
+          <p
+            className={cn(
+              "flex items-center gap-2 text-[13px]",
+              status.failed ? "text-danger-text" : "text-[var(--text-3)]",
+            )}
+          >
+            {status.busy ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              !status.failed && <Check className="size-3.5 text-emerald-700 dark:text-emerald-400" />
+            )}{" "}
+            {status.text}
           </p>
         )}
       </div>

@@ -2,8 +2,7 @@ import { llm } from "@livekit/agents";
 import { z } from "zod";
 import { RPC_HIGHLIGHT_LINE, RPC_OPEN_PROBLEM, RPC_RUN_TESTS, RPC_SUGGEST_LINE } from "../bridge.js";
 import type { CallBrowser } from "../coding-tools.js";
-import type { TestRun } from "../editor.js";
-import { testRunReply, type MentorState } from "./state.js";
+import { testRunReply, type MentorRun, type MentorState } from "./state.js";
 
 /** Keeps a dictated suggestion to one short line, whatever the model sends. */
 export function singleLine(code: string): string {
@@ -55,8 +54,8 @@ export function mentorTools(state: MentorState, callBrowser: CallBrowser) {
       description: "Run the tests against the learner's current code and get the results.",
       execute: async () => {
         try {
-          const run = JSON.parse(await callBrowser(RPC_RUN_TESTS, {}, 10_000)) as TestRun;
-          state.recordRun(run);
+          const run = JSON.parse(await callBrowser(RPC_RUN_TESTS, {}, 10_000)) as MentorRun;
+          if (!state.recordRun(run)) return "The learner opened another problem, so this run does not count. Do not give a result; carry on with the problem that is open now.";
           return testRunReply(run);
         } catch {
           return "The tests could not run from here. Ask them to press Run tests.";
@@ -78,7 +77,7 @@ export function mentorTools(state: MentorState, callBrowser: CallBrowser) {
           return "The editor is not reachable, so the problem could not be opened. Ask them to pick it from the problem list.";
         }
         state.switchProblem(problem.id);
-        return `Opened ${problem.title}. Ask them to read it and restate it in their own words.`;
+        return `Opened ${problem.title}. In this reply, ask them to read it and restate it in their own words, and do not mention their code or the editor.`;
       },
     }),
   ];
