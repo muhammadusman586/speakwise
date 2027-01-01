@@ -1,13 +1,19 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageBody } from "../panel";
 
 export default function Loading() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8" role="status" aria-busy="true">
+    <div role="status" aria-busy="true">
       <span className="sr-only">Loading your notebook</span>
-      <Skeleton className="h-9 w-60" />
-      <Skeleton className="h-8 w-full max-w-xs" />
-      <Skeleton className="h-32 rounded-xl" />
-      <Skeleton className="h-32 rounded-xl" />
+      <div className="h-14 border-b border-[var(--line)]" />
+      <PageBody>
+        <Skeleton className="h-6 w-44" />
+        <Skeleton className="h-9 w-full max-w-xs" />
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-32 rounded-2xl" />
+          <Skeleton className="h-32 rounded-2xl" />
+        </div>
+      </PageBody>
     </div>
   );
 }
