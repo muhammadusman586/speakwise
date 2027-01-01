@@ -61,10 +61,6 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
   useIgnoreStreamAbortOnLeave();
   // Saved work lives in localStorage, so the workspace renders in the browser only.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const [problemId, setProblemId] = useState(() => {
-    const saved = typeof window === "undefined" || !storageKey ? undefined : loadSaved(storageKey).problemId;
-    return problems.some((p) => p.id === saved) ? saved! : problems[0]!.id;
-  });
 
   // The mentor saves each attempt as the call closes, so look again shortly after leaving.
   async function refreshProgress() {
@@ -76,7 +72,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
     }
   }
 
-  async function join() {
+  async function join(problemId: string) {
     setJoining(true);
     setError(null);
     try {
@@ -128,7 +124,7 @@ export function MentorWorkspace({ problems, initialProgress }: { problems: Probl
       <main id="main" tabIndex={-1} className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col p-4 md:p-6">
         <h1 className="sr-only">Code mentor</h1>
         {mounted && storageKey ? (
-          <Workspace storageKey={storageKey} problems={problems} progress={progress} problemId={problemId} setProblemId={setProblemId} connected={!!conn} joining={joining} error={error} onJoin={join} />
+          <Workspace key={storageKey} storageKey={storageKey} problems={problems} progress={progress} connected={!!conn} joining={joining} error={error} onJoin={join} />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <Loader2 className="size-5 animate-spin text-[var(--text-3)]" />
@@ -145,20 +141,19 @@ type WorkspaceProps = {
   storageKey: string;
   problems: Problem[];
   progress: MentorProgress | null;
-  problemId: string;
-  setProblemId: (id: string) => void;
   connected: boolean;
   joining: boolean;
   error: string | null;
-  onJoin: () => void;
+  onJoin: (problemId: string) => void;
 };
 
-function Workspace({ storageKey, problems, progress, problemId, setProblemId, connected, joining, error, onJoin }: WorkspaceProps) {
+function Workspace({ storageKey, problems, progress, connected, joining, error, onJoin }: WorkspaceProps) {
   const room = useRoomContext();
   const { agent } = useVoiceAssistant();
   const live = connected && !!agent;
   const editorRef = useRef<MentorEditorHandle>(null);
   const [initial] = useState(() => loadSaved(storageKey));
+  const [problemId, setProblemId] = useState(() => (problems.find((p) => p.id === initial.problemId) ?? problems[0]!).id);
   const [codes, setCodes] = useState<Record<string, string>>(initial.code);
   const [solved, setSolved] = useState<string[]>(initial.solved);
   const [runs, setRuns] = useState<Record<string, TestRun>>({});
@@ -213,9 +208,9 @@ function Workspace({ storageKey, problems, progress, problemId, setProblemId, co
   }
 
   // What the mentor can do in the editor. The handlers read fresh state through refs.
-  const actions = useRef({ execute, setProblemId });
+  const actions = useRef({ execute });
   useEffect(() => {
-    actions.current = { execute, setProblemId };
+    actions.current = { execute };
   });
   useEffect(() => {
     room.registerRpcMethod(RPC_HIGHLIGHT_LINE, async ({ payload }) => {
@@ -230,7 +225,7 @@ function Workspace({ storageKey, problems, progress, problemId, setProblemId, co
     });
     room.registerRpcMethod(RPC_RUN_TESTS, async () => JSON.stringify(await actions.current.execute()));
     room.registerRpcMethod(RPC_OPEN_PROBLEM, async ({ payload }) => {
-      actions.current.setProblemId((JSON.parse(payload) as { problemId: string }).problemId);
+      setProblemId((JSON.parse(payload) as { problemId: string }).problemId);
       return "ok";
     });
     return () => {
@@ -253,7 +248,7 @@ function Workspace({ storageKey, problems, progress, problemId, setProblemId, co
         onRun={() => void runFromButton()}
       />
 
-      {connected ? <VoicePanel /> : <StartPanel joining={joining} error={error} onJoin={onJoin} />}
+      {connected ? <VoicePanel /> : <StartPanel joining={joining} error={error} onJoin={() => onJoin(problemId)} />}
     </div>
   );
 }
