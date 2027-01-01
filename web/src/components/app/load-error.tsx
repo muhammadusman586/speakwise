@@ -11,7 +11,12 @@ export function LoadError({ message = "We can’t load your calls right now. The
   return (
     <Card className="items-center gap-3 py-12 text-center">
       <p role="alert">{message}</p>
-      <Button variant="outline" disabled={pending} onClick={() => startTransition(() => router.refresh())}>
+      <Button
+        variant="ghost"
+        className="btn-quiet"
+        disabled={pending}
+        onClick={() => startTransition(() => router.refresh())}
+      >
         {pending ? "Loading…" : "Try again"}
       </Button>
     </Card>
