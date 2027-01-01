@@ -17,7 +17,6 @@ export const FAST_WPM = 175;
 const MIN_WORDS_FOR_PACE = 8;
 const MIN_WORDS_FOR_STRONG = 14;
 const MAX_STRONG = 3;
-const MAX_MARKERS = 80;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const words = (text: string) => normalise(text).match(/[a-z0-9']+/g) ?? [];
@@ -119,5 +118,5 @@ export function buildMarkers(segments: TranscriptSegment[], report: Report | nul
     }
   }
 
-  return out.sort((a, b) => a.at - b.at).slice(0, MAX_MARKERS);
+  return out.sort((a, b) => a.at - b.at);
 }
