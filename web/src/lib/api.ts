@@ -68,13 +68,21 @@ export interface ProblemProgress {
   lastAt: string | null;
 }
 
+export interface MentorSuggestion {
+  problemId: string;
+  title: string;
+  pattern: string;
+  reason: string;
+}
+
 export interface MentorProgress {
   solved: number;
   total: number;
   solvedOnOwn: number;
   patterns: { pattern: string; solved: boolean }[];
   problems: ProblemProgress[];
-  next: { problemId: string; title: string; pattern: string; reason: string } | null;
+  next: MentorSuggestion | null;
+  suggestions?: MentorSuggestion[];
 }
 
 export const HELP_LABEL: Record<HelpLevel, string> = {

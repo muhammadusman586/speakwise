@@ -33,6 +33,7 @@ import {
   useIgnoreStreamAbortOnLeave,
 } from "@/app/practice/[id]/coach-bridge";
 import { MentorEditor, type MentorEditorHandle } from "./mentor-editor";
+import { upNext } from "@/lib/mentor-next";
 import { dropLegacyMentorStorage, mentorStorageKey } from "@/lib/mentor-storage";
 
 type Conn = { serverUrl: string; token: string };
@@ -398,7 +399,7 @@ function ProblemList({
   const rowOf = (id: string) => progress?.problems.find((r) => r.problemId === id);
   const statusOf = (id: string) => (localSolved.includes(id) ? "solved" : (rowOf(id)?.status ?? "new"));
   const solvedCount = problems.filter((p) => statusOf(p.id) === "solved").length;
-  const next = progress?.next && progress.next.problemId !== current ? progress.next : null;
+  const next = upNext(progress, localSolved, current);
 
   return (
     <nav className="product-frame flex max-h-[440px] flex-col overflow-hidden lg:max-h-none" aria-label="Problems">
